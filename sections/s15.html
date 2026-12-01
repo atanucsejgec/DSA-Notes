@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Binary search trees · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="15" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 15 · Non-linear data structures · Course folder "16 - Binary Search Trees"</p>
+<h1>Binary search trees</h1>
+<p class="lead">A binary search tree (BST) is a binary tree with one extra rule: smaller keys go left, bigger keys go right.
+That single rule turns the tree into a search structure, like binary search on a sorted array, but one where you can also
+insert and delete in O(height) without shifting elements. This section covers search, insert (iterative and recursive),
+delete, building a BST from its preorder, and the big weakness that leads to AVL trees.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The BST property, why there are no duplicates, and why inorder gives sorted order</li>
+    <li>Searching iteratively and recursively in <code>O(h)</code></li>
+    <li>Inserting with a trailing pointer <code>r</code>, and the clean recursive insert</li>
+    <li>Creating a BST from a list of keys and its cost</li>
+    <li>Deleting a leaf, a node with one child, and a node with two children (inorder predecessor / successor)</li>
+    <li>Generating a BST from its preorder alone using a stack, in O(n)</li>
+    <li>Why the height can become <code>n</code>, and how that motivates AVL trees</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The videos use CodeBlocks/Xcode and a separate <code>Stack.h</code>. Here every program is one file: save as
+  <code>main.c</code> or <code>main.cpp</code> and run <code>gcc main.c -o main &amp;&amp; ./main</code> or
+  <code>g++ main.cpp -o main &amp;&amp; ./main</code>. To step through a delete, compile with <code>-g</code> and in gdb use
+  <code>break Delete</code>, <code>run</code>, then <code>p p-&gt;data</code> and <code>bt</code> at each stop.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. What is a binary search tree?</h2>
+<p>A BST is a binary tree where, <mark>for every node, all keys in its left subtree are smaller and all keys in its right
+subtree are bigger</mark>. "Every node" and "all keys in the subtree" matter: it is not enough that the left <i>child</i> is
+smaller.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 242 182" style="max-width:242px" role="img" aria-label="Tree diagram"><line x1="65" y1="91" x2="37" y2="153" class="svg-line"/><line x1="65" y1="91" x2="93" y2="153" class="svg-line"/><line x1="177" y1="91" x2="149" y2="153" class="svg-line"/><line x1="177" y1="91" x2="205" y2="153" class="svg-line"/><line x1="121" y1="29" x2="65" y2="91" class="svg-line"/><line x1="121" y1="29" x2="177" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">10</text><circle cx="93" cy="153" r="17" class="svg-box"/><text x="93" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">20</text><circle cx="65" cy="91" r="17" class="svg-box"/><text x="65" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">15</text><circle cx="149" cy="153" r="17" class="svg-box"/><text x="149" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">40</text><circle cx="205" cy="153" r="17" class="svg-box"/><text x="205" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">60</text><circle cx="177" cy="91" r="17" class="svg-box"/><text x="177" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">50</text><circle cx="121" cy="29" r="17" class="svg-mark"/><text x="121" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">30</text></svg>
+  <figcaption>A BST. Everything left of 30 is smaller than 30; everything right is bigger. The same holds at 15 and 50.</figcaption>
+</figure>
+<ul>
+  <li><b>No duplicates.</b> Each key appears once. (If you need counts, store a <code>count</code> field in the node.)</li>
+  <li><b>Inorder traversal gives sorted order</b>: 10 15 20 30 40 50 60. This is the most used fact about BSTs.</li>
+  <li><b>Number of BSTs with n given keys</b> = number of binary tree shapes = <code>C(2n,n)/(n+1)</code>: each shape can be
+  filled with the sorted keys in exactly one way (by inorder).</li>
+  <li>It is always stored in <b>linked</b> form; the array form would waste space because BSTs are rarely complete.</li>
+</ul>
+<figure class="diagram">
+  <svg viewBox="0 0 186 182" style="max-width:186px" role="img" aria-label="Tree diagram"><line x1="65" y1="91" x2="37" y2="153" class="svg-line"/><line x1="65" y1="91" x2="93" y2="153" class="svg-line"/><line x1="107" y1="29" x2="65" y2="91" class="svg-line"/><line x1="107" y1="29" x2="149" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">10</text><circle cx="93" cy="153" r="17" class="svg-mark"/><text x="93" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">40</text><circle cx="65" cy="91" r="17" class="svg-box"/><text x="65" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">15</text><circle cx="149" cy="91" r="17" class="svg-box"/><text x="149" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">50</text><circle cx="107" cy="29" r="17" class="svg-box"/><text x="107" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">30</text></svg>
+  <figcaption>NOT a BST: 40 is the right child of 15 (fine locally) but it is in the left subtree of 30, and 40 &gt; 30.</figcaption>
+</figure>
+<!-- ============================================================ -->
+<h2 id="search">2. Searching in a BST</h2>
+<p>Start at the root. If the key equals the node, found. If smaller, go left; if bigger, go right. If you fall off the tree
+(NULL), it is not there. Each comparison throws away one whole subtree, just like binary search.</p>
+<p>Search 40 in the tree above: 30 → 40 &gt; 30, go right → 50 → 40 &lt; 50, go left → 40 found. <b>3 comparisons</b> = number
+of levels on the path.</p>
+<pre data-lang="shell" class="code">
+Search(t, key):                 RSearch(t, key):
+  while t != NULL:                if t == NULL: return NULL
+    if key == t-&gt;data: return t   if key == t-&gt;data: return t
+    if key &lt;  t-&gt;data: t = t-&gt;lchild   if key &lt; t-&gt;data: return RSearch(t-&gt;lchild, key)
+    else:              t = t-&gt;rchild   return RSearch(t-&gt;rchild, key)
+  return NULL
+</pre>
+<p>Time <span class="cx">O(h)</span>, where h is the height. For a balanced tree <code>h ≈ log₂ n</code>
+<span class="cx good">O(log n)</span>; for a skewed tree <code>h = n</code> <span class="cx bad">O(n)</span>. The iterative
+version needs no stack; the recursive one is tail recursive but uses O(h) stack in C.</p>
+
+<!-- ============================================================ -->
+<h2 id="insert">3. Inserting in a BST</h2>
+<p>To insert, first <b>search</b> for the key. If found, do nothing (no duplicates). If not found, the search ends at NULL,
+and <mark>that NULL is exactly where the new key belongs</mark>. Problem: once <code>t</code> is NULL we no longer know its
+parent. Bari's fix is a <b>tail pointer <code>r</code></b> that always follows one step behind <code>t</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="Insert 45: t walks down with r trailing, new node linked to r">
+    <g class="svg-line"><path d="M150 30 L90 85 M150 30 L210 85 M210 85 L170 140 M210 85 L250 140 M170 140 L195 185"/></g>
+    <g class="svg-box"><circle cx="150" cy="30" r="17"/><circle cx="90" cy="85" r="17"/><circle cx="210" cy="85" r="17"/><circle cx="250" cy="140" r="17"/></g>
+    <circle cx="170" cy="140" r="17" class="svg-mark"/>
+    <circle cx="195" cy="185" r="12" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/>
+    <g class="svg-ink mono" font-size="13" text-anchor="middle"><text x="150" y="35">30</text><text x="90" y="90">15</text><text x="210" y="90">50</text><text x="170" y="145">40</text><text x="250" y="145">60</text><text x="195" y="189" font-size="11">45</text></g>
+    <g class="svg-muted" font-size="13">
+      <text x="300" y="40">insert 45:</text>
+      <text x="300" y="62">t=30 → 45 &gt; 30, r=30, t = right (50)</text>
+      <text x="300" y="84">t=50 → 45 &lt; 50, r=50, t = left (40)</text>
+      <text x="300" y="106">t=40 → 45 &gt; 40, r=40, t = right (NULL) stop</text>
+      <text x="300" y="128">new node p(45); 45 &gt; r-&gt;data so r-&gt;rchild = p</text>
+      <text x="120" y="150">r →</text>
+    </g>
+  </svg>
+  <figcaption>r stops at 40 (yellow), the last real node. The new node (green) hangs from r.</figcaption>
+</figure>
+<pre data-lang="shell" class="code">
+Insert(key):
+  t = root; r = NULL
+  while t != NULL:
+      r = t
+      if key == t-&gt;data: return          // already present
+      t = key &lt; t-&gt;data ? t-&gt;lchild : t-&gt;rchild
+  p = new node(key)
+  if r == NULL: root = p                 // empty tree
+  else if key &lt; r-&gt;data: r-&gt;lchild = p
+  else: r-&gt;rchild = p
+</pre>
+<p>Time <span class="cx">O(h)</span>: one search plus O(1) linking. A new key is <b>always inserted as a leaf</b>.</p>
+
+<!-- ============================================================ -->
+<h2 id="rinsert">4. Recursive insert</h2>
+<p>Recursion removes the need for a tail pointer: the function <b>returns the (possibly new) root of the subtree</b>, and the
+caller stores it back in its child pointer. When the call reaches NULL it creates the node and returns it, and the parent
+links it with <code>p->lchild = RInsert(p->lchild, key)</code>.</p>
+<pre data-lang="shell" class="code">
+Node* RInsert(Node *p, int key):
+    if p == NULL: return new node(key)     // found the empty spot
+    if key &lt; p-&gt;data:  p-&gt;lchild = RInsert(p-&gt;lchild, key)
+    else if key &gt; p-&gt;data: p-&gt;rchild = RInsert(p-&gt;rchild, key)
+    return p                               // unchanged pointer goes back up
+</pre>
+<div class="box tip"><span class="box-title">💡 The "return the subtree root" pattern</span>
+  <p>Every assignment on the way up rewrites a pointer with the same value, except at the very bottom, where NULL is replaced
+  by the new node. The same pattern is used for recursive delete below, and for AVL insert in the next section (where the
+  returned pointer really changes after a rotation). Call it as <code>root = RInsert(root, key);</code> so the first insert
+  into an empty tree also works.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="create">5. Creating a BST from a list of keys</h2>
+<p>Insert the keys one by one. Keys: <code>9, 15, 5, 20, 16, 8, 12, 3, 6</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 354 244" style="max-width:354px" role="img" aria-label="Tree diagram"><line x1="149" y1="153" x2="93" y2="215" class="svg-line"/><line x1="93" y1="91" x2="37" y2="153" class="svg-line"/><line x1="93" y1="91" x2="149" y2="153" class="svg-line"/><line x1="317" y1="153" x2="261" y2="215" class="svg-line"/><line x1="261" y1="91" x2="205" y2="153" class="svg-line"/><line x1="261" y1="91" x2="317" y2="153" class="svg-line"/><line x1="177" y1="29" x2="93" y2="91" class="svg-line"/><line x1="177" y1="29" x2="261" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">3</text><circle cx="93" cy="215" r="17" class="svg-box"/><text x="93" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">6</text><circle cx="149" cy="153" r="17" class="svg-box"/><text x="149" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">8</text><circle cx="93" cy="91" r="17" class="svg-box"/><text x="93" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">5</text><circle cx="205" cy="153" r="17" class="svg-box"/><text x="205" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">12</text><circle cx="261" cy="215" r="17" class="svg-box"/><text x="261" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">16</text><circle cx="317" cy="153" r="17" class="svg-box"/><text x="317" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">20</text><circle cx="261" cy="91" r="17" class="svg-box"/><text x="261" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">15</text><circle cx="177" cy="29" r="17" class="svg-box"/><text x="177" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">9</text></svg>
+  <figcaption>After inserting 9 15 5 20 16 8 12 3 6. The first key is always the root. Inorder: 3 5 6 8 9 12 15 16 20.</figcaption>
+</figure>
+<p>Each insert costs O(h). For n keys: <span class="cx good">O(n log n)</span> if the tree stays balanced, but
+<span class="cx bad">O(n²)</span> if the keys arrive sorted (every insert walks the whole chain). Then <b>inorder</b> of the
+built tree is a sort, called <i>tree sort</i>.</p>
+
+<h3>Let's code: iterative insert, inorder and search (C)</h3>
+<pre class="code" data-file="bst.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    struct Node *lchild;
+    int data;
+    struct Node *rchild;
+} *root = NULL;
+
+void Insert(int key) {
+    struct Node *t = root, *r = NULL, *p;
+    if (root == NULL) {                       // first key becomes the root
+        p = (struct Node *)malloc(sizeof(struct Node));
+        p-&gt;data = key;
+        p-&gt;lchild = p-&gt;rchild = NULL;
+        root = p;
+        return;
+    }
+    while (t != NULL) {
+        r = t;                                // r trails one step behind t
+        if (key &lt; t-&gt;data)      t = t-&gt;lchild;
+        else if (key &gt; t-&gt;data) t = t-&gt;rchild;
+        else return;                          // duplicate: ignore
+    }
+    p = (struct Node *)malloc(sizeof(struct Node));
+    p-&gt;data = key;
+    p-&gt;lchild = p-&gt;rchild = NULL;
+    if (key &lt; r-&gt;data) r-&gt;lchild = p;
+    else               r-&gt;rchild = p;
+}
+
+void Inorder(struct Node *p) {
+    if (p) {
+        Inorder(p-&gt;lchild);
+        printf("%d ", p-&gt;data);
+        Inorder(p-&gt;rchild);
+    }
+}
+
+struct Node *Search(int key) {
+    struct Node *t = root;
+    while (t != NULL) {
+        if (key == t-&gt;data)     return t;
+        else if (key &lt; t-&gt;data) t = t-&gt;lchild;
+        else                    t = t-&gt;rchild;
+    }
+    return NULL;
+}
+
+int main(void) {
+    int keys[] = {9, 15, 5, 20, 16, 8, 12, 3, 6};
+    for (int i = 0; i &lt; 9; i++) Insert(keys[i]);
+    Insert(15);                               // duplicate, ignored
+    Inorder(root);
+    printf("\n");
+
+    int q[] = {12, 7};
+    for (int i = 0; i &lt; 2; i++) {
+        struct Node *f = Search(q[i]);
+        if (f) printf("%d found\n", f-&gt;data);
+        else   printf("%d not found\n", q[i]);
+    }
+    return 0;
+}
+</pre>
+<pre class="output">3 5 6 8 9 12 15 16 20 
+12 found
+7 not found</pre>
+
+<!-- ============================================================ -->
+<div class="viz" id="viz-bst">
+  <p class="viz-title">BST insert and search</p>
+  <div class="viz-controls">
+    <input id="vb-key" value="45" aria-label="Key">
+    <button id="vb-ins">Insert</button><button id="vb-find">Search</button><button id="vb-del">Delete</button>
+    <button id="vb-rand">Random tree</button><button id="vb-sorted">Insert 10…70 sorted</button><button id="vb-clear">Clear</button>
+  </div>
+  <div class="viz-stage" id="vb-tree" style="display:block;min-height:120px"></div>
+  <div class="viz-stage" id="vb-in" style="min-height:3.4rem"></div>
+  <div class="viz-log" id="vb-log">Type a number and press Insert or Search. The bottom row is the inorder (always sorted).</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="delete">6. Deleting from a BST</h2>
+<p>First search for the key. Then there are three cases:</p>
+<ol>
+  <li><b>Leaf</b>: just remove it and set the parent's pointer to NULL.</li>
+  <li><b>One child</b>: the child takes the node's place (the parent now points to the child).</li>
+  <li><b>Two children</b>: you cannot simply remove it. <mark>Replace its key with its inorder predecessor or inorder
+  successor</mark>, then delete that predecessor/successor node instead.
+    <ul>
+      <li><b>Inorder predecessor</b> = the largest key in the <b>left</b> subtree = go left once, then right as far as possible.</li>
+      <li><b>Inorder successor</b> = the smallest key in the <b>right</b> subtree = go right once, then left as far as possible.</li>
+    </ul>
+  These are the keys just before/after the node in sorted order, so putting either one in its place keeps the BST property.</li>
+</ol>
+<figure class="diagram">
+  <svg viewBox="0 0 298 244" style="max-width:298px" role="img" aria-label="Tree diagram"><line x1="121" y1="153" x2="93" y2="215" class="svg-line"/><line x1="121" y1="153" x2="149" y2="215" class="svg-line"/><line x1="79" y1="91" x2="37" y2="153" class="svg-line"/><line x1="79" y1="91" x2="121" y2="153" class="svg-line"/><line x1="233" y1="91" x2="205" y2="153" class="svg-line"/><line x1="233" y1="91" x2="261" y2="153" class="svg-line"/><line x1="156" y1="29" x2="79" y2="91" class="svg-line"/><line x1="156" y1="29" x2="233" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">20</text><circle cx="93" cy="215" r="17" class="svg-box"/><text x="93" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">35</text><circle cx="149" cy="215" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="149" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">45</text><circle cx="121" cy="153" r="17" class="svg-box"/><text x="121" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">40</text><circle cx="79" cy="91" r="17" class="svg-box"/><text x="79" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">30</text><circle cx="205" cy="153" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="205" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">60</text><circle cx="261" cy="153" r="17" class="svg-box"/><text x="261" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">80</text><circle cx="233" cy="91" r="17" class="svg-box"/><text x="233" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">70</text><circle cx="156" cy="29" r="17" class="svg-mark"/><text x="156" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">50</text></svg>
+  <figcaption>Delete 50: predecessor = 45 (rightmost of the left subtree), successor = 60 (leftmost of the right subtree). Either one can replace 50.</figcaption>
+</figure>
+<p>The predecessor/successor itself has <b>at most one child</b> (the predecessor has no right child, the successor has no
+left child), so deleting it is case 1 or 2. Bari points out it can still <b>cascade</b>: deleting the predecessor may move its
+left child up, and so on, but the work is still bounded by the height: <span class="cx">O(h)</span>.</p>
+<p>Which one to choose? Bari's code picks the side with the <b>greater height</b>, which helps a little to keep the tree
+balanced. (He also handles the one-child case through the same code: the empty side has height 0, so the other side is chosen.)</p>
+
+<h3>Let's code: recursive insert and delete (C)</h3>
+<pre class="code" data-file="bst_delete.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    struct Node *lchild;
+    int data;
+    struct Node *rchild;
+};
+
+struct Node *RInsert(struct Node *p, int key) {
+    if (p == NULL) {
+        struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+        t-&gt;data = key;
+        t-&gt;lchild = t-&gt;rchild = NULL;
+        return t;
+    }
+    if (key &lt; p-&gt;data)      p-&gt;lchild = RInsert(p-&gt;lchild, key);
+    else if (key &gt; p-&gt;data) p-&gt;rchild = RInsert(p-&gt;rchild, key);
+    return p;
+}
+
+int Height(struct Node *p) {
+    if (p == NULL) return 0;
+    int x = Height(p-&gt;lchild), y = Height(p-&gt;rchild);
+    return x &gt; y ? x + 1 : y + 1;
+}
+struct Node *InPre(struct Node *p) {          // rightmost node of a subtree
+    while (p &amp;&amp; p-&gt;rchild) p = p-&gt;rchild;
+    return p;
+}
+struct Node *InSucc(struct Node *p) {         // leftmost node of a subtree
+    while (p &amp;&amp; p-&gt;lchild) p = p-&gt;lchild;
+    return p;
+}
+
+struct Node *Delete(struct Node *p, int key) {
+    struct Node *q;
+    if (p == NULL) return NULL;               // key not in tree
+    if (key &lt; p-&gt;data)      p-&gt;lchild = Delete(p-&gt;lchild, key);
+    else if (key &gt; p-&gt;data) p-&gt;rchild = Delete(p-&gt;rchild, key);
+    else {                                    // found the node
+        if (p-&gt;lchild == NULL &amp;&amp; p-&gt;rchild == NULL) {   // leaf
+            free(p);
+            return NULL;
+        }
+        if (Height(p-&gt;lchild) &gt; Height(p-&gt;rchild)) {
+            q = InPre(p-&gt;lchild);             // copy predecessor, delete it from left
+            p-&gt;data = q-&gt;data;
+            p-&gt;lchild = Delete(p-&gt;lchild, q-&gt;data);
+        } else {
+            q = InSucc(p-&gt;rchild);            // copy successor, delete it from right
+            p-&gt;data = q-&gt;data;
+            p-&gt;rchild = Delete(p-&gt;rchild, q-&gt;data);
+        }
+    }
+    return p;
+}
+
+void Inorder(struct Node *p) {
+    if (p) { Inorder(p-&gt;lchild); printf("%d ", p-&gt;data); Inorder(p-&gt;rchild); }
+}
+void Preorder(struct Node *p) {
+    if (p) { printf("%d ", p-&gt;data); Preorder(p-&gt;lchild); Preorder(p-&gt;rchild); }
+}
+
+int main(void) {
+    struct Node *root = NULL;
+    int keys[] = {50, 30, 70, 20, 40, 60, 80, 35, 45};
+    for (int i = 0; i &lt; 9; i++) root = RInsert(root, keys[i]);
+    printf("pre : "); Preorder(root); printf("\n");
+
+    root = Delete(root, 50);   // two children: left is taller → predecessor 45
+    printf("del 50 → pre: "); Preorder(root); printf("\n");
+    root = Delete(root, 20);   // leaf
+    printf("del 20 → pre: "); Preorder(root); printf("\n");
+    root = Delete(root, 30);   // now has only a right child (40)
+    printf("del 30 → pre: "); Preorder(root); printf("\n");
+    root = Delete(root, 99);   // not present: nothing changes
+    printf("in  : "); Inorder(root); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output">pre : 50 30 20 40 35 45 70 60 80 
+del 50 → pre: 45 30 20 40 35 70 60 80 
+del 20 → pre: 45 30 40 35 70 60 80 
+del 30 → pre: 45 35 40 70 60 80 
+in  : 35 40 45 60 70 80 </pre>
+<div class="box warn"><span class="box-title">⚠️ Bug in the course code</span>
+  <p>The course's <code>Delete</code> checks "is <code>p</code> a leaf?" <b>before</b> comparing the key. So deleting a key
+  that is <b>not in the tree</b> frees the leaf where the search ends! In the version above, the leaf check is inside the
+  "found" branch, so a missing key leaves the tree untouched. Also, in the course version the root pointer is a global and the
+  leaf case sets <code>root = NULL</code> by hand; returning the new subtree root (as here) handles that automatically with
+  <code>root = Delete(root, key)</code>.</p>
+</div>
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Calling <code>Height()</code> inside Delete makes each step O(n); fine for learning, but the textbook choice is "always successor", which is O(h).</li>
+    <li>Writing <code>Delete(root, key);</code> without storing the result: if the root itself is removed, your <code>root</code> dangles.</li>
+    <li>Finding the predecessor with <code>InPre(p)</code> instead of <code>InPre(p-&gt;lchild)</code>: that returns the rightmost of the <i>whole</i> subtree.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="from-preorder">7. Generating a BST from its preorder</h2>
+<p>For a general binary tree, one traversal is not enough. For a <b>BST</b> it is: <mark>the inorder of a BST is just the sorted
+keys</mark>, so preorder (or postorder) alone fixes the tree. Sorting and then using the pre+in method costs O(n log n) + O(n²).
+Bari shows an <b>O(n)</b> method with a <b>stack</b>.</p>
+<p>Idea: walk through the preorder with a pointer <code>p</code> (the last created node). For the next key <code>x</code>:</p>
+<ol>
+  <li>If <code>x &lt; p->data</code>: make it <code>p</code>'s left child, <b>push p</b> (we will come back to fill its right
+  side), move <code>p</code> to the new node.</li>
+  <li>Else, if <code>x</code> is bigger than <code>p->data</code> <b>and smaller than the key on top of the stack</b> (or the
+  stack is empty, meaning "∞"): make it <code>p</code>'s right child, move <code>p</code> to it. (No push: its right side is
+  now used.)</li>
+  <li>Otherwise <code>x</code> does not fit under <code>p</code>: <b>pop</b> into <code>p</code> and try again with the same
+  <code>x</code>.</li>
+</ol>
+<p>Trace for preorder <code>30 20 10 15 25 40 50 45</code>:</p>
+<table>
+  <tr><th>x</th><th>p</th><th>Action</th><th>Stack (top right)</th></tr>
+  <tr><td>30</td><td>—</td><td>root = 30</td><td>—</td></tr>
+  <tr><td>20</td><td>30</td><td>20 &lt; 30 → left of 30, push 30</td><td>30</td></tr>
+  <tr><td>10</td><td>20</td><td>10 &lt; 20 → left of 20, push 20</td><td>30 20</td></tr>
+  <tr><td>15</td><td>10</td><td>15 &gt; 10 and 15 &lt; 20 (top) → right of 10</td><td>30 20</td></tr>
+  <tr><td>25</td><td>15</td><td>25 &gt; 15 but not &lt; 20 → pop, p = 20</td><td>30</td></tr>
+  <tr><td>25</td><td>20</td><td>25 &gt; 20 and &lt; 30 → right of 20</td><td>30</td></tr>
+  <tr><td>40</td><td>25</td><td>40 not &lt; 30 → pop, p = 30</td><td>—</td></tr>
+  <tr><td>40</td><td>30</td><td>40 &gt; 30, stack empty (∞) → right of 30</td><td>—</td></tr>
+  <tr><td>50</td><td>40</td><td>50 &gt; 40, ∞ → right of 40</td><td>—</td></tr>
+  <tr><td>45</td><td>50</td><td>45 &lt; 50 → left of 50, push 50</td><td>50</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 354 244" style="max-width:354px" role="img" aria-label="Tree diagram"><line x1="37" y1="153" x2="93" y2="215" class="svg-line"/><line x1="93" y1="91" x2="37" y2="153" class="svg-line"/><line x1="93" y1="91" x2="149" y2="153" class="svg-line"/><line x1="317" y1="153" x2="261" y2="215" class="svg-line"/><line x1="205" y1="91" x2="317" y2="153" class="svg-line"/><line x1="149" y1="29" x2="93" y2="91" class="svg-line"/><line x1="149" y1="29" x2="205" y2="91" class="svg-line"/><circle cx="93" cy="215" r="17" class="svg-box"/><text x="93" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">15</text><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">10</text><circle cx="149" cy="153" r="17" class="svg-box"/><text x="149" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">25</text><circle cx="93" cy="91" r="17" class="svg-box"/><text x="93" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">20</text><circle cx="261" cy="215" r="17" class="svg-box"/><text x="261" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">45</text><circle cx="317" cy="153" r="17" class="svg-box"/><text x="317" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">50</text><circle cx="205" cy="91" r="17" class="svg-box"/><text x="205" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">40</text><circle cx="149" cy="29" r="17" class="svg-box"/><text x="149" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">30</text></svg>
+  <figcaption>The BST rebuilt from preorder 30 20 10 15 25 40 50 45.</figcaption>
+</figure>
+<p>Each key is pushed and popped at most once, and each is created once: <span class="cx good">O(n)</span> time.</p>
+
+<h3>Program (C++ class with <code>std::stack</code>, as in the course)</h3>
+<pre class="code" data-file="bst_from_pre.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;climits&gt;
+using namespace std;
+
+class Node {
+public:
+    Node *lchild = nullptr;
+    int data;
+    Node *rchild = nullptr;
+    Node(int x) : data(x) {}
+};
+
+class BST {
+    Node *root = nullptr;
+    void Inorder(Node *p)  { if (p) { Inorder(p-&gt;lchild); cout &lt;&lt; p-&gt;data &lt;&lt; " "; Inorder(p-&gt;rchild); } }
+    void Postorder(Node *p) { if (p) { Postorder(p-&gt;lchild); Postorder(p-&gt;rchild); cout &lt;&lt; p-&gt;data &lt;&lt; " "; } }
+    void Destroy(Node *p)  { if (p) { Destroy(p-&gt;lchild); Destroy(p-&gt;rchild); delete p; } }
+public:
+    ~BST() { Destroy(root); }
+    void createFromPreorder(const int pre[], int n) {
+        int i = 0;
+        root = new Node(pre[i++]);
+        Node *p = root, *t;
+        stack&lt;Node *&gt; stk;
+        while (i &lt; n) {
+            if (pre[i] &lt; p-&gt;data) {                         // left child
+                t = new Node(pre[i++]);
+                p-&gt;lchild = t;
+                stk.push(p);
+                p = t;
+            } else {
+                int upper = stk.empty() ? INT_MAX : stk.top()-&gt;data;
+                if (pre[i] &gt; p-&gt;data &amp;&amp; pre[i] &lt; upper) {   // right child
+                    t = new Node(pre[i++]);
+                    p-&gt;rchild = t;
+                    p = t;
+                } else {                                    // go back up
+                    p = stk.top();
+                    stk.pop();
+                }
+            }
+        }
+    }
+    void Inorder()   { Inorder(root);   cout &lt;&lt; endl; }
+    void Postorder() { Postorder(root); cout &lt;&lt; endl; }
+};
+
+int main() {
+    int pre[] = {30, 20, 10, 15, 25, 40, 50, 45};
+    BST b;
+    b.createFromPreorder(pre, sizeof(pre) / sizeof(pre[0]));
+    cout &lt;&lt; "Inorder  : "; b.Inorder();
+    cout &lt;&lt; "Postorder: "; b.Postorder();
+}
+</pre>
+<pre class="output">Inorder  : 10 15 20 25 30 40 45 50 
+Postorder: 15 10 25 20 45 50 40 30 </pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>The interview version (LeetCode 1008) is usually written recursively with an <b>upper bound</b>: <code>build(bound)</code>
+  takes keys while <code>pre[i] &lt; bound</code>; left gets bound <code>node->data</code>, right keeps the parent's bound.
+  Same O(n). From <b>postorder</b>, scan from the end and build the right subtree first.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="drawbacks">8. Drawbacks of a binary search tree</h2>
+<p>The shape of a BST depends entirely on the <b>order</b> in which keys are inserted. The same keys 10, 20, 30:</p>
+<ul>
+  <li>Order <code>20, 10, 30</code> → balanced, height 1.</li>
+  <li>Order <code>10, 20, 30</code> or <code>30, 20, 10</code> → a chain (skewed), height 2 = n − 1.</li>
+</ul>
+<figure class="diagram">
+  <svg viewBox="0 0 298 306" style="max-width:298px" role="img" aria-label="Tree diagram"><line x1="205" y1="215" x2="261" y2="277" class="svg-line"/><line x1="149" y1="153" x2="205" y2="215" class="svg-line"/><line x1="93" y1="91" x2="149" y2="153" class="svg-line"/><line x1="37" y1="29" x2="93" y2="91" class="svg-line"/><circle cx="261" cy="277" r="17" class="svg-box"/><text x="261" y="282" text-anchor="middle" font-size="14" class="svg-ink mono">50</text><circle cx="205" cy="215" r="17" class="svg-box"/><text x="205" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">40</text><circle cx="149" cy="153" r="17" class="svg-box"/><text x="149" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">30</text><circle cx="93" cy="91" r="17" class="svg-box"/><text x="93" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">20</text><circle cx="37" cy="29" r="17" class="svg-box"/><text x="37" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">10</text></svg>
+  <figcaption>Inserting 10 20 30 40 50 in sorted order: the BST is just a linked list. Search becomes O(n).</figcaption>
+</figure>
+<p>There are <code>n!</code> insertion orders of n keys, and many of them give tall trees. A BST has <b>no control over its
+height</b>: it is between <code>log n</code> and <code>n</code>. Sorted or nearly sorted input (very common in practice: IDs,
+timestamps) is exactly the worst case. <mark>The fix is a BST that rebalances itself after each insert/delete using
+rotations: the AVL tree</mark> (next section), which guarantees <code>h ≤ 1.44 log₂ n</code>.</p>
+<p>Try it: press <b>Insert 10…70 sorted</b> in the visualiser above and watch the tree turn into a diagonal line.</p>
+
+<table>
+  <tr><th>Operation</th><th>Balanced BST</th><th>Skewed BST</th><th>Sorted array</th></tr>
+  <tr><td>Search</td><td><span class="cx good">O(log n)</span></td><td><span class="cx bad">O(n)</span></td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td>Insert</td><td><span class="cx good">O(log n)</span></td><td><span class="cx bad">O(n)</span></td><td><span class="cx bad">O(n)</span> (shifting)</td></tr>
+  <tr><td>Delete</td><td><span class="cx good">O(log n)</span></td><td><span class="cx bad">O(n)</span></td><td><span class="cx bad">O(n)</span> (shifting)</td></tr>
+  <tr><td>Sorted listing</td><td><span class="cx">O(n)</span> inorder</td><td><span class="cx">O(n)</span></td><td><span class="cx">O(n)</span></td></tr>
+</table>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: the STL</span>
+  <p><code>std::set&lt;int&gt;</code> and <code>std::map&lt;K,V&gt;</code> are <b>balanced BSTs</b> (red-black trees). Insert,
+  erase, find are O(log n), and iterating goes in sorted (inorder) order. <code>s.lower_bound(x)</code> = smallest key ≥ x,
+  i.e. the "successor search". Use <code>std::multiset</code> if you need duplicates. <code>unordered_set</code> is a hash table:
+  O(1) average but no order.</p>
+</div>
+<pre class="code" data-file="stl_set.cpp">
+#include &lt;iostream&gt;
+#include &lt;set&gt;
+using namespace std;
+
+int main() {
+    set&lt;int&gt; s = {9, 15, 5, 20, 16, 8, 12, 3, 6};
+    s.insert(15);                       // duplicate ignored, like our Insert
+    s.erase(9);                         // delete
+    for (int x : s) cout &lt;&lt; x &lt;&lt; " ";   // inorder = sorted
+    cout &lt;&lt; "\n";
+    cout &lt;&lt; "find 12: " &lt;&lt; (s.count(12) ? "yes" : "no") &lt;&lt; "\n";
+    cout &lt;&lt; "successor of 13: " &lt;&lt; *s.lower_bound(13) &lt;&lt; "\n";
+    cout &lt;&lt; "predecessor of 13: " &lt;&lt; *prev(s.lower_bound(13)) &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">3 5 6 8 12 15 16 20 
+find 12: yes
+successor of 13: 15
+predecessor of 13: 12</pre>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Is it a valid BST?</h3>
+  <p>Write <code>isBST(p, lo, hi)</code> that checks the BST property for every node using a range. Test on the valid tree from
+  section 1 and the invalid one (40 in the left subtree of 30).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="isbst.cpp">
+#include &lt;iostream&gt;
+#include &lt;climits&gt;
+using namespace std;
+
+struct Node { int data; Node *l, *r; };
+
+// every key in this subtree must lie strictly between lo and hi
+bool isBST(Node *p, long lo, long hi) {
+    if (!p) return true;
+    if (p-&gt;data &lt;= lo || p-&gt;data &gt;= hi) return false;
+    return isBST(p-&gt;l, lo, p-&gt;data) &amp;&amp; isBST(p-&gt;r, p-&gt;data, hi);
+}
+
+int main() {
+    Node a{10}, b{20}, c{40}, d{60};
+    Node e{15, &amp;a, &amp;b}, f{50, &amp;c, &amp;d}, root{30, &amp;e, &amp;f};
+    cout &lt;&lt; boolalpha &lt;&lt; isBST(&amp;root, LONG_MIN, LONG_MAX) &lt;&lt; endl;
+
+    Node x{10}, y{40}, z{50};
+    Node w{15, &amp;x, &amp;y}, bad{30, &amp;w, &amp;z};     // 40 under 15, but 40 &gt; 30
+    cout &lt;&lt; isBST(&amp;bad, LONG_MIN, LONG_MAX) &lt;&lt; endl;
+}
+</pre>
+<pre class="output">true
+false</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. k-th smallest and min / max</h3>
+  <p>Print the minimum, the maximum and the 3rd smallest key of the BST built from <code>9 15 5 20 16 8 12 3 6</code>.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="kth.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node { struct Node *l; int data; struct Node *r; };
+
+struct Node *ins(struct Node *p, int k) {
+    if (!p) {
+        p = malloc(sizeof *p);
+        p-&gt;data = k; p-&gt;l = p-&gt;r = NULL;
+    } else if (k &lt; p-&gt;data) p-&gt;l = ins(p-&gt;l, k);
+    else if (k &gt; p-&gt;data)   p-&gt;r = ins(p-&gt;r, k);
+    return p;
+}
+
+// inorder, counting down k; stores the answer when k hits 0
+void kth(struct Node *p, int *k, int *ans) {
+    if (!p || *k &lt;= 0) return;
+    kth(p-&gt;l, k, ans);
+    if (--*k == 0) *ans = p-&gt;data;
+    kth(p-&gt;r, k, ans);
+}
+
+int main(void) {
+    int a[] = {9, 15, 5, 20, 16, 8, 12, 3, 6};
+    struct Node *root = NULL, *t;
+    for (int i = 0; i &lt; 9; i++) root = ins(root, a[i]);
+
+    for (t = root; t-&gt;l; t = t-&gt;l) ;          // min = leftmost
+    printf("min = %d\n", t-&gt;data);
+    for (t = root; t-&gt;r; t = t-&gt;r) ;          // max = rightmost
+    printf("max = %d\n", t-&gt;data);
+
+    int k = 3, ans = -1;
+    kth(root, &amp;k, &amp;ans);
+    printf("3rd smallest = %d\n", ans);
+    return 0;
+}
+</pre>
+<pre class="output">min = 3
+max = 20
+3rd smallest = 6</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Height after sorted vs mixed insertion</h3>
+  <p>Insert 1..15 into one BST in sorted order, and into another in the order 8 4 12 2 6 10 14 1 3 5 7 9 11 13 15. Print both
+  heights (in levels).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="heights.cpp">
+#include &lt;iostream&gt;
+#include &lt;algorithm&gt;
+using namespace std;
+
+struct Node { int data; Node *l = nullptr, *r = nullptr; Node(int x) : data(x) {} };
+
+Node *ins(Node *p, int k) {
+    if (!p) return new Node(k);
+    if (k &lt; p-&gt;data) p-&gt;l = ins(p-&gt;l, k);
+    else if (k &gt; p-&gt;data) p-&gt;r = ins(p-&gt;r, k);
+    return p;
+}
+int height(Node *p) { return p ? 1 + max(height(p-&gt;l), height(p-&gt;r)) : 0; }
+
+int main() {
+    Node *a = nullptr, *b = nullptr;
+    for (int i = 1; i &lt;= 15; i++) a = ins(a, i);
+    int order[] = {8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15};
+    for (int x : order) b = ins(b, x);
+    cout &lt;&lt; "sorted order: height " &lt;&lt; height(a) &lt;&lt; endl;
+    cout &lt;&lt; "mixed order : height " &lt;&lt; height(b) &lt;&lt; endl;
+}
+</pre>
+<pre class="output">sorted order: height 15
+mixed order : height 4</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/search-in-a-binary-search-tree/">LeetCode 700 · Search in a Binary Search Tree</a></td><td class="diff-e">Easy</td><td>Section 2</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/insert-into-a-binary-search-tree/">LeetCode 701 · Insert into a Binary Search Tree</a></td><td class="diff-m">Medium</td><td>RInsert</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">LeetCode 450 · Delete Node in a BST</a></td><td class="diff-m">Medium</td><td>Section 6 (successor)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/validate-binary-search-tree/">LeetCode 98 · Validate Binary Search Tree</a></td><td class="diff-m">Medium</td><td>Range check (practice 1) or inorder increasing</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/">LeetCode 230 · Kth Smallest Element in a BST</a></td><td class="diff-m">Medium</td><td>Inorder with a counter (practice 2)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/construct-binary-search-tree-from-preorder-traversal/">LeetCode 1008 · Construct BST from Preorder Traversal</a></td><td class="diff-m">Medium</td><td>Stack method of section 7</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/">LeetCode 235 · Lowest Common Ancestor of a BST</a></td><td class="diff-m">Medium</td><td>Walk down until the two keys split</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">LeetCode 108 · Convert Sorted Array to BST</a></td><td class="diff-e">Easy</td><td>Middle element as root: the balanced fix to section 8</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">A BST is built by inserting 50, 15, 62, 5, 20, 58, 91, 3, 8, 37, 60, 24. Number of nodes in the left and right subtree of the root? (course quiz)</p>
+  <ol class="opts">
+    <li>(4, 7)</li>
+    <li data-correct>(7, 4)</li>
+    <li>(8, 3)</li>
+    <li>(3, 8)</li>
+  </ol>
+  <p class="why">Root is 50. Smaller: 15, 5, 20, 3, 8, 37, 24 = 7. Bigger: 62, 58, 91, 60 = 4. You do not even need to draw the tree.</p>
+</div>
+<div class="quiz">
+  <p class="q">A BST is searched for 43. Which probe sequence is NOT possible? (course quiz)</p>
+  <ol class="opts">
+    <li>61 52 14 17 40 43</li>
+    <li data-correct>2 3 50 40 60 43</li>
+    <li>10 65 31 48 37 43</li>
+    <li>81 61 52 14 41 43</li>
+    <li>17 77 27 66 38 43</li>
+  </ol>
+  <p class="why">After probing 50, the search for 43 goes left, so every later key must be &lt; 50. Seeing 60 afterwards is impossible.</p>
+</div>
+<div class="quiz">
+  <p class="q">A BST holds 1, 2, …, 8. Which is a valid preorder? (course quiz)</p>
+  <ol class="opts">
+    <li>5 3 1 2 4 7 8 6</li>
+    <li>5 3 1 2 6 4 8 7</li>
+    <li>5 3 2 4 1 6 7 8</li>
+    <li data-correct>None</li>
+  </ol>
+  <p class="why">(a) right subtree 7 8 6: after 8 (right of 7) comes 6 &lt; 7. (b) 4 appears after 6, in the right subtree of 5. (c) 1 appears in the right subtree of 3. Each breaks the BST rule.</p>
+</div>
+<div class="quiz">
+  <p class="q">7, 5, 1, 8, 3, 6, 0, 9, 4, 2 are inserted into an empty BST. Its inorder traversal is (course quiz)</p>
+  <ol class="opts">
+    <li>7 5 1 0 3 2 4 6 8 9</li>
+    <li>0 2 4 3 1 6 5 9 8 7</li>
+    <li data-correct>0 1 2 3 4 5 6 7 8 9</li>
+    <li>9 8 6 4 2 3 0 1 5 7</li>
+  </ol>
+  <p class="why">Inorder of any BST is the keys in sorted order. (Option 1 is the preorder, option 2 the postorder.)</p>
+</div>
+<div class="quiz">
+  <p class="q">10, 1, 3, 5, 15, 12, 16 are inserted into an empty BST. Height (max edges from root to a leaf)? (course quiz)</p>
+  <ol class="opts">
+    <li>2</li>
+    <li data-correct>3</li>
+    <li>4</li>
+    <li>6</li>
+  </ol>
+  <p class="why">Path 10 → 1 → 3 → 5 has 3 edges. The right side 10 → 15 → 12/16 has only 2.</p>
+</div>
+<div class="quiz">
+  <p class="q">In Bari's iterative Insert, why is the tail pointer <code>r</code> needed?</p>
+  <ol class="opts">
+    <li>To count comparisons</li>
+    <li data-correct>When <code>t</code> becomes NULL we still need the node whose child pointer must be set</li>
+    <li>To detect duplicates</li>
+    <li>To keep the tree balanced</li>
+  </ol>
+  <p class="why">The loop stops only when t is NULL, which has no parent link. r is one step behind, so it is the parent of the new leaf.</p>
+</div>
+<div class="quiz">
+  <p class="q">The inorder successor of a node with two children is</p>
+  <ol class="opts">
+    <li>Its right child</li>
+    <li data-correct>The leftmost node of its right subtree</li>
+    <li>The rightmost node of its left subtree</li>
+    <li>Its parent</li>
+  </ol>
+  <p class="why">Smallest key bigger than the node = go right once, then left until you can't. Option 3 is the predecessor.</p>
+</div>
+
+<!-- ============================================================ -->
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Fact / operation</th><th>How</th><th>Cost</th></tr>
+    <tr><td>BST property</td><td>left subtree &lt; node &lt; right subtree, at every node; no duplicates</td><td></td></tr>
+    <tr><td>Inorder</td><td>gives sorted keys</td><td><span class="cx">O(n)</span></td></tr>
+    <tr><td>Search</td><td>compare, go left/right until equal or NULL</td><td><span class="cx">O(h)</span></td></tr>
+    <tr><td>Insert (iterative)</td><td>search with tail pointer r; link new leaf to r</td><td><span class="cx">O(h)</span></td></tr>
+    <tr><td>Insert (recursive)</td><td><code>p-&gt;lchild = RInsert(p-&gt;lchild, key)</code>; return p</td><td><span class="cx">O(h)</span></td></tr>
+    <tr><td>Create from n keys</td><td>n inserts</td><td><span class="cx good">O(n log n)</span> … <span class="cx bad">O(n²)</span></td></tr>
+    <tr><td>Delete</td><td>leaf: remove · one child: bypass · two: copy InPre (rightmost of left) or InSucc (leftmost of right), delete it</td><td><span class="cx">O(h)</span></td></tr>
+    <tr><td>BST from preorder</td><td>stack; left = push; right if &lt; stack top (∞ if empty); else pop</td><td><span class="cx good">O(n)</span></td></tr>
+    <tr><td>Number of BSTs with n keys</td><td><code>C(2n,n)/(n+1)</code></td><td></td></tr>
+    <tr><td>Height h</td><td>between <code>log₂ n</code> and <code>n</code>, decided by insertion order</td><td></td></tr>
+    <tr><td>Drawback → fix</td><td>no height control → AVL / red-black trees; STL <code>set</code>/<code>map</code></td><td><span class="cx good">O(log n)</span></td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// BST visualiser: insert / search / delete with animated path; layout x = inorder rank, y = depth
+(function () {
+  let root = null, run = 0;
+  const treeEl = document.getElementById('vb-tree'), inEl = document.getElementById('vb-in'), log = document.getElementById('vb-log');
+  const keyEl = document.getElementById('vb-key');
+  const GREEN = 'fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)';
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const inorder = (p, a = []) => { if (p) { inorder(p.l, a); a.push(p); inorder(p.r, a); } return a; };
+  function draw(hl, ok, path) {
+    const nodes = inorder(root);
+    if (!nodes.length) { treeEl.innerHTML = '<p class="viz-log">(empty tree)</p>'; inEl.innerHTML = ''; return; }
+    const pos = new Map();
+    let maxD = 0;
+    (function lay(p, d) { if (!p) return; maxD = Math.max(maxD, d); lay(p.l, d + 1); lay(p.r, d + 1); })(root, 0);
+    nodes.forEach((n, i) => pos.set(n, i));
+    const dx = 44, dy = 52, W = Math.max(nodes.length * dx + 20, 200), H = (maxD + 1) * dy + 10;
+    const X = (n) => 30 + pos.get(n) * dx, Y = (d) => 26 + d * dy;
+    let lines = '', circles = '';
+    (function dr(p, d) {
+      if (!p) return;
+      for (const c of [p.l, p.r]) if (c) lines += `<line x1="${X(p)}" y1="${Y(d)}" x2="${X(c)}" y2="${Y(d + 1)}" class="svg-line"/>`;
+      const cls = p === hl ? 'svg-mark' : 'svg-box';
+      const st = p === ok || (path && path.has(p) && p !== hl) ? ` style="${GREEN}"` : '';
+      circles += `<circle cx="${X(p)}" cy="${Y(d)}" r="17" class="${cls}"${st}/><text x="${X(p)}" y="${Y(d) + 5}" text-anchor="middle" font-size="13" class="svg-ink mono">${p.k}</text>`;
+      dr(p.l, d + 1); dr(p.r, d + 1);
+    })(root, 0);
+    treeEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W}px;width:100%" role="img" aria-label="Binary search tree">${lines}${circles}</svg>`;
+    inEl.innerHTML = nodes.map((n) => `<div class="cell${n === ok ? ' ok' : ''}">${n.k}</div>`).join('');
+  }
+  async function walk(key, id, verb) {   // animated search; returns {t, r}
+    let t = root, r = null; const path = new Set();
+    while (t) {
+      if (id !== run) return null;
+      draw(t, null, path);
+      if (key === t.k) { log.textContent = `${verb} ${key}: ${key} == ${t.k} → found`; return { t, r }; }
+      const go = key < t.k ? 'left' : 'right';
+      log.textContent = `${verb} ${key}: ${key} ${key < t.k ? '<' : '>'} ${t.k} → go ${go}`;
+      await sleep(700);
+      path.add(t); r = t; t = key < t.k ? t.l : t.r;
+    }
+    return { t: null, r };
+  }
+  function getKey() {
+    const k = parseInt(keyEl.value, 10);
+    if (Number.isNaN(k)) { log.textContent = 'Type a whole number first.'; return null; }
+    return k;
+  }
+  async function insert(k, id, fast) {
+    if (!root) { root = { k, l: null, r: null }; draw(null, root); log.textContent = `tree was empty → ${k} becomes the root`; return; }
+    if (fast) {
+      let t = root, r = null;
+      while (t) { if (k === t.k) return; r = t; t = k < t.k ? t.l : t.r; }
+      const p = { k, l: null, r: null }; if (k < r.k) r.l = p; else r.r = p; return;
+    }
+    const res = await walk(k, id, 'insert');
+    if (!res) return;
+    if (res.t) { draw(res.t); log.textContent = `${k} is already in the tree → nothing inserted (no duplicates)`; return; }
+    const p = { k, l: null, r: null };
+    if (k < res.r.k) res.r.l = p; else res.r.r = p;
+    draw(null, p);
+    log.textContent = `t reached NULL; tail r = ${res.r.k} → ${k} becomes its ${k < res.r.k ? 'left' : 'right'} child (a new leaf)`;
+  }
+  document.getElementById('vb-ins').onclick = () => { const k = getKey(); if (k !== null) insert(k, ++run); };
+  document.getElementById('vb-find').onclick = async () => {
+    const k = getKey(); if (k === null) return; const id = ++run;
+    if (!root) { log.textContent = 'empty tree: not found'; return; }
+    const res = await walk(k, id, 'search');
+    if (!res || id !== run) return;
+    if (res.t) { draw(null, res.t); log.textContent = `${k} found ✓`; }
+    else { draw(); log.textContent = `${k} not found: fell off the tree below ${res.r.k}`; }
+  };
+  document.getElementById('vb-del').onclick = async () => {
+    const k = getKey(); if (k === null || !root) return; const id = ++run;
+    const res = await walk(k, id, 'delete');
+    if (!res || id !== run) return;
+    if (!res.t) { draw(); log.textContent = `${k} not in the tree: nothing deleted`; return; }
+    const t = res.t;
+    let msg;
+    if (t.l && t.r) {                     // two children: inorder successor
+      let sp = t, s = t.r; while (s.l) { sp = s; s = s.l; }
+      draw(s); log.textContent = `${k} has two children → inorder successor is ${s.k} (leftmost of right subtree)`;
+      await sleep(1100); if (id !== run) return;
+      t.k = s.k; if (sp === t) sp.r = s.r; else sp.l = s.r;
+      msg = `copied ${s.k} into the node and removed the old ${s.k}`;
+      draw(null, t);
+    } else {
+      const child = t.l || t.r;
+      if (!res.r) root = child; else if (res.r.l === t) res.r.l = child; else res.r.r = child;
+      msg = child ? `${k} had one child → ${child.k} takes its place` : `${k} was a leaf → removed`;
+      draw();
+    }
+    log.textContent = msg;
+  };
+  document.getElementById('vb-rand').onclick = () => {
+    run++; root = null;
+    const s = new Set(); while (s.size < 10) s.add(5 + Math.floor(Math.random() * 90));
+    for (const k of s) insert(k, run, true);
+    draw(); log.textContent = `random insert order: ${[...s].join(', ')}`;
+  };
+  document.getElementById('vb-sorted').onclick = async () => {
+    const id = ++run; root = null;
+    for (let k = 10; k <= 70; k += 10) {
+      await insert(k, id, true); if (id !== run) return;
+      draw(null, null); log.textContent = `inserted ${k}: sorted input makes every key go right → height ${k / 10 - 1}`;
+      await sleep(500);
+    }
+    log.textContent = 'Sorted input → a chain of 7 nodes, height 6: search is O(n). This is why we need AVL trees.';
+  };
+  document.getElementById('vb-clear').onclick = () => { run++; root = null; draw(); log.textContent = 'cleared'; };
+  for (const k of [50, 30, 70, 20, 40, 60, 80]) insert(k, run, true);
+  draw();
+})();
+</script>
+</body>
+</html>
