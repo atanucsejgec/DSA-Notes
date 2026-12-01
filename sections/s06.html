@@ -38,7 +38,9 @@ you build all of them in C, then turn them into a C++ template class, then solve
   <p>Sir codes in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
   run with <code>gcc main.c -o main &amp;&amp; ./main</code> (C) or <code>g++ main.cpp -o main &amp;&amp; ./main</code> (C++)
   in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). In the video the array is first created with <code>scanf</code>;
-  the programs below fill it with fixed values so you can run them and compare the output directly.</p>
+  the programs below fill it with fixed values so you can run them and compare the output directly.
+  Small deliberate differences: our <code>Delete</code> returns −1 for an invalid index (his returns 0, which could be a real
+  element), and the left shift / rotate code he left as a student exercise is written out here.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -52,6 +54,10 @@ so the representation is easy. We need three things:</p>
 </ol>
 <p><mark>size is capacity, length is the number of filled places.</mark> Elements are always kept from index 0 up to
 <code>length-1</code> with no gaps.</p>
+<p>Sir's point: the compiler gives the <i>representation</i> (the array itself), but the <i>operations</i> are not given —
+we write them. His list: Display, Add/Append, Insert(index,x), Delete(index), Search(x), Get(index), Set(index,x),
+Max/Min, Reverse, Shift/Rotate. A stack array <code>int A[10]</code> is always size 10; for a size chosen at run time
+take a pointer and do <code>A = new int[size]</code> (C: <code>malloc</code>). A fresh array starts with <b>length 0</b>.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 170" role="img" aria-label="struct Array with pointer A to heap array of size 10, length 5">
@@ -131,7 +137,9 @@ size=10 length=5</pre>
 <!-- ============================================================ -->
 <h2 id="insert">2. Append and Insert</h2>
 <p><b>Append(x)</b> adds at index <code>length</code> (the first free place): <code>A[length++] = x</code>. If there is space, it is
-<span class="cx good">O(1)</span>.</p>
+<span class="cx good">O(1)</span>.
+Why "1"? Two statements take 2 units: f(n) = 2 = 2·n<sup>0</sup>, degree 0, and n<sup>0</sup> = 1. Any constant (2 or 2000)
+is O(1).</p>
 <p><b>Insert(index, x)</b> must make a gap first. Start from the last element and shift every element from
 <code>length-1</code> down to <code>index</code> one place right, then put <code>x</code> in the gap.</p>
 
@@ -256,24 +264,35 @@ deleted 9
 deleted -1</pre>
 <p>Best case (delete last) = 1 deletion + 0 shifts → <span class="cx good">O(1)</span>. Worst case (delete A[0]) = n−1 shifts → <span class="cx bad">O(n)</span>.
 Sir counts "deletion 1, shifting n" to explain why we write min = 1, max = n.</p>
+<div class="box info"><span class="box-title">💡 Why not just leave the gap?</span>
+If deleted places were left vacant, every later operation would have to check each slot "is there an element here or
+not?", which increases the work. So we always shift to close the gap (his trace: delete index 3 of 8 elements → copy
+A[4]…A[7] one step left, loop <code>i &lt; length-1</code>, then <code>length--</code>).</div>
 
 <!-- ============================================================ -->
 <h2 id="linear">4. Linear search and improving it</h2>
 <p>Linear search checks <code>A[0], A[1], …</code> one by one until the key is found (<b>successful search</b>) or the array
-ends (<b>unsuccessful search</b>). The course assumes elements are <b>unique</b> (keys). Return the index, or −1.</p>
+ends (<b>unsuccessful search</b>). The course assumes elements are <b>unique</b> (keys) — with duplicates the search
+stops at the first copy and never reaches the others. The value we search for is called the <b>key</b>. Return the
+index, or −1 (an invalid index means "not found").</p>
 <ul>
   <li>Best case: key at index 0 → <span class="cx good">O(1)</span></li>
   <li>Worst case: key at the end or absent → <span class="cx bad">O(n)</span></li>
   <li>Average (successful): (1+2+…+n)/n = (n+1)/2 → O(n)</li>
+  <li>Unsuccessful search is <b>always</b> O(n): you can only say "not present" after reaching the end.</li>
 </ul>
+<p>Sir's note: average-case analysis needs every possible case, its time, the sum and the division — tedious — so we
+usually talk about the worst case (sometimes the best case).</p>
 
 <h3>Improvement 1: Transposition</h3>
-<p>If a key is searched once, it will probably be searched again. After finding it at index <code>i</code>, <b>swap it with
+<p>If a key is searched once, it will probably be searched again. Sir's analogy: a book from your own shelf that you read
+today is likely to be picked again tomorrow, so keep it handy. After finding it at index <code>i</code>, <b>swap it with
 <code>A[i-1]</code></b>. Each search moves the key one step closer to the front. Slow and fair: a key searched often slowly
 drifts forward.</p>
 <h3>Improvement 2: Move to front (move to head)</h3>
 <p>After finding the key, <b>swap it with <code>A[0]</code></b>. The next search for the same key costs only 1 comparison.
-Fast, but one unlucky search can push a popular key from the front to the back.</p>
+Fast, but one unlucky search can push a popular key from the front to the back.
+In his words: transposition gives a <b>slow</b> reduction in search time, move-to-front a <b>sudden</b> one.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 170" role="img" aria-label="Transposition swaps with previous; move to front swaps with first">
@@ -358,7 +377,9 @@ MoveToFront(15)   -&gt; now at 0 : 15 9 8 10 4 6 </pre>
 Find <code>mid = (l + h) / 2</code> (floor). If <code>key == A[mid]</code> → found. If <code>key &lt; A[mid]</code> → search the left half
 (<code>h = mid − 1</code>). Else search the right half (<code>l = mid + 1</code>). If <code>l &gt; h</code> → not found.</p>
 
-<p>Sir's example (15 elements):</p>
+<p>Why "binary"? It always checks the <b>middle</b> of the sorted list and splits it into two, throwing away the half
+where the key cannot be (the list is sorted, so a bigger key must be on the right). The checked <code>mid</code> is never
+included again — that is why it is <code>mid−1</code> / <code>mid+1</code>. Sir's example (15 elements):</p>
 <pre class="code" data-lang="text">
 index:  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14
 A    :  4  8 10 15 18 21 24 27 29 33 34 37 39 41 43
@@ -368,7 +389,13 @@ Search key = 18
  0  14    7     27    18 &lt; 27 → h = 6
  0   6    3     15    18 &gt; 15 → l = 4
  4   6    5     21    18 &lt; 21 → h = 4
- 4   4    4     18    found at 4 (4 comparisons)
+ 4   4    4     18    found at 4 (4 comparisons; linear search needs 5)
+
+Search key = 34
+ 0  14    7     27    34 &gt; 27 → l = 8
+ 8  14   11     37    34 &lt; 37 → h = 10
+ 8  10    9     33    34 &gt; 33 → l = 10
+10  10   10     34    found at 10 (4 comparisons)
 
 Search key = 25 (unsuccessful)
  0  14    7     27    25 &lt; 27 → h = 6
@@ -478,6 +505,13 @@ mids of the two halves (3 and 11), and so on. The tree is a <b>balanced binary s
   <li><b>Unsuccessful search</b>: always ends at one of the <b>n+1 external nodes</b> (the gaps between and around elements), so it always takes about log n comparisons — <b>Θ(log n)</b>.</li>
 </ul>
 
+<p><b>Why log n?</b> Sir takes n = 16: 16 → 8 → 4 → 2 → 1, i.e. 4 halvings, and 2<sup>4</sup> = 16 so 4 = log₂16.
+"Successive division is log, successive multiplication is power." Exact maximum comparisons = ⌈log₂(n+1)⌉: 15 elements
+→ log₂16 = 4; 16 elements → log₂17 ≈ 4.08 → 5. In his tracing tree 27 (index 7) is found in 1 comparison, 15 and 37
+(indices 3, 11) in 2, and no element needs more than 4.</p>
+<p>The recursive version makes the same calls (left or right sub-list), so its number of calls also depends on the
+height of the tree.</p>
+
 <h3>Average case</h3>
 <p>Count how many comparisons each element needs: 1 node needs 1, 2 nodes need 2, 4 nodes need 3, 8 nodes need 4. In general
 <code>2<sup>i−1</sup></code> nodes need <code>i</code> comparisons.</p>
@@ -514,6 +548,16 @@ Average      ≈ (n log n) / n = log n          →  O(log n)
   <tr><td><code>Sum()</code></td><td>add all (loop or recursion: <code>Sum(A,n) = Sum(A,n-1) + A[n]</code>)</td><td><span class="cx">O(n)</span></td></tr>
   <tr><td><code>Avg()</code></td><td><code>Sum / length</code> as float</td><td><span class="cx">O(n)</span></td></tr>
 </table>
+<p>Sir's notes from the lesson:</p>
+<ul>
+  <li><b>Valid index</b> = <code>index &gt;= 0 &amp;&amp; index &lt; length</code> — needed in many functions. Get <i>reads</i>, Set <i>writes</i>.</li>
+  <li><b>Max</b> in an <i>unsorted</i> list needs the whole scan (in a sorted list it is simply the last element).
+  Counting statements: <code>max = A[0]</code> 1, loop condition n, <code>if</code> n−1 → f(n) = 2n+1 → O(n).</li>
+  <li><b>Sum</b> by loop: f(n) = 2n+3 → O(n). Better habit: find the time from the <i>working</i> ("each element is visited
+  once"), not only by counting statements.</li>
+  <li><b>Recursive sum</b>: <code>Sum(A, n) = 0</code> if n &lt; 0, else <code>Sum(A, n−1) + A[n]</code>, where n is the <b>last
+  index</b> — call it as <code>Sum(A, length−1)</code>. O(n) time, and O(n) stack because n calls pile up.</li>
+</ul>
 <pre class="code" data-file="getset.c">
 #include &lt;stdio.h&gt;
 
@@ -591,7 +635,9 @@ n/2 swaps, O(1) extra space.</p>
 
 <h3>Left shift and left rotate</h3>
 <p><b>Left shift</b>: every element moves one place left, the first is lost, a 0 enters at the end. <b>Left rotate</b>: same, but the
-first element goes to the end (circular). Sir's example: LED display boards that scroll text — that is rotation.
+first element goes to the end (circular). Both are O(n). Sir's example: an LED board showing "WELCOME" — left shift
+makes the word scroll away to the left (blanks enter at the right); left rotate makes it go round and come back in
+from the right.
 Right shift / right rotate are the mirror image.</p>
 
 <pre class="code" data-file="reverse.c">
@@ -655,12 +701,17 @@ LeftShift  : 3 9 15 6 10 0 </pre>
 <h2 id="sorted">9. Is the array sorted? Insert in sorted, negatives on left</h2>
 <h3>Insert x in a sorted array</h3>
 <p>Start from the last element. While <code>A[i] &gt; x</code>, shift it right and go left. Then put <code>x</code> at <code>i+1</code>.
-No search first, no separate shifting — <b>both happen in one loop</b>. O(n) worst, O(1) best.</p>
+No search first, no separate shifting — <b>both happen in one loop</b>. O(n) worst, O(1) best. Sir's example: insert 18
+into 4 8 13 16 20 25 28 33 → 33, 28, 25, 20 shift right, stop at 16, store 18 at <code>i+1</code>. He uses a
+<code>while</code> loop because we don't know in advance how many times it repeats (<code>for</code> is for a known count).
+Make sure there is a free place (<code>length &lt; size</code>) first.</p>
 <h3>isSorted</h3>
 <p>For every i, check <code>A[i] &gt; A[i+1]</code>. The first violation → not sorted. Worst O(n), best O(1) (fail at the first pair).</p>
 <h3>Negatives on the left side</h3>
 <p>Two indices: <code>i</code> from the left looks for a <b>positive</b>, <code>j</code> from the right looks for a <b>negative</b>; if
-<code>i &lt; j</code> swap them. This is the partition idea of QuickSort. One pass → O(n). (Order inside each side is not kept.)</p>
+<code>i &lt; j</code> swap them. This is the partition idea of QuickSort. One pass → O(n). (Order inside each side is not kept.)
+Sir counts it exactly: about <b>n+2 comparisons</b> (i and j each check one element past the meeting point); swaps only
+happen when a positive is on the left and a negative on the right.</p>
 
 <pre class="code" data-file="sorted.c">
 #include &lt;stdio.h&gt;
@@ -722,6 +773,11 @@ rearranged: -6 -4 -8 -9 -7 5 10 12 3 2 </pre>
 <p>Merging is a <b>binary operation</b> (needs two arrays). Use three indices: <code>i</code> on A, <code>j</code> on B, <code>k</code> on C.
 Copy the smaller of <code>A[i]</code>, <code>B[j]</code> into <code>C[k]</code> and move that index. When one array finishes, copy the rest of the
 other. Time = <b>Θ(m + n)</b>.</p>
+<p>Other binary operations Sir lists: <b>append/concat</b> (all of A then all of B — append updates A, concat may build a
+third array), <b>compare</b> (same elements?) and <b>copy</b>. Merging needs sorted inputs and <b>always a third array C</b>.
+At least one array always has leftovers, so both "copy the rest" loops are written (only one runs). Work counted = elements
+copied = m + n; this is the first time complexity in <b>two variables</b>, and Sir's hint: "wherever you see m+n, merging
+is used there".</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 170" role="img" aria-label="Merging A and B into C with indices i j k">
@@ -799,7 +855,9 @@ int main(void) {
   <tr><td>Intersection A ∩ B</td><td>for each of A search B → <span class="cx bad">O(n²)</span></td><td>copy only when equal → <span class="cx good">Θ(m+n)</span></td></tr>
   <tr><td>Difference A − B</td><td>copy A's elements not found in B → <span class="cx bad">O(n²)</span></td><td>copy A[i] when A[i] &lt; B[j]; skip equal → <span class="cx good">Θ(m+n)</span></td></tr>
 </table>
-<p>Set membership is just search (linear or binary).</p>
+<p>Set membership is just search (linear or binary). In one variable (m = n): unsorted m + m·n → n + n² → O(n²);
+sorted m + n → 2n → O(n). Union copies common elements once; intersection copies only the common ones; difference
+copies only from A (when B runs out, stop for B's side and copy A's rest).</p>
 
 <pre class="code" data-file="sets.c">
 #include &lt;stdio.h&gt;
@@ -1087,16 +1145,27 @@ Merged: 1 9 10 12 13 14 20
 <!-- ============================================================ -->
 <h2 id="missing">14. Student challenge: missing elements</h2>
 <h3>Single missing element in 1…n (sorted)</h3>
-<p><b>Method 1 (sum)</b>: expected sum <code>n(n+1)/2</code> minus actual sum = missing number. O(n).</p>
+<p><b>Method 1 (sum)</b>: expected sum <code>n(n+1)/2</code> minus actual sum = missing number. O(n). Sir's example:
+<code>1 2 3 4 5 6 8 9 10 11 12</code> (11 elements, last number n = 12): formula 12·13/2 = 78, array sum 71, missing
+78 − 71 = <b>7</b>. You must know the last number, and it only works for a sequence starting at 1.</p>
 <p><b>Method 2 (index difference)</b>: works even if the sequence does not start at 1. For sorted
 <code>6 7 8 9 10 11 13 14 15 16 17</code>, <code>diff = A[0] − 0 = 6</code>. Walk the array: when <code>A[i] − i ≠ diff</code>,
-the missing number is <code>i + diff</code>.</p>
+the missing number is <code>i + diff</code>. In his trace 6−0, 7−1, …, 11−5 all give 6, then 13−6 = 7 ≠ 6, so the
+missing number is 6 + 6 = <b>12</b>; print it and <code>break</code> (only one is missing). One scan → O(n).</p>
 <h3>Multiple missing elements (sorted)</h3>
 <p>Same idea, but when <code>A[i] − i ≠ diff</code>, print all missing values <code>i + diff</code> while <code>diff &lt; A[i] − i</code>
-(increment diff each time). Still O(n).</p>
+(increment diff each time). Still O(n). Sir's example <code>6 7 8 9 11 12 15 16 17 18 19</code>: difference
+6 → 7 at index 4 → 10 is missing; 7 → 9 at index 6 → 13 and 14 are missing (two in a row, hence the inner loop). The
+inner loop only fills the gaps, so its few extra prints are negligible: the total is still O(n). He leaves the full
+program as a student exercise — the one below is ours.</p>
 <h3>Missing elements in an unsorted array — hashing (bitset)</h3>
 <p>Make an array <code>H</code> of size <code>max+1</code> filled with 0. For each element set <code>H[A[i]] = 1</code>. Then scan
 <code>H</code> from <code>low</code> to <code>high</code>: every 0 is a missing number. O(n) time, but extra space of size max.</p>
+<p>Sir's notes: checking each number by searching the unsorted array would be O(n²); with H each element is marked in
+constant time (no search — go straight to index <code>A[i]</code>), so two loops → 2n → <b>O(n)</b>. H is called a
+<b>hash table</b> or <b>bitset</b>: "the simplest form of hashing" (no hash function yet — that comes in the Hashing
+section). Remember: <mark>whenever you have to search, think of hashing</mark>. The cost is space equal to the largest
+element, so if memory is a constraint you cannot use it.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 140" role="img" aria-label="Hash table marking present elements">
@@ -1170,12 +1239,19 @@ Hashing missing : 5 8</pre>
 <h2 id="duplicates">15. Student challenge: duplicates</h2>
 <h3>Sorted array — find duplicates</h3>
 <p>Keep <code>lastDuplicate = 0</code>. If <code>A[i] == A[i+1]</code> and <code>A[i] != lastDuplicate</code>, print it and set
-<code>lastDuplicate</code>. This prints each duplicate once even if it appears 3+ times. O(n).</p>
+<code>lastDuplicate</code>. This prints each duplicate once even if it appears 3+ times. O(n). Sir's example:
+<code>3 6 8 8 10 12 15 15 15 20</code> → prints 8 and 15 (15 only once, because the second 15-15 pair equals
+<code>lastDuplicate</code>). Loop <code>i &lt; n−1</code>: the last element has no "next" to compare with.</p>
 <h3>Sorted array — count duplicates</h3>
 <p>When <code>A[i] == A[i+1]</code>, set <code>j = i+1</code> and move <code>j</code> while <code>A[j] == A[i]</code>. Count = <code>j − i</code>;
-then <code>i = j − 1</code>. Still O(n) (i and j together move n steps).</p>
+then <code>i = j − 1</code> (yes, you may change <code>i</code> inside the <code>for</code>; the loop's <code>i++</code> then lands on
+<code>j</code>). Trace: at 8 (i = 2) j runs to 4 → 8 appears 4−2 = <b>2</b> times; at 15 → <b>3</b> times. Still O(n): the
+inner <code>while</code> covers only part of the array and the elements j covers are skipped by i.</p>
 <h3>Sorted or unsorted — hashing</h3>
-<p>Count array <code>H[0..max]</code>: <code>H[A[i]]++</code>. Every <code>H[x] &gt; 1</code> is a duplicate that appears <code>H[x]</code> times. O(n) time, O(max) space.</p>
+<p>Count array <code>H[0..max]</code>: <code>H[A[i]]++</code>. Every <code>H[x] &gt; 1</code> is a duplicate that appears <code>H[x]</code> times. O(n) time, O(max) space. Sir's sorted example: the last element (20) gives the size of H — 21 places, 0…20. After one pass H[8] = 2 and
+H[15] = 3. Second, independent loop over H prints every <code>H[i] &gt; 1</code> as "i appears H[i] times". Two separate
+loops → n + n = 2n → O(n) (loops one after another add; a loop inside a loop multiplies to n²). His note on "n": H
+(21) is bigger than A (10), but whether you call it n, 2n or k·n it is still <b>linear</b>.</p>
 <h3>Unsorted array — without extra space</h3>
 <p>For each <code>i</code>, count matches in <code>i+1…n−1</code>; mark the found copies as <code>−1</code> so they are not counted again. O(n²).</p>
 
