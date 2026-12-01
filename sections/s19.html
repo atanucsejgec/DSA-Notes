@@ -1,0 +1,1808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. Sorting techniques · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+<style>
+/* page-only: sorting visualiser bars */
+.sv-bars { display: flex; align-items: flex-end; gap: 3px; height: 220px; padding: .6rem; background: var(--bg); border-radius: var(--radius-s); }
+.sv-bar { flex: 1 1 0; min-width: 4px; background: var(--blue-soft); border: 1.5px solid var(--blue); border-radius: 3px 3px 0 0; position: relative; transition: height .12s; }
+.sv-bar span { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font: 700 11px var(--mono); color: var(--ink); }
+.sv-bar.cmp { background: var(--mark); border-color: var(--yellow); }
+.sv-bar.swp { background: color-mix(in srgb, var(--red) 30%, transparent); border-color: var(--red); }
+.sv-bar.ok { background: color-mix(in srgb, var(--green) 28%, transparent); border-color: var(--green); }
+.sv-bar.piv { outline: 2px dashed var(--ink); outline-offset: 1px; }
+.sv-bar.out { opacity: .35; }
+.sv-stats { display: flex; flex-wrap: wrap; gap: 1rem; font: 13px var(--mono); margin: .5rem 0 0; }
+.sv-stats b { color: var(--blue); }
+.sv-legend { font: 12px var(--mono); color: var(--muted); margin: .3rem 0 0; }
+.sv-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 .25rem 0 .7rem; border: 1.5px solid; }
+.viz select { font: 14px var(--font); padding: .3rem .4rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink); }
+#sv-hist { max-height: 9.5em; overflow-y: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body data-sec="19" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 19 · Sorting · Course folder "20 - Sorting Techniques"</p>
+<h1>Sorting techniques</h1>
+<p class="lead">Sorting means arranging elements in increasing (or decreasing) order. This section studies 11 sorting
+methods one by one: how each one works, a trace by hand, a complete C program, and how many comparisons, swaps and
+how much extra memory it needs. At the end, one big table compares all of them.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The 5 criteria used to judge a sort: comparisons, swaps, adaptive, stable, extra memory</li>
+    <li>Bubble, Insertion and Selection sort (the O(n²) family) and how Bubble and Insertion compare</li>
+    <li>Quick sort: the idea, Abdul Bari's partition with the <code>INT_MAX</code> (∞) sentinel, best/worst case</li>
+    <li>Merging two lists, iterative (2-way) merge sort and recursive merge sort</li>
+    <li>Index-based sorts: Count sort, Bin/Bucket sort, Radix sort</li>
+    <li>Shell sort: insertion sort with gaps</li>
+    <li>A bar visualiser that animates 6 algorithms with live comparison and swap counters</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The course code is C-style C++ (<code>iostream</code> + a template <code>Print</code>). Here every algorithm is a plain
+  C program. Save as <code>main.c</code>, run with <code>gcc main.c -o main &amp;&amp; ./main</code>. Many programs print a
+  line after every pass so you can match it with the hand trace. To watch a sort run line by line, set a breakpoint inside
+  the inner loop and add <code>A[0]@n</code> (gdb syntax) or <code>*A@n</code> to the Watch panel.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="criteria">1. Criteria used for analysing sorts</h2>
+<p>There are many sorting methods. Before learning them, Abdul Bari lists the questions we ask about <b>every</b> sort:</p>
+<table>
+  <tr><th>#</th><th>Criterion</th><th>Question we ask</th></tr>
+  <tr><td>1</td><td><b>Number of comparisons</b></td><td>How many times do we compare two elements? This decides the time complexity of comparison-based sorts.</td></tr>
+  <tr><td>2</td><td><b>Number of swaps</b></td><td>How many times do we exchange (or move) elements? Swaps are costly when records are big.</td></tr>
+  <tr><td>3</td><td><b>Adaptive</b></td><td>If the list is <i>already sorted</i>, does the sort finish faster (in O(n))? Then it is adaptive.</td></tr>
+  <tr><td>4</td><td><b>Stable</b></td><td>Do <i>equal</i> keys keep their original order? Needed when we sort records on a second key.</td></tr>
+  <tr><td>5</td><td><b>Extra memory</b></td><td>Does it need another array (merge sort, count sort) or does it sort in place?</td></tr>
+</table>
+
+<h3>Why stability matters</h3>
+<p>Bari's example: a list of students is first sorted by <b>name</b>. Now we sort it by <b>marks</b>. If two students have the same
+marks, a stable sort keeps them in alphabetical order (the order from the first sort). An unstable sort may mix them.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Stable sort keeps equal keys in original order">
+    <text x="20" y="20" class="svg-muted">Sorted by name</text>
+    <rect x="20" y="30" width="110" height="30" rx="5" class="svg-box"/><text x="32" y="50" class="svg-ink mono">Anil  5</text>
+    <rect x="20" y="64" width="110" height="30" rx="5" class="svg-mark"/><text x="32" y="84" class="svg-ink mono">Bina  3</text>
+    <rect x="20" y="98" width="110" height="30" rx="5" class="svg-mark"/><text x="32" y="118" class="svg-ink mono">Ravi  3</text>
+    <path d="M150 80 H230" class="svg-line"/><text x="150" y="72" class="svg-muted">sort by marks</text>
+    <text x="250" y="20" class="svg-muted">Stable ✓</text>
+    <rect x="250" y="30" width="110" height="30" rx="5" class="svg-mark"/><text x="262" y="50" class="svg-ink mono">Bina  3</text>
+    <rect x="250" y="64" width="110" height="30" rx="5" class="svg-mark"/><text x="262" y="84" class="svg-ink mono">Ravi  3</text>
+    <rect x="250" y="98" width="110" height="30" rx="5" class="svg-box"/><text x="262" y="118" class="svg-ink mono">Anil  5</text>
+    <text x="440" y="20" class="svg-muted">Unstable ✗ (may happen)</text>
+    <rect x="440" y="30" width="110" height="30" rx="5" class="svg-mark"/><text x="452" y="50" class="svg-ink mono">Ravi  3</text>
+    <rect x="440" y="64" width="110" height="30" rx="5" class="svg-mark"/><text x="452" y="84" class="svg-ink mono">Bina  3</text>
+    <rect x="440" y="98" width="110" height="30" rx="5" class="svg-box"/><text x="452" y="118" class="svg-ink mono">Anil  5</text>
+    <text x="250" y="145" class="svg-muted">Bina stays before Ravi: the name order survives</text>
+  </svg>
+  <figcaption>Stable = equal keys (3 and 3) come out in the same order they went in.</figcaption>
+</figure>
+
+<h3>The families of sorts</h3>
+<table>
+  <tr><th>Comparison based</th><th>Typical time</th></tr>
+  <tr><td>Bubble, Insertion, Selection</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td>Heap sort, Merge sort, Quick sort, Tree sort</td><td><span class="cx good">O(n log n)</span></td></tr>
+  <tr><td>Shell sort</td><td><span class="cx">O(n<sup>1.5</sup>)</span> … <span class="cx">O(n log n)</span></td></tr>
+  <tr><th>Index based (no element-to-element comparison)</th><th></th></tr>
+  <tr><td>Count sort, Bin / Bucket sort, Radix sort</td><td><span class="cx good">O(n)</span> but use a lot of memory</td></tr>
+</table>
+<p>Heap sort was covered with heaps (Section 15/16) and tree sort is "insert into a BST, then inorder". This section does the rest.</p>
+
+<!-- ============================================================ -->
+<h2 id="bubble">2. Bubble sort</h2>
+<p>Compare <b>adjacent</b> elements. If the left one is bigger, swap them. One full pass carries the <mark>largest element to the
+last place</mark>, like a heavy stone that sinks to the bottom (or a bubble that rises to the top). After pass 1 the last element is
+fixed, so pass 2 works on n−1 elements, and so on.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Pass 1 of bubble sort on 8 5 7 3 2">
+    <text x="10" y="18" class="svg-muted">Pass 1 on A = 8 5 7 3 2 (each row = after one compare)</text>
+    <g font-size="15">
+      <text x="10" y="48" class="svg-muted mono">8&gt;5 swap</text>
+      <rect x="120" y="30" width="36" height="26" rx="4" class="svg-mark"/><text x="133" y="48" class="svg-ink mono">5</text>
+      <rect x="160" y="30" width="36" height="26" rx="4" class="svg-mark"/><text x="173" y="48" class="svg-ink mono">8</text>
+      <rect x="200" y="30" width="36" height="26" rx="4" class="svg-box"/><text x="213" y="48" class="svg-ink mono">7</text>
+      <rect x="240" y="30" width="36" height="26" rx="4" class="svg-box"/><text x="253" y="48" class="svg-ink mono">3</text>
+      <rect x="280" y="30" width="36" height="26" rx="4" class="svg-box"/><text x="293" y="48" class="svg-ink mono">2</text>
+
+      <text x="10" y="80" class="svg-muted mono">8&gt;7 swap</text>
+      <rect x="120" y="62" width="36" height="26" rx="4" class="svg-box"/><text x="133" y="80" class="svg-ink mono">5</text>
+      <rect x="160" y="62" width="36" height="26" rx="4" class="svg-mark"/><text x="173" y="80" class="svg-ink mono">7</text>
+      <rect x="200" y="62" width="36" height="26" rx="4" class="svg-mark"/><text x="213" y="80" class="svg-ink mono">8</text>
+      <rect x="240" y="62" width="36" height="26" rx="4" class="svg-box"/><text x="253" y="80" class="svg-ink mono">3</text>
+      <rect x="280" y="62" width="36" height="26" rx="4" class="svg-box"/><text x="293" y="80" class="svg-ink mono">2</text>
+
+      <text x="10" y="112" class="svg-muted mono">8&gt;3 swap</text>
+      <rect x="120" y="94" width="36" height="26" rx="4" class="svg-box"/><text x="133" y="112" class="svg-ink mono">5</text>
+      <rect x="160" y="94" width="36" height="26" rx="4" class="svg-box"/><text x="173" y="112" class="svg-ink mono">7</text>
+      <rect x="200" y="94" width="36" height="26" rx="4" class="svg-mark"/><text x="213" y="112" class="svg-ink mono">3</text>
+      <rect x="240" y="94" width="36" height="26" rx="4" class="svg-mark"/><text x="253" y="112" class="svg-ink mono">8</text>
+      <rect x="280" y="94" width="36" height="26" rx="4" class="svg-box"/><text x="293" y="112" class="svg-ink mono">2</text>
+
+      <text x="10" y="144" class="svg-muted mono">8&gt;2 swap</text>
+      <rect x="120" y="126" width="36" height="26" rx="4" class="svg-box"/><text x="133" y="144" class="svg-ink mono">5</text>
+      <rect x="160" y="126" width="36" height="26" rx="4" class="svg-box"/><text x="173" y="144" class="svg-ink mono">7</text>
+      <rect x="200" y="126" width="36" height="26" rx="4" class="svg-box"/><text x="213" y="144" class="svg-ink mono">3</text>
+      <rect x="240" y="126" width="36" height="26" rx="4" class="svg-mark"/><text x="253" y="144" class="svg-ink mono">2</text>
+      <rect x="280" y="126" width="36" height="26" rx="4" class="svg-mark"/><text x="293" y="144" class="svg-ink mono">8</text>
+    </g>
+    <path d="M330 139 H360" class="svg-line"/>
+    <text x="368" y="144" class="svg-ink">8 is in its final place after pass 1</text>
+    <text x="368" y="60" class="svg-muted">n = 5 → 4 comparisons in pass 1</text>
+    <text x="368" y="82" class="svg-muted">pass 2: 3, pass 3: 2, pass 4: 1</text>
+    <text x="368" y="104" class="svg-muted">total = 4+3+2+1 = n(n−1)/2 = 10</text>
+  </svg>
+  <figcaption>Each pass bubbles the largest remaining element to the end.</figcaption>
+</figure>
+
+<h3>Analysis</h3>
+<ul>
+  <li><b>Passes:</b> n−1. <b>Comparisons:</b> 1+2+…+(n−1) = n(n−1)/2 → <span class="cx bad">O(n²)</span>.</li>
+  <li><b>Swaps (max):</b> also n(n−1)/2 when the list is in reverse order → <span class="cx bad">O(n²)</span>.</li>
+  <li><b>Adaptive (with a flag):</b> keep <code>flag = 0</code> at the start of a pass; set it to 1 on any swap. If a pass ends
+  with <code>flag == 0</code>, the list is sorted, stop. A sorted list needs just 1 pass = n−1 comparisons → <span class="cx good">O(n)</span>.
+  Without the flag, bubble sort is <i>not</i> adaptive.</li>
+  <li><b>Stable:</b> yes, we swap only when <code>A[j] &gt; A[j+1]</code> (strictly greater), so equal elements never cross.</li>
+  <li><b>Extra memory:</b> O(1).</li>
+  <li><b>Bonus:</b> after k passes you get the <b>k largest</b> elements at the end. Useful if you only need the top k.</li>
+</ul>
+
+<pre class="code" data-file="bubble.c">
+#include &lt;stdio.h&gt;
+
+void swap(int *x, int *y) {
+    int t = *x; *x = *y; *y = t;
+}
+
+void print(const char *s, int A[], int n) {
+    printf("%s", s);
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+}
+
+/* Bubble sort with flag: stops early if a pass makes no swap (adaptive) */
+void BubbleSort(int A[], int n) {
+    int comps = 0, swaps = 0;
+    for (int i = 0; i &lt; n - 1; i++) {          /* n-1 passes at most   */
+        int flag = 0;
+        for (int j = 0; j &lt; n - 1 - i; j++) {  /* last i are in place  */
+            comps++;
+            if (A[j] &gt; A[j + 1]) {
+                swap(&amp;A[j], &amp;A[j + 1]);
+                swaps++;
+                flag = 1;
+            }
+        }
+        printf("pass %d: ", i + 1);
+        for (int k = 0; k &lt; n; k++) printf("%d ", A[k]);
+        printf("\n");
+        if (flag == 0) break;                   /* already sorted */
+    }
+    printf("comparisons = %d, swaps = %d\n", comps, swaps);
+}
+
+int main(void) {
+    int A[] = {8, 5, 7, 3, 2};
+    int n = sizeof(A) / sizeof(A[0]);
+    print("before: ", A, n);
+    BubbleSort(A, n);
+    print("after:  ", A, n);
+
+    int B[] = {2, 3, 5, 7, 8};                  /* already sorted */
+    printf("\nsorted input:\n");
+    BubbleSort(B, 5);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>before: 8 5 7 3 2
+pass 1: 5 7 3 2 8
+pass 2: 5 3 2 7 8
+pass 3: 3 2 5 7 8
+pass 4: 2 3 5 7 8
+comparisons = 10, swaps = 9
+after:  2 3 5 7 8
+
+sorted input:
+pass 1: 2 3 5 7 8
+comparisons = 4, swaps = 0</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Writing the inner loop as <code>j &lt; n</code> reads <code>A[j+1] = A[n]</code>, outside the array. The inner loop must stop at
+  <code>j &lt; n-1-i</code>. Also: put <code>flag = 0</code> <i>inside</i> the outer loop (the course code sets it once before the loop,
+  so after the first swap it never becomes 0 again and the early exit stops working).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="insertion">3. Insertion sort</h2>
+<p>Think of playing cards in your hand. You pick one new card and <b>insert</b> it in the right place among the cards you already
+hold. In an array: <mark>A[0..i−1] is already sorted; take x = A[i], shift every bigger element one step right, then drop x in the gap</mark>.</p>
+<p>Bari first shows the idea of <b>inserting into a sorted array</b> (start from the end, shift larger elements right, place the new one).
+Insertion sort simply repeats that for i = 1, 2, …, n−1. A single element (A[0]) is already "sorted".</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Inserting 3 into sorted part 5 7 8">
+    <text x="10" y="18" class="svg-muted">i = 3, x = 3: sorted part is 5 7 8</text>
+    <g font-size="16">
+      <rect x="40" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="56" y="58" class="svg-ink mono">5</text>
+      <rect x="90" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="106" y="58" class="svg-ink mono">7</text>
+      <rect x="140" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="156" y="58" class="svg-ink mono">8</text>
+      <rect x="190" y="35" width="44" height="34" rx="5" class="svg-mark"/><text x="206" y="58" class="svg-ink mono">3</text>
+      <rect x="240" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="256" y="58" class="svg-ink mono">2</text>
+    </g>
+    <path d="M170 30 C180 15 200 15 210 30" class="svg-line"/>
+    <path d="M120 30 C130 15 150 15 160 30" class="svg-line"/>
+    <path d="M70 30 C80 15 100 15 110 30" class="svg-line"/>
+    <path d="M212 75 C180 110 80 110 62 75" class="svg-line"/>
+    <text x="40" y="122" class="svg-muted">8, 7, 5 shift right one step each; x = 3 goes to A[0]</text>
+    <text x="330" y="45" class="svg-ink">x = A[i];  j = i−1;</text>
+    <text x="330" y="67" class="svg-ink">while (j &gt; −1 &amp;&amp; A[j] &gt; x)</text>
+    <text x="330" y="89" class="svg-ink">    A[j+1] = A[j--];</text>
+    <text x="330" y="111" class="svg-ink">A[j+1] = x;</text>
+  </svg>
+  <figcaption>No swaps: elements are <i>shifted</i>, and x is written once at the end.</figcaption>
+</figure>
+
+<h3>Analysis of insertion sort</h3>
+<ul>
+  <li><b>Passes:</b> n−1. <b>Comparisons (worst, reverse order):</b> 1+2+…+(n−1) = n(n−1)/2 → <span class="cx bad">O(n²)</span>.</li>
+  <li><b>Swaps (shifts) worst:</b> O(n²). Best: 0.</li>
+  <li><b>Adaptive by nature:</b> on a sorted list, each pass does 1 comparison and stops → n−1 comparisons → <span class="cx good">O(n)</span>.
+  No flag needed.</li>
+  <li><b>Stable:</b> yes, we stop at <code>A[j] &gt; x</code> (strict), so an equal element is never jumped over.</li>
+  <li><b>Extra memory:</b> O(1).</li>
+  <li><b>Linked lists:</b> insertion sort is designed for linked lists: inserting into a sorted linked list needs no shifting at all.</li>
+  <li>Intermediate passes are <i>not</i> useful: after k passes you do not have the k smallest or largest of the whole list.</li>
+</ul>
+
+<pre class="code" data-file="insertion.c">
+#include &lt;stdio.h&gt;
+
+void print(const char *s, int A[], int n) {
+    printf("%s", s);
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+}
+
+void InsertionSort(int A[], int n) {
+    int comps = 0, shifts = 0;
+    for (int i = 1; i &lt; n; i++) {     /* A[0..i-1] is already sorted */
+        int x = A[i];                  /* element to insert           */
+        int j = i - 1;
+        while (j &gt; -1 &amp;&amp; (comps++, A[j] &gt; x)) {
+            A[j + 1] = A[j];           /* shift bigger element right  */
+            shifts++;
+            j--;
+        }
+        A[j + 1] = x;                  /* drop x into the gap         */
+        printf("i=%d insert %2d: ", i, x);
+        for (int k = 0; k &lt; n; k++) printf("%d ", A[k]);
+        printf("\n");
+    }
+    printf("comparisons = %d, shifts = %d\n", comps, shifts);
+}
+
+int main(void) {
+    int A[] = {8, 5, 7, 3, 2};
+    int n = sizeof(A) / sizeof(A[0]);
+    print("before: ", A, n);
+    InsertionSort(A, n);
+    print("after:  ", A, n);
+
+    int B[] = {2, 3, 5, 7, 8};
+    printf("\nsorted input:\n");
+    InsertionSort(B, 5);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>before: 8 5 7 3 2
+i=1 insert  5: 5 8 7 3 2
+i=2 insert  7: 5 7 8 3 2
+i=3 insert  3: 3 5 7 8 2
+i=4 insert  2: 2 3 5 7 8
+comparisons = 10, shifts = 9
+after:  2 3 5 7 8
+
+sorted input:
+i=1 insert  3: 2 3 5 7 8
+i=2 insert  5: 2 3 5 7 8
+i=3 insert  7: 2 3 5 7 8
+i=4 insert  8: 2 3 5 7 8
+comparisons = 4, shifts = 0</pre>
+
+<!-- ============================================================ -->
+<h2 id="compare">4. Comparing Bubble and Insertion sort</h2>
+<p>Bari puts the two side by side because they look alike (both O(n²), both adaptive, both stable). Differences matter in exams:</p>
+<table>
+  <tr><th></th><th>Bubble sort</th><th>Insertion sort</th></tr>
+  <tr><td>Min comparisons</td><td>O(n) (needs flag)</td><td>O(n) (naturally)</td></tr>
+  <tr><td>Max comparisons</td><td>O(n²)</td><td>O(n²)</td></tr>
+  <tr><td>Min swaps</td><td>0</td><td>0</td></tr>
+  <tr><td>Max swaps</td><td>O(n²)</td><td>O(n²) (shifts)</td></tr>
+  <tr><td>Adaptive</td><td>✓ (with flag)</td><td>✓</td></tr>
+  <tr><td>Stable</td><td>✓</td><td>✓</td></tr>
+  <tr><td>Good for linked list</td><td>✗</td><td>✓</td></tr>
+  <tr><td>k passes give something useful</td><td>✓ k largest elements</td><td>✗</td></tr>
+  <tr><td>Extra memory</td><td>O(1)</td><td>O(1)</td></tr>
+</table>
+<div class="box tip"><span class="box-title">💡 Remember</span>
+  <p>In the output above, both sorts made 10 comparisons on <code>8 5 7 3 2</code> and 4 comparisons on a sorted list.
+  In practice insertion sort is faster: a shift is one write, a swap is three. That is why real libraries
+  (<code>std::sort</code>, Python's Timsort) use insertion sort for small pieces (≈16 elements).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="selection">5. Selection sort</h2>
+<p>For position i, <b>select</b> the smallest element of A[i..n−1] and swap it into position i. Bari uses two indices: <code>j</code> scans,
+and <code>k</code> points at the smallest seen so far (<code>j</code> and <code>k</code> both start at <code>i</code>).</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 120" role="img" aria-label="Selection sort pass 1">
+    <text x="10" y="18" class="svg-muted">Pass 1 on 8 6 3 2 5 4: k ends at the minimum (2)</text>
+    <g font-size="16">
+      <rect x="40" y="35" width="44" height="34" rx="5" class="svg-mark"/><text x="56" y="58" class="svg-ink mono">8</text>
+      <rect x="90" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="106" y="58" class="svg-ink mono">6</text>
+      <rect x="140" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="156" y="58" class="svg-ink mono">3</text>
+      <rect x="190" y="35" width="44" height="34" rx="5" class="svg-mark"/><text x="206" y="58" class="svg-ink mono">2</text>
+      <rect x="240" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="256" y="58" class="svg-ink mono">5</text>
+      <rect x="290" y="35" width="44" height="34" rx="5" class="svg-box"/><text x="306" y="58" class="svg-ink mono">4</text>
+    </g>
+    <text x="56" y="90" class="svg-ink mono">i</text>
+    <text x="206" y="90" class="svg-ink mono">k</text>
+    <text x="306" y="90" class="svg-ink mono">j→</text>
+    <path d="M62 100 C100 118 170 118 210 100" class="svg-line"/>
+    <text x="360" y="50" class="svg-ink">swap(A[i], A[k])</text>
+    <text x="360" y="72" class="svg-muted">one swap per pass</text>
+    <text x="360" y="94" class="svg-muted">→ 2 6 3 8 5 4</text>
+  </svg>
+  <figcaption>After pass k, the k <b>smallest</b> elements are in place.</figcaption>
+</figure>
+
+<h3>Analysis of selection sort</h3>
+<ul>
+  <li><b>Comparisons:</b> always n(n−1)/2 → <span class="cx bad">O(n²)</span>, even for a sorted list. So it is <b>not adaptive</b>.</li>
+  <li><b>Swaps:</b> exactly n−1 → <span class="cx good">O(n)</span>. <mark>Selection sort makes the minimum number of swaps of all sorts.</mark>
+  Use it when writing/moving data is very costly.</li>
+  <li><b>Stable:</b> no. Example <code>8 8' 2</code>: pass 1 swaps 8 with 2 → <code>2 8' 8</code>, the two 8s changed order.</li>
+  <li><b>Extra memory:</b> O(1). After k passes: the k smallest elements are ready.</li>
+</ul>
+
+<pre class="code" data-file="selection.c">
+#include &lt;stdio.h&gt;
+
+void swap(int *x, int *y) {
+    int t = *x; *x = *y; *y = t;
+}
+
+void SelectionSort(int A[], int n) {
+    int comps = 0, swaps = 0;
+    for (int i = 0; i &lt; n - 1; i++) {   /* i = position to fill          */
+        int k = i;                       /* k = index of smallest so far  */
+        for (int j = i + 1; j &lt; n; j++) {
+            comps++;
+            if (A[j] &lt; A[k]) k = j;
+        }
+        swap(&amp;A[i], &amp;A[k]);              /* exactly one swap per pass     */
+        swaps++;
+        printf("pass %d (min %d): ", i + 1, A[i]);
+        for (int t = 0; t &lt; n; t++) printf("%d ", A[t]);
+        printf("\n");
+    }
+    printf("comparisons = %d, swaps = %d\n", comps, swaps);
+}
+
+int main(void) {
+    int A[] = {8, 6, 3, 2, 5, 4};
+    int n = sizeof(A) / sizeof(A[0]);
+    SelectionSort(A, n);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>pass 1 (min 2): 2 6 3 8 5 4
+pass 2 (min 3): 2 3 6 8 5 4
+pass 3 (min 4): 2 3 4 8 5 6
+pass 4 (min 5): 2 3 4 5 8 6
+pass 5 (min 6): 2 3 4 5 6 8
+comparisons = 15, swaps = 5</pre>
+
+<!-- ============================================================ -->
+<h2 id="quick-idea">6. Quick sort: the idea</h2>
+<p>Bari's story: a teacher asks students to stand in a line by height. Instead of the teacher arranging everyone, <b>each
+student finds their own place</b>: "everyone on my left is shorter, everyone on my right is taller". When that is true, the
+student is in their <b>sorted position</b>, even if the left and right groups are still jumbled.</p>
+<p>Quick sort uses this. Pick one element, the <b>pivot</b>. Move all smaller elements to its left and all bigger ones to its
+right (<b>partitioning</b>). Now the pivot is in its final place. Repeat on the left part and the right part (recursion).
+Because elements are exchanged around a partition, quick sort is also called <b>partition exchange sort</b>
+(and selection exchange sort).</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="Pivot in sorted position">
+    <g font-size="16">
+      <rect x="40" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="56" y="53" class="svg-ink mono">5</text>
+      <rect x="90" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="106" y="53" class="svg-ink mono">6</text>
+      <rect x="140" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="156" y="53" class="svg-ink mono">8</text>
+      <rect x="190" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="206" y="53" class="svg-ink mono">3</text>
+      <rect x="240" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="256" y="53" class="svg-ink mono">9</text>
+      <rect x="290" y="30" width="44" height="34" rx="5" class="svg-mark"/><text x="300" y="53" class="svg-ink mono">10</text>
+      <rect x="340" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="350" y="53" class="svg-ink mono">15</text>
+      <rect x="390" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="400" y="53" class="svg-ink mono">12</text>
+      <rect x="440" y="30" width="44" height="34" rx="5" class="svg-box"/><text x="450" y="53" class="svg-ink mono">16</text>
+    </g>
+    <text x="40" y="20" class="svg-muted">all &lt; 10 (any order)</text>
+    <text x="340" y="20" class="svg-muted">all &gt; 10 (any order)</text>
+    <text x="270" y="90" class="svg-ink">10 is in its sorted position (index 5)</text>
+  </svg>
+  <figcaption>One partition places one element for ever. Recursion handles the two sides.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="quick">7. Quick sort: partition procedure (with ∞ sentinel)</h2>
+<p>Bari's partition takes the <b>first element as pivot</b> and uses two indices:</p>
+<ul>
+  <li><code>i</code> starts at <code>l</code> and moves right, looking for an element <b>greater than</b> the pivot.</li>
+  <li><code>j</code> starts at <code>h</code> and moves left, looking for an element <b>less than or equal to</b> the pivot.</li>
+  <li>If <code>i &lt; j</code>, swap <code>A[i]</code> and <code>A[j]</code> and continue. When <code>j</code> crosses <code>i</code>, swap the pivot <code>A[l]</code> with <code>A[j]</code>. <code>j</code> is the partition position.</li>
+</ul>
+<p>Problem: if the pivot is the biggest element, <code>i</code> keeps moving right and runs off the end of the array. Fix: put
+<mark><b>∞</b> (in C: <code>INT_MAX</code>) after the last element</mark>. <code>i</code> always stops there. In the recursive call
+<code>QuickSort(l, j)</code>, the pivot at index <code>j</code> plays the role of ∞ for the left part (it is bigger than everything on its left).
+That is why the left call is <code>(l, j)</code> and not <code>(l, j−1)</code>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 660 200" role="img" aria-label="Partition trace with i and j">
+    <text x="10" y="18" class="svg-muted">A = 10 16 8 12 15 6 3 9 5 ∞, pivot = 10</text>
+    <g font-size="14">
+      <rect x="20"  y="32" width="50" height="30" rx="4" class="svg-mark"/><text x="35"  y="52" class="svg-ink mono">10</text>
+      <rect x="74"  y="32" width="50" height="30" rx="4" class="svg-box"/><text x="89"  y="52" class="svg-ink mono">16</text>
+      <rect x="128" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="148" y="52" class="svg-ink mono">8</text>
+      <rect x="182" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="197" y="52" class="svg-ink mono">12</text>
+      <rect x="236" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="251" y="52" class="svg-ink mono">15</text>
+      <rect x="290" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="310" y="52" class="svg-ink mono">6</text>
+      <rect x="344" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="364" y="52" class="svg-ink mono">3</text>
+      <rect x="398" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="418" y="52" class="svg-ink mono">9</text>
+      <rect x="452" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="472" y="52" class="svg-ink mono">5</text>
+      <rect x="506" y="32" width="50" height="30" rx="4" class="svg-box"/><text x="525" y="52" class="svg-ink mono">∞</text>
+    </g>
+    <text x="95" y="80" class="svg-ink mono">i</text><text x="473" y="80" class="svg-ink mono">j</text>
+    <text x="570" y="52" class="svg-muted">16 &gt; 10, 5 ≤ 10</text>
+    <text x="570" y="72" class="svg-muted">→ swap 16, 5</text>
+    <text x="20" y="108" class="svg-ink mono">10  5  8 12 15  6  3  9 16  ∞   i at 12, j at 9  → swap</text>
+    <text x="20" y="130" class="svg-ink mono">10  5  8  9 15  6  3 12 16  ∞   i at 15, j at 3  → swap</text>
+    <text x="20" y="152" class="svg-ink mono">10  5  8  9  3  6 15 12 16  ∞   i at 15, j at 6  → j &lt; i, stop</text>
+    <text x="20" y="180" class="svg-ink mono"> 6  5  8  9  3 10 15 12 16  ∞   swap A[l], A[j]: 10 placed at j = 5</text>
+  </svg>
+  <figcaption>The same steps appear in the program below as "pivot 10 placed at index 5".</figcaption>
+</figure>
+
+<pre class="code" data-file="quick.c">
+#include &lt;stdio.h&gt;
+#include &lt;limits.h&gt;
+
+void swap(int *x, int *y) {
+    int t = *x; *x = *y; *y = t;
+}
+
+/* Abdul Bari's partition: pivot = first element.
+   A[h] must hold INT_MAX (infinity) so that i always stops. */
+int partition(int A[], int l, int h) {
+    int pivot = A[l];
+    int i = l, j = h;
+    do {
+        do { i++; } while (A[i] &lt;= pivot);   /* find element &gt; pivot  */
+        do { j--; } while (A[j] &gt; pivot);    /* find element &lt;= pivot */
+        if (i &lt; j) swap(&amp;A[i], &amp;A[j]);
+    } while (i &lt; j);
+    swap(&amp;A[l], &amp;A[j]);                      /* pivot to its place    */
+    return j;
+}
+
+void QuickSort(int A[], int l, int h) {
+    if (l &lt; h) {
+        int j = partition(A, l, h);
+        printf("pivot %2d placed at index %d\n", A[j], j);
+        QuickSort(A, l, j);      /* j acts as the "infinity" of the left part */
+        QuickSort(A, j + 1, h);
+    }
+}
+
+int main(void) {
+    int A[] = {10, 16, 8, 12, 15, 6, 3, 9, 5, INT_MAX};
+    int n = 9;                   /* 9 real elements, A[9] = INT_MAX sentinel */
+    QuickSort(A, 0, n);          /* h = n = index of the sentinel            */
+    printf("sorted: ");
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>pivot 10 placed at index 5
+pivot  6 placed at index 2
+pivot  3 placed at index 0
+pivot  5 placed at index 1
+pivot  9 placed at index 4
+pivot  8 placed at index 3
+pivot 15 placed at index 7
+pivot 12 placed at index 6
+pivot 16 placed at index 8
+sorted: 3 5 6 8 9 10 12 15 16</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Forgetting the sentinel: without <code>INT_MAX</code> at <code>A[h]</code>, <code>do { i++; } while (A[i] &lt;= pivot)</code> reads past the array
+    when the pivot is the maximum. Call <code>QuickSort(A, 0, n)</code> where <code>A[n] = INT_MAX</code>, so the array must have n+1 slots.</li>
+    <li>Calling <code>QuickSort(l, j-1)</code> with this partition: the left part then loses its ∞ boundary. With Bari's version it is <code>(l, j)</code> and <code>(j+1, h)</code>.</li>
+    <li>Partition loops use <code>do…while</code>: <code>i</code> is incremented <i>before</i> the first test, which skips the pivot itself.</li>
+  </ul>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: Lomuto partition (no sentinel)</span>
+  <p>Interview code usually uses the <b>Lomuto</b> scheme (last element as pivot, no ∞ needed). It is simpler but does more swaps:</p>
+<pre class="code" data-file="lomuto.c" data-nocheck>
+int partition(int A[], int l, int h) {   /* pivot = A[h] */
+    int pivot = A[h], i = l - 1;
+    for (int j = l; j &lt; h; j++)
+        if (A[j] &lt; pivot) swap(&amp;A[++i], &amp;A[j]);
+    swap(&amp;A[i + 1], &amp;A[h]);
+    return i + 1;                          /* then recurse (l, p-1) and (p+1, h) */
+}
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="quick-analysis">8. Analysis of quick sort</h2>
+<h3>Best case: partition in the middle</h3>
+<p>If every pivot lands exactly in the middle, the list splits into two halves each time. The recursion tree has
+<b>log n</b> levels and each level does about <b>n</b> comparisons in total → <span class="cx good">O(n log n)</span>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Best case tree versus worst case chain">
+    <text x="20" y="18" class="svg-ink">Best case: halves</text>
+    <rect x="70" y="28" width="160" height="22" rx="4" class="svg-box"/><text x="140" y="44" class="svg-ink mono">n</text>
+    <rect x="40" y="62" width="100" height="22" rx="4" class="svg-box"/><text x="80" y="78" class="svg-ink mono">n/2</text>
+    <rect x="160" y="62" width="100" height="22" rx="4" class="svg-box"/><text x="200" y="78" class="svg-ink mono">n/2</text>
+    <rect x="25" y="96" width="55" height="22" rx="4" class="svg-box"/><text x="36" y="112" class="svg-ink mono">n/4</text>
+    <rect x="95" y="96" width="55" height="22" rx="4" class="svg-box"/><text x="106" y="112" class="svg-ink mono">n/4</text>
+    <rect x="150" y="96" width="55" height="22" rx="4" class="svg-box"/><text x="161" y="112" class="svg-ink mono">n/4</text>
+    <rect x="220" y="96" width="55" height="22" rx="4" class="svg-box"/><text x="231" y="112" class="svg-ink mono">n/4</text>
+    <text x="40" y="145" class="svg-muted">log n levels × n work = n log n</text>
+    <text x="360" y="18" class="svg-ink">Worst case: sorted input</text>
+    <rect x="360" y="28" width="200" height="20" rx="4" class="svg-mark"/><text x="450" y="43" class="svg-ink mono">n</text>
+    <rect x="380" y="54" width="180" height="20" rx="4" class="svg-mark"/><text x="455" y="69" class="svg-ink mono">n−1</text>
+    <rect x="400" y="80" width="160" height="20" rx="4" class="svg-mark"/><text x="465" y="95" class="svg-ink mono">n−2</text>
+    <text x="470" y="118" class="svg-ink mono">⋮</text>
+    <text x="360" y="145" class="svg-muted">n levels: n+(n−1)+…+1 = n(n+1)/2</text>
+  </svg>
+  <figcaption>The shape of the recursion tree decides the time.</figcaption>
+</figure>
+<h3>Worst case: already sorted list</h3>
+<p>With the first element as pivot and a <b>sorted</b> list, the pivot is the smallest, so the partition is at the very start.
+One side is empty and the other has n−1 elements. Comparisons = n + (n−1) + … + 2 = n(n+1)/2 − 1 → <span class="cx bad">O(n²)</span>.
+<mark>Quick sort is fastest on random data and slowest on sorted data</mark>, the opposite of insertion sort. Recursion depth also
+becomes n, so the stack can overflow for big n.</p>
+<h3>Average case</h3>
+<p><span class="cx good">O(n log n)</span>. Most pivots fall somewhere in the middle area, so the tree stays about log n deep.</p>
+<h3>How to avoid the worst case</h3>
+<ul>
+  <li><b>Middle element as pivot:</b> swap the middle element with <code>A[l]</code>, then partition as usual. A sorted list now gives the best case.</li>
+  <li><b>Random pivot:</b> swap a random element into <code>A[l]</code>. The worst case still exists but is very unlikely.</li>
+  <li><b>Median of three</b> (🔍 not in the video): pivot = median of first, middle, last.</li>
+</ul>
+<table>
+  <tr><th>Quick sort</th><th>Value</th></tr>
+  <tr><td>Best / Average</td><td><span class="cx good">O(n log n)</span></td></tr>
+  <tr><td>Worst (sorted or reverse sorted)</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td>Extra space</td><td>recursion stack: O(log n) best, O(n) worst</td></tr>
+  <tr><td>Stable / Adaptive</td><td>✗ / ✗</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="merging">9. Merging</h2>
+<p><b>Merging</b> = combining two <i>sorted</i> lists into one sorted list. Use three indices: <code>i</code> on A, <code>j</code> on B,
+<code>k</code> on the result C. Copy the smaller of <code>A[i]</code> and <code>B[j]</code> to C. When one list ends, copy the rest of the other.
+Time <span class="cx good">Θ(m + n)</span>: every element is copied once.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Merging two sorted lists">
+    <text x="10" y="30" class="svg-ink mono">A</text>
+    <g font-size="14">
+      <rect x="30" y="14" width="40" height="26" rx="4" class="svg-mark"/><text x="44" y="32" class="svg-ink mono">3</text>
+      <rect x="74" y="14" width="40" height="26" rx="4" class="svg-box"/><text x="88" y="32" class="svg-ink mono">8</text>
+      <rect x="118" y="14" width="40" height="26" rx="4" class="svg-box"/><text x="128" y="32" class="svg-ink mono">16</text>
+      <rect x="162" y="14" width="40" height="26" rx="4" class="svg-box"/><text x="172" y="32" class="svg-ink mono">20</text>
+      <rect x="206" y="14" width="40" height="26" rx="4" class="svg-box"/><text x="216" y="32" class="svg-ink mono">25</text>
+    </g>
+    <text x="10" y="76" class="svg-ink mono">B</text>
+    <g font-size="14">
+      <rect x="30" y="60" width="40" height="26" rx="4" class="svg-mark"/><text x="44" y="78" class="svg-ink mono">4</text>
+      <rect x="74" y="60" width="40" height="26" rx="4" class="svg-box"/><text x="84" y="78" class="svg-ink mono">10</text>
+      <rect x="118" y="60" width="40" height="26" rx="4" class="svg-box"/><text x="128" y="78" class="svg-ink mono">12</text>
+      <rect x="162" y="60" width="40" height="26" rx="4" class="svg-box"/><text x="172" y="78" class="svg-ink mono">22</text>
+      <rect x="206" y="60" width="40" height="26" rx="4" class="svg-box"/><text x="216" y="78" class="svg-ink mono">23</text>
+    </g>
+    <text x="40" y="8" class="svg-muted mono" font-size="11">i</text>
+    <path d="M260 50 H300" class="svg-line"/>
+    <text x="310" y="54" class="svg-ink mono">C = 3 4 8 10 12 16 20 22 23 25</text>
+    <text x="10" y="120" class="svg-muted">Compare 3 vs 4 → copy 3 (i++). Compare 8 vs 4 → copy 4 (j++). … Each step copies one element.</text>
+    <text x="10" y="142" class="svg-muted">Merging m sorted lists at once is m-way merging; doing two at a time is 2-way merging.</text>
+  </svg>
+  <figcaption>Two sorted lists of size m and n merge in m + n steps.</figcaption>
+</figure>
+<p>Merge sort needs a second form: both lists are <b>in the same array</b>, <code>A[l..mid]</code> and <code>A[mid+1..h]</code>.
+We merge into an auxiliary array <code>B</code> and copy back.</p>
+
+<pre class="code" data-file="merge2.c">
+#include &lt;stdio.h&gt;
+
+/* Merge two sorted arrays A (m elements) and B (n elements) into C */
+void Merge(int A[], int B[], int C[], int m, int n) {
+    int i = 0, j = 0, k = 0;
+    while (i &lt; m &amp;&amp; j &lt; n) {
+        if (A[i] &lt; B[j]) C[k++] = A[i++];
+        else             C[k++] = B[j++];
+    }
+    for (; i &lt; m; i++) C[k++] = A[i];   /* copy leftovers of A */
+    for (; j &lt; n; j++) C[k++] = B[j];   /* copy leftovers of B */
+}
+
+/* Merge two sorted halves A[l..mid] and A[mid+1..h] of ONE array */
+void MergeSingle(int A[], int l, int mid, int h) {
+    int i = l, j = mid + 1, k = l;
+    int B[100];                          /* auxiliary array */
+    while (i &lt;= mid &amp;&amp; j &lt;= h) {
+        if (A[i] &lt; A[j]) B[k++] = A[i++];
+        else             B[k++] = A[j++];
+    }
+    for (; i &lt;= mid; i++) B[k++] = A[i];
+    for (; j &lt;= h; j++)   B[k++] = A[j];
+    for (i = l; i &lt;= h; i++) A[i] = B[i]; /* copy back */
+}
+
+int main(void) {
+    int A[] = {3, 8, 16, 20, 25};
+    int B[] = {4, 10, 12, 22, 23};
+    int C[10];
+    Merge(A, B, C, 5, 5);
+    printf("two lists : ");
+    for (int i = 0; i &lt; 10; i++) printf("%d ", C[i]);
+    printf("\n");
+
+    int D[] = {2, 5, 8, 12, 3, 6, 7, 10};
+    MergeSingle(D, 0, 3, 7);
+    printf("one array : ");
+    for (int i = 0; i &lt; 8; i++) printf("%d ", D[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>two lists : 3 4 8 10 12 16 20 22 23 25
+one array : 2 3 5 6 7 8 10 12</pre>
+
+<!-- ============================================================ -->
+<h2 id="imerge">10. Iterative merge sort (2-way merge sort)</h2>
+<p>Treat each element as a sorted list of size 1. <b>Pass 1</b> merges pairs into lists of size 2, <b>pass 2</b> merges those into
+size 4, and so on. After <b>log₂ n</b> passes, one sorted list remains. Each pass copies all n elements once → total
+<span class="cx good">O(n log n)</span>. This bottom-up method is Bari's "2-way merge sort".</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 175" role="img" aria-label="Iterative merge sort passes">
+    <g font-size="14" class="mono">
+      <text x="10" y="30" class="svg-muted">start</text>
+      <text x="90" y="30" class="svg-ink">[8] [3] [7] [4] [9] [2] [6] [5]</text>
+      <text x="10" y="70" class="svg-muted">p = 2</text>
+      <text x="90" y="70" class="svg-ink">[3 8]  [4 7]  [2 9]  [5 6]</text>
+      <text x="10" y="110" class="svg-muted">p = 4</text>
+      <text x="90" y="110" class="svg-ink">[3 4 7 8]     [2 5 6 9]</text>
+      <text x="10" y="150" class="svg-muted">p = 8</text>
+      <text x="90" y="150" class="svg-ink">[2 3 4 5 6 7 8 9]</text>
+    </g>
+    <path d="M460 30 V150" class="svg-line"/>
+    <text x="475" y="60" class="svg-ink">log₂ 8 = 3 passes</text>
+    <text x="475" y="85" class="svg-ink">n work per pass</text>
+    <text x="475" y="110" class="svg-ink">→ O(n log n)</text>
+  </svg>
+  <figcaption>Bottom-up: small sorted lists are merged into bigger ones, pass by pass.</figcaption>
+</figure>
+<p>In the code, <code>p</code> is the size of the list being produced. For each pass, the inner loop walks through blocks of size
+<code>p</code>: <code>l = i</code>, <code>h = i+p−1</code>, <code>mid = (l+h)/2</code>. If n is not a power of 2, a piece is left over, so after the loop
+one last merge joins <code>A[0..p/2−1]</code> with the rest.</p>
+
+<pre class="code" data-file="imerge.c">
+#include &lt;stdio.h&gt;
+
+void Merge(int A[], int l, int mid, int h) {
+    int i = l, j = mid + 1, k = l;
+    int B[100];
+    while (i &lt;= mid &amp;&amp; j &lt;= h) {
+        if (A[i] &lt; A[j]) B[k++] = A[i++];
+        else             B[k++] = A[j++];
+    }
+    for (; i &lt;= mid; i++) B[k++] = A[i];
+    for (; j &lt;= h; j++)   B[k++] = A[j];
+    for (i = l; i &lt;= h; i++) A[i] = B[i];
+}
+
+void print(int A[], int n) {
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+}
+
+/* Bottom-up (iterative) merge sort: 2-way merging, pass by pass */
+void IMergeSort(int A[], int n) {
+    int p;
+    for (p = 2; p &lt;= n; p = p * 2) {            /* p = size of merged list */
+        for (int i = 0; i + p - 1 &lt; n; i = i + p) {
+            int l = i, h = i + p - 1;
+            int mid = (l + h) / 2;
+            Merge(A, l, mid, h);
+        }
+        printf("after p=%d: ", p);
+        print(A, n);
+    }
+    if (p / 2 &lt; n) {                             /* odd leftover list */
+        Merge(A, 0, p / 2 - 1, n - 1);
+        printf("final merge: ");
+        print(A, n);
+    }
+}
+
+int main(void) {
+    int A[] = {8, 3, 7, 4, 9, 2, 6, 5};
+    IMergeSort(A, 8);
+
+    int B[] = {8, 3, 7, 4, 9, 2, 6, 5, 1};     /* n not a power of 2 */
+    printf("\nn = 9:\n");
+    IMergeSort(B, 9);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>after p=2: 3 8 4 7 2 9 5 6
+after p=4: 3 4 7 8 2 5 6 9
+after p=8: 2 3 4 5 6 7 8 9
+
+n = 9:
+after p=2: 3 8 4 7 2 9 5 6 1
+after p=4: 3 4 7 8 2 5 6 9 1
+after p=8: 2 3 4 5 6 7 8 9 1
+final merge: 1 2 3 4 5 6 7 8 9</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Edge case in the course's iterative version</span>
+  <p>The single "final merge" only fixes <b>one</b> leftover piece. For some sizes, a leftover tail is never merged inside the
+  passes. Try n = 11 with <code>{11,3,7,4,9,2,6,5,1,10,8}</code>: the course code prints
+  <code>1 2 3 4 5 6 7 9 10 8 11</code> (not sorted!) because <code>[1 10]</code> and <code>[8]</code> were never merged.
+  The safe version below clips the last block to <code>n−1</code> instead of skipping it:</p>
+</div>
+
+<pre class="code" data-file="imerge2.c">
+#include &lt;stdio.h&gt;
+
+void Merge(int A[], int l, int mid, int h) {
+    int i = l, j = mid + 1, k = l;
+    int B[100];
+    while (i &lt;= mid &amp;&amp; j &lt;= h) {
+        if (A[i] &lt;= A[j]) B[k++] = A[i++];
+        else              B[k++] = A[j++];
+    }
+    for (; i &lt;= mid; i++) B[k++] = A[i];
+    for (; j &lt;= h; j++)   B[k++] = A[j];
+    for (i = l; i &lt;= h; i++) A[i] = B[i];
+}
+
+int min(int a, int b) { return a &lt; b ? a : b; }
+
+/* Safe for every n: merge runs of size 'w' into runs of size 2w */
+void IMergeSort(int A[], int n) {
+    for (int w = 1; w &lt; n; w *= 2)
+        for (int l = 0; l + w &lt; n; l += 2 * w) {
+            int mid = l + w - 1;
+            int h = min(l + 2 * w - 1, n - 1);  /* last run may be short */
+            Merge(A, l, mid, h);
+        }
+}
+
+int main(void) {
+    int A[] = {11, 3, 7, 4, 9, 2, 6, 5, 1, 10, 8};   /* n = 11 */
+    IMergeSort(A, 11);
+    for (int i = 0; i &lt; 11; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 2 3 4 5 6 7 8 9 10 11</pre>
+
+<!-- ============================================================ -->
+<h2 id="rmerge">11. Recursive merge sort</h2>
+<p>Top-down, divide and conquer: if the list has more than one element (<code>l &lt; h</code>), find <code>mid</code>, sort the left half
+recursively, sort the right half recursively, then <b>merge</b> the two sorted halves.</p>
+<pre class="code" data-lang="shell">
+MergeSort(l, h):
+    if (l &lt; h)
+        mid = (l + h) / 2
+        MergeSort(l, mid)
+        MergeSort(mid + 1, h)
+        Merge(l, mid, h)
+</pre>
+<figure class="diagram">
+  <svg viewBox="0 0 640 210" role="img" aria-label="Recursive merge sort tree">
+    <g font-size="13" class="mono">
+      <rect x="200" y="10" width="240" height="24" rx="4" class="svg-box"/><text x="245" y="27" class="svg-ink">9 3 7 5 6 4 8 2</text>
+      <rect x="80" y="54" width="140" height="24" rx="4" class="svg-box"/><text x="110" y="71" class="svg-ink">9 3 7 5</text>
+      <rect x="420" y="54" width="140" height="24" rx="4" class="svg-box"/><text x="450" y="71" class="svg-ink">6 4 8 2</text>
+      <rect x="40" y="98" width="70" height="24" rx="4" class="svg-box"/><text x="55" y="115" class="svg-ink">9 3</text>
+      <rect x="190" y="98" width="70" height="24" rx="4" class="svg-box"/><text x="205" y="115" class="svg-ink">7 5</text>
+      <rect x="380" y="98" width="70" height="24" rx="4" class="svg-box"/><text x="395" y="115" class="svg-ink">6 4</text>
+      <rect x="530" y="98" width="70" height="24" rx="4" class="svg-box"/><text x="545" y="115" class="svg-ink">8 2</text>
+      <rect x="40" y="142" width="70" height="24" rx="4" class="svg-mark"/><text x="55" y="159" class="svg-ink">3 9</text>
+      <rect x="190" y="142" width="70" height="24" rx="4" class="svg-mark"/><text x="205" y="159" class="svg-ink">5 7</text>
+      <rect x="380" y="142" width="70" height="24" rx="4" class="svg-mark"/><text x="395" y="159" class="svg-ink">4 6</text>
+      <rect x="530" y="142" width="70" height="24" rx="4" class="svg-mark"/><text x="545" y="159" class="svg-ink">2 8</text>
+      <rect x="80" y="180" width="140" height="24" rx="4" class="svg-mark"/><text x="105" y="197" class="svg-ink">3 5 7 9</text>
+      <rect x="420" y="180" width="140" height="24" rx="4" class="svg-mark"/><text x="445" y="197" class="svg-ink">2 4 6 8</text>
+    </g>
+    <path d="M300 34 L150 54 M340 34 L490 54 M150 78 L75 98 M150 78 L225 98 M490 78 L415 98 M490 78 L565 98" class="svg-line"/>
+    <path d="M75 166 L150 180 M225 166 L150 180 M415 166 L490 180 M565 166 L490 180" class="svg-line"/>
+    <text x="235" y="200" class="svg-muted">→ merge → 2 3 4 5 6 7 8 9</text>
+  </svg>
+  <figcaption>Split down (blue) until single elements, merge up (yellow). Height = log n.</figcaption>
+</figure>
+
+<pre class="code" data-file="rmerge.c">
+#include &lt;stdio.h&gt;
+
+void Merge(int A[], int l, int mid, int h) {
+    int i = l, j = mid + 1, k = l;
+    int B[100];
+    while (i &lt;= mid &amp;&amp; j &lt;= h) {
+        if (A[i] &lt;= A[j]) B[k++] = A[i++];   /* &lt;= keeps it stable */
+        else              B[k++] = A[j++];
+    }
+    for (; i &lt;= mid; i++) B[k++] = A[i];
+    for (; j &lt;= h; j++)   B[k++] = A[j];
+    for (i = l; i &lt;= h; i++) A[i] = B[i];
+}
+
+void MergeSort(int A[], int l, int h, int depth) {
+    if (l &lt; h) {
+        int mid = (l + h) / 2;
+        MergeSort(A, l, mid, depth + 1);      /* sort left half  */
+        MergeSort(A, mid + 1, h, depth + 1);  /* sort right half */
+        Merge(A, l, mid, h);                  /* merge them      */
+        printf("%*smerge [%d..%d]: ", depth * 2, "", l, h);
+        for (int i = l; i &lt;= h; i++) printf("%d ", A[i]);
+        printf("\n");
+    }
+}
+
+int main(void) {
+    int A[] = {9, 3, 7, 5, 6, 4, 8, 2};
+    MergeSort(A, 0, 7, 0);
+    printf("sorted: ");
+    for (int i = 0; i &lt; 8; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>    merge [0..1]: 3 9
+    merge [2..3]: 5 7
+  merge [0..3]: 3 5 7 9
+    merge [4..5]: 4 6
+    merge [6..7]: 2 8
+  merge [4..7]: 2 4 6 8
+merge [0..7]: 2 3 4 5 6 7 8 9
+sorted: 2 3 4 5 6 7 8 9</pre>
+
+<h3>Analysis and pros/cons of merge sort</h3>
+<ul>
+  <li><b>Time:</b> <span class="cx good">Θ(n log n)</span> in best, average and worst case. Recurrence T(n) = 2T(n/2) + n.</li>
+  <li><b>Space:</b> auxiliary array <b>n</b> + recursion stack <b>log n</b> → O(n). Not in-place.</li>
+  <li><b>Stable:</b> ✓ if the merge takes from the left list on equal keys (<code>&lt;=</code>). <b>Adaptive:</b> ✗.</li>
+</ul>
+<table>
+  <tr><th>Pros (Bari's list)</th><th>Cons</th></tr>
+  <tr><td>Good for <b>large</b> lists; guaranteed n log n</td><td>Needs extra array of size n (not for arrays in tight memory)</td></tr>
+  <tr><td>Suits <b>linked lists</b> (merging lists needs no extra array)</td><td>For small n (≤ 15), insertion sort is faster; hybrid sorts switch to it</td></tr>
+  <tr><td><b>External sorting</b>: sort huge files chunk by chunk, then merge</td><td>Recursion uses stack space</td></tr>
+  <tr><td>Stable</td><td></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="count">12. Count sort</h2>
+<p>An <b>index-based</b> sort for non-negative integers. Find the maximum, make an array <code>C</code> of size <code>max+1</code> filled with 0.
+For each element <code>x</code>, do <code>C[x]++</code>. Then walk through <code>C</code>: for every index <code>j</code> with <code>C[j] &gt; 0</code>, write <code>j</code>
+into A and decrement <code>C[j]</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 120" role="img" aria-label="Count array">
+    <text x="10" y="18" class="svg-muted">A = 6 3 9 10 15 6 8 12 3 6 → counts (index = value)</text>
+    <g font-size="12" class="mono">
+      <text x="10" y="58" class="svg-ink">C</text>
+      <rect x="30" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="43" y="58" class="svg-ink">0</text>
+      <rect x="66" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="79" y="58" class="svg-ink">0</text>
+      <rect x="102" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="115" y="58" class="svg-ink">0</text>
+      <rect x="138" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="151" y="58" class="svg-ink">2</text>
+      <rect x="174" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="187" y="58" class="svg-ink">0</text>
+      <rect x="210" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="223" y="58" class="svg-ink">0</text>
+      <rect x="246" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="259" y="58" class="svg-ink">3</text>
+      <rect x="282" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="295" y="58" class="svg-ink">0</text>
+      <rect x="318" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="331" y="58" class="svg-ink">1</text>
+      <rect x="354" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="367" y="58" class="svg-ink">1</text>
+      <rect x="390" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="403" y="58" class="svg-ink">1</text>
+      <rect x="426" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="439" y="58" class="svg-ink">0</text>
+      <rect x="462" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="475" y="58" class="svg-ink">1</text>
+      <rect x="498" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="511" y="58" class="svg-ink">0</text>
+      <rect x="534" y="40" width="34" height="26" rx="3" class="svg-box"/><text x="547" y="58" class="svg-ink">0</text>
+      <rect x="570" y="40" width="34" height="26" rx="3" class="svg-mark"/><text x="583" y="58" class="svg-ink">1</text>
+      <text x="43" y="84" class="svg-muted">0</text><text x="151" y="84" class="svg-muted">3</text><text x="259" y="84" class="svg-muted">6</text>
+      <text x="363" y="84" class="svg-muted">9</text><text x="472" y="84" class="svg-muted">12</text><text x="580" y="84" class="svg-muted">15</text>
+    </g>
+    <text x="10" y="110" class="svg-muted">Read C left to right: 3 3 6 6 6 8 9 10 12 15</text>
+  </svg>
+  <figcaption>The value itself is used as an index. No element is compared with another.</figcaption>
+</figure>
+
+<pre class="code" data-file="count.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int findMax(int A[], int n) {
+    int max = A[0];
+    for (int i = 1; i &lt; n; i++)
+        if (A[i] &gt; max) max = A[i];
+    return max;
+}
+
+void CountSort(int A[], int n) {
+    int max = findMax(A, n);
+    int *C = calloc(max + 1, sizeof(int));   /* count array, all 0 */
+
+    for (int i = 0; i &lt; n; i++)
+        C[A[i]]++;                            /* count each value */
+
+    printf("count: ");
+    for (int v = 0; v &lt;= max; v++)
+        if (C[v]) printf("%d:%d ", v, C[v]);
+    printf("\n");
+
+    int i = 0, j = 0;
+    while (j &lt; max + 1) {                     /* write values back */
+        if (C[j] &gt; 0) { A[i++] = j; C[j]--; }
+        else j++;
+    }
+    free(C);
+}
+
+int main(void) {
+    int A[] = {6, 3, 9, 10, 15, 6, 8, 12, 3, 6};
+    int n = sizeof(A) / sizeof(A[0]);
+    CountSort(A, n);
+    printf("sorted: ");
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>count: 3:2 6:3 8:1 9:1 10:1 12:1 15:1
+sorted: 3 3 6 6 6 8 9 10 12 15</pre>
+
+<ul>
+  <li><b>Time:</b> <span class="cx good">O(n + max)</span>, which is O(n) when max is about n. Fastest of all sorts.</li>
+  <li><b>Space:</b> <span class="cx bad">O(max)</span>. If one value is 1,000,000, we need a million counters. Bari: "time is less, but it consumes a lot of space".</li>
+  <li>Works only for (small, non-negative) integers. For negatives, shift by the minimum: index = x − min.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="bin">13. Bin / Bucket sort</h2>
+<p>Like count sort, but each slot is a <b>bin</b> (bucket): the head pointer of a <b>linked list</b>. Element <code>x</code> is inserted
+into bin <code>x</code>. Then visit bins 0 … max and delete nodes from each list back into A. Duplicates sit in the same list.
+If we insert at the end and delete from the front, equal keys keep their order → stable.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 165" role="img" aria-label="Bins as linked lists">
+    <g font-size="13" class="mono">
+      <text x="20" y="22" class="svg-muted">Bins[]</text>
+      <rect x="20" y="30" width="44" height="24" class="svg-box"/><text x="30" y="47" class="svg-ink">3</text>
+      <rect x="20" y="54" width="44" height="24" class="svg-box"/><text x="30" y="71" class="svg-ink">6</text>
+      <rect x="20" y="78" width="44" height="24" class="svg-box"/><text x="30" y="95" class="svg-ink">8</text>
+      <rect x="20" y="102" width="44" height="24" class="svg-box"/><text x="30" y="119" class="svg-ink">9</text>
+      <rect x="20" y="126" width="44" height="24" class="svg-box"/><text x="30" y="143" class="svg-ink">…</text>
+      <rect x="100" y="30" width="44" height="22" rx="4" class="svg-mark"/><text x="114" y="46" class="svg-ink">3</text>
+      <rect x="170" y="30" width="44" height="22" rx="4" class="svg-mark"/><text x="184" y="46" class="svg-ink">3</text>
+      <rect x="100" y="55" width="44" height="22" rx="4" class="svg-mark"/><text x="114" y="71" class="svg-ink">6</text>
+      <rect x="170" y="55" width="44" height="22" rx="4" class="svg-mark"/><text x="184" y="71" class="svg-ink">6</text>
+      <rect x="240" y="55" width="44" height="22" rx="4" class="svg-mark"/><text x="254" y="71" class="svg-ink">6</text>
+      <rect x="100" y="80" width="44" height="22" rx="4" class="svg-mark"/><text x="114" y="96" class="svg-ink">8</text>
+      <rect x="100" y="104" width="44" height="22" rx="4" class="svg-mark"/><text x="114" y="120" class="svg-ink">9</text>
+    </g>
+    <path d="M64 42 H100 M144 41 H170 M64 66 H100 M144 66 H170 M214 66 H240 M64 90 H100 M64 114 H100" class="svg-line"/>
+    <text x="330" y="50" class="svg-ink">Bins = array of head pointers</text>
+    <text x="330" y="75" class="svg-muted">insert x at the end of Bins[x]</text>
+    <text x="330" y="100" class="svg-muted">then empty bins 0…max in order</text>
+    <text x="330" y="125" class="svg-muted">time O(n + max), space O(n + max)</text>
+  </svg>
+  <figcaption>Count sort stores a number per slot; bin sort stores the actual nodes.</figcaption>
+</figure>
+
+<pre class="code" data-file="bin.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    int data;
+    struct Node *next;
+};
+
+/* insert at the END of bin list (keeps equal keys in order = stable) */
+void Insert(struct Node **bin, int x) {
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = NULL;
+    if (*bin == NULL) { *bin = t; return; }
+    struct Node *p = *bin;
+    while (p-&gt;next) p = p-&gt;next;
+    p-&gt;next = t;
+}
+
+/* delete from the FRONT of bin list */
+int Delete(struct Node **bin) {
+    struct Node *p = *bin;
+    int x = p-&gt;data;
+    *bin = p-&gt;next;
+    free(p);
+    return x;
+}
+
+void BinSort(int A[], int n) {
+    int max = A[0];
+    for (int i = 1; i &lt; n; i++) if (A[i] &gt; max) max = A[i];
+
+    struct Node **Bins = calloc(max + 1, sizeof(struct Node *));
+    for (int i = 0; i &lt; n; i++)
+        Insert(&amp;Bins[A[i]], A[i]);        /* value v goes to bin v */
+
+    int i = 0, j = 0;
+    while (i &lt; max + 1) {
+        while (Bins[i] != NULL)
+            A[j++] = Delete(&amp;Bins[i]);
+        i++;
+    }
+    free(Bins);
+}
+
+int main(void) {
+    int A[] = {6, 8, 3, 10, 15, 6, 9, 12, 6, 3};
+    int n = sizeof(A) / sizeof(A[0]);
+    BinSort(A, n);
+    printf("sorted: ");
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>sorted: 3 3 6 6 6 8 9 10 12 15</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: "bucket sort" in other books</span>
+  <p>Many textbooks (CLRS) use "bucket sort" for a different idea: floats in [0, 1) go to bucket <code>⌊n·x⌋</code>, each bucket is
+  insertion-sorted, then buckets are joined. Average O(n) for uniformly spread data. Bari's bin sort is the
+  "one bin per value" version.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="radix">14. Radix sort</h2>
+<p>Bin sort needs <code>max+1</code> bins, which is too many for big numbers. Radix sort uses only <b>10 bins</b> (one per decimal digit,
+the <b>radix</b> = base 10). <b>Pass 1</b> drops each number into the bin of its <b>last digit</b> (<code>x % 10</code>), then empties
+bins 0…9 back into A. <b>Pass 2</b> uses the tens digit (<code>x / 10 % 10</code>), pass 3 the hundreds digit, and so on.
+The number of passes = number of digits in the maximum.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Radix sort pass 1 bins">
+    <text x="10" y="18" class="svg-muted">Pass 1 (units digit) on 237 146 259 348 152 163 235 48 36 62</text>
+    <g font-size="12" class="mono">
+      <rect x="10" y="30" width="56" height="22" class="svg-box"/><text x="30" y="46" class="svg-ink">2</text>
+      <rect x="70" y="30" width="56" height="22" rx="3" class="svg-mark"/><text x="84" y="46" class="svg-ink">152</text>
+      <rect x="130" y="30" width="56" height="22" rx="3" class="svg-mark"/><text x="148" y="46" class="svg-ink">62</text>
+      <rect x="10" y="56" width="56" height="22" class="svg-box"/><text x="30" y="72" class="svg-ink">3</text>
+      <rect x="70" y="56" width="56" height="22" rx="3" class="svg-mark"/><text x="84" y="72" class="svg-ink">163</text>
+      <rect x="10" y="82" width="56" height="22" class="svg-box"/><text x="30" y="98" class="svg-ink">5</text>
+      <rect x="70" y="82" width="56" height="22" rx="3" class="svg-mark"/><text x="84" y="98" class="svg-ink">235</text>
+      <rect x="10" y="108" width="56" height="22" class="svg-box"/><text x="30" y="124" class="svg-ink">6</text>
+      <rect x="70" y="108" width="56" height="22" rx="3" class="svg-mark"/><text x="84" y="124" class="svg-ink">146</text>
+      <rect x="130" y="108" width="56" height="22" rx="3" class="svg-mark"/><text x="148" y="124" class="svg-ink">36</text>
+      <rect x="250" y="30" width="56" height="22" class="svg-box"/><text x="270" y="46" class="svg-ink">7</text>
+      <rect x="310" y="30" width="56" height="22" rx="3" class="svg-mark"/><text x="324" y="46" class="svg-ink">237</text>
+      <rect x="250" y="56" width="56" height="22" class="svg-box"/><text x="270" y="72" class="svg-ink">8</text>
+      <rect x="310" y="56" width="56" height="22" rx="3" class="svg-mark"/><text x="324" y="72" class="svg-ink">348</text>
+      <rect x="370" y="56" width="56" height="22" rx="3" class="svg-mark"/><text x="388" y="72" class="svg-ink">48</text>
+      <rect x="250" y="82" width="56" height="22" class="svg-box"/><text x="270" y="98" class="svg-ink">9</text>
+      <rect x="310" y="82" width="56" height="22" rx="3" class="svg-mark"/><text x="324" y="98" class="svg-ink">259</text>
+    </g>
+    <text x="250" y="128" class="svg-muted">bins 0, 1, 4 are empty</text>
+    <text x="10" y="146" class="svg-ink mono">empty in order → 152 62 163 235 146 36 237 348 48 259</text>
+  </svg>
+  <figcaption>Inside each bin, the order of arrival is kept (FIFO). That stability is what makes the next passes work.</figcaption>
+</figure>
+
+<pre class="code" data-file="radix.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    int data;
+    struct Node *next;
+};
+
+void Insert(struct Node **bin, int x) {        /* at the end */
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = NULL;
+    if (*bin == NULL) { *bin = t; return; }
+    struct Node *p = *bin;
+    while (p-&gt;next) p = p-&gt;next;
+    p-&gt;next = t;
+}
+
+int Delete(struct Node **bin) {                /* from the front */
+    struct Node *p = *bin;
+    int x = p-&gt;data;
+    *bin = p-&gt;next;
+    free(p);
+    return x;
+}
+
+void RadixSort(int A[], int n) {
+    int max = A[0];
+    for (int i = 1; i &lt; n; i++) if (A[i] &gt; max) max = A[i];
+
+    struct Node *Bins[10] = {NULL};             /* one bin per digit 0..9 */
+    int pass = 1;
+    for (int exp = 1; max / exp &gt; 0; exp *= 10, pass++) {
+        for (int i = 0; i &lt; n; i++)
+            Insert(&amp;Bins[(A[i] / exp) % 10], A[i]);
+        int j = 0;
+        for (int d = 0; d &lt; 10; d++)
+            while (Bins[d]) A[j++] = Delete(&amp;Bins[d]);
+        printf("pass %d (digit %d): ", pass, exp);
+        for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+        printf("\n");
+    }
+}
+
+int main(void) {
+    int A[] = {237, 146, 259, 348, 152, 163, 235, 48, 36, 62};
+    RadixSort(A, 10);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>pass 1 (digit 1): 152 62 163 235 146 36 237 348 48 259
+pass 2 (digit 10): 235 36 237 146 348 48 152 259 62 163
+pass 3 (digit 100): 36 48 62 146 152 163 235 237 259 348</pre>
+
+<ul>
+  <li><b>Time:</b> <span class="cx good">O(d · (n + 10))</span> where d = digits in max. For fixed d this is O(n).</li>
+  <li><b>Space:</b> 10 bins + n nodes → O(n). Much less than bin sort's O(max).</li>
+  <li><b>Stable:</b> ✓, and each pass <i>must</i> be stable, or the earlier digit order is lost.</li>
+  <li>Bari's tip: the bins don't have to be base 10. Base 2 (binary digits) or base 16 also work; fewer bins → more passes.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="shell">15. Shell sort</h2>
+<p>Insertion sort is slow because an element moves only <b>one step</b> at a time. Shell sort (Donald Shell, 1959) first compares
+elements that are <b>gap</b> apart, so a small element at the far end jumps left quickly. Start with <code>gap = n/2</code>, do an
+insertion sort on each "gap chain", halve the gap, repeat. The last pass has <code>gap = 1</code>, which is ordinary insertion sort, but by
+then the list is almost sorted, so it is fast (insertion sort is adaptive).</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Shell sort gap 5 chains">
+    <text x="10" y="18" class="svg-muted">n = 11, gap = 5: elements 5 apart form chains, each is insertion-sorted</text>
+    <g font-size="14" class="mono">
+      <rect x="20" y="40" width="44" height="30" rx="4" class="svg-mark"/><text x="35" y="60" class="svg-ink">9</text>
+      <rect x="70" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="85" y="60" class="svg-ink">5</text>
+      <rect x="120" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="130" y="60" class="svg-ink">16</text>
+      <rect x="170" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="185" y="60" class="svg-ink">8</text>
+      <rect x="220" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="230" y="60" class="svg-ink">13</text>
+      <rect x="270" y="40" width="44" height="30" rx="4" class="svg-mark"/><text x="285" y="60" class="svg-ink">6</text>
+      <rect x="320" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="330" y="60" class="svg-ink">12</text>
+      <rect x="370" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="380" y="60" class="svg-ink">10</text>
+      <rect x="420" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="435" y="60" class="svg-ink">4</text>
+      <rect x="470" y="40" width="44" height="30" rx="4" class="svg-box"/><text x="485" y="60" class="svg-ink">2</text>
+      <rect x="520" y="40" width="44" height="30" rx="4" class="svg-mark"/><text x="535" y="60" class="svg-ink">3</text>
+    </g>
+    <path d="M42 76 C90 100 240 100 292 76 M292 76 C340 100 490 100 542 76" class="svg-line"/>
+    <text x="20" y="120" class="svg-muted">chain 9 · 6 · 3 becomes 3 · 6 · 9 (3 jumps 10 places in 2 moves)</text>
+    <text x="20" y="142" class="svg-muted">then gap 2, then gap 1</text>
+  </svg>
+  <figcaption>Bari's example: 9 5 16 8 13 6 12 10 4 2 3.</figcaption>
+</figure>
+
+<pre class="code" data-file="shell.c">
+#include &lt;stdio.h&gt;
+
+void ShellSort(int A[], int n) {
+    for (int gap = n / 2; gap &gt;= 1; gap /= 2) {
+        /* insertion sort on elements that are 'gap' apart */
+        for (int i = gap; i &lt; n; i++) {
+            int temp = A[i];
+            int j = i - gap;
+            while (j &gt;= 0 &amp;&amp; A[j] &gt; temp) {
+                A[j + gap] = A[j];
+                j = j - gap;
+            }
+            A[j + gap] = temp;
+        }
+        printf("gap %d: ", gap);
+        for (int k = 0; k &lt; n; k++) printf("%d ", A[k]);
+        printf("\n");
+    }
+}
+
+int main(void) {
+    int A[] = {9, 5, 16, 8, 13, 6, 12, 10, 4, 2, 3};
+    int n = sizeof(A) / sizeof(A[0]);
+    ShellSort(A, n);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>gap 5: 3 5 10 4 2 6 12 16 8 13 9
+gap 2: 2 4 3 5 8 6 9 13 10 16 12
+gap 1: 2 3 4 5 6 8 9 10 12 13 16</pre>
+
+<ul>
+  <li><b>Time:</b> depends on the gap sequence. With n/2, n/4, … : about <span class="cx">O(n<sup>1.5</sup>)</span> on average and
+  <span class="cx bad">O(n²)</span> worst. Better sequences (Knuth 1, 4, 13, 40…; or primes, as Bari suggests) bring it close to
+  <span class="cx good">O(n log n)</span>. Best case (sorted) O(n log n): log n passes, each O(n).</li>
+  <li><b>Space:</b> O(1), in place. <b>Stable:</b> ✗ (long jumps can pass equal keys). <b>Adaptive:</b> ✓.</li>
+  <li>Bari: useful for <b>large</b> lists when you want something better than O(n²) <b>without extra memory</b>.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="visualiser">16. Sorting visualiser</h2>
+<p>Pick an algorithm, then Play or Step. Yellow bars are being <b>compared</b>, red bars are being <b>swapped/moved</b>, green bars are
+in their <b>final place</b>, the dashed outline is the quick sort <b>pivot</b>, faded bars are outside the current sub-array.
+Compare the counters for the same input: try a sorted list with Bubble vs Insertion vs Selection vs Quick.</p>
+
+<div class="viz" id="viz-sort">
+  <p class="viz-title">Sorting visualiser</p>
+  <div class="viz-controls">
+    <select id="sv-algo" aria-label="Algorithm">
+      <option value="bubble">Bubble sort</option>
+      <option value="insertion">Insertion sort</option>
+      <option value="selection">Selection sort</option>
+      <option value="quick">Quick sort (Bari partition)</option>
+      <option value="merge">Merge sort (recursive)</option>
+      <option value="shell">Shell sort</option>
+    </select>
+    <button id="sv-play">▶ Play</button>
+    <button id="sv-step">Step</button>
+    <button id="sv-reset">Reset</button>
+    <label for="sv-speed" style="font-size:13px;color:var(--muted)">Speed</label>
+    <input id="sv-speed" type="range" min="1" max="10" value="5" style="width:7rem;padding:0" aria-label="Speed">
+  </div>
+  <div class="viz-controls">
+    <button id="sv-rand">Random</button>
+    <select id="sv-shape" aria-label="Random shape">
+      <option value="random">random</option>
+      <option value="sorted">sorted</option>
+      <option value="reverse">reverse</option>
+      <option value="nearly">nearly sorted</option>
+      <option value="dups">many duplicates</option>
+    </select>
+    <input id="sv-n" type="number" min="3" max="40" value="12" style="width:4.5rem" aria-label="Size">
+    <input id="sv-input" value="8 5 7 3 2 9 1 6" style="width:14rem" aria-label="Custom input">
+    <button id="sv-use">Use my input</button>
+  </div>
+  <div class="sv-bars" id="sv-bars"></div>
+  <p class="sv-legend"><i class="sv-bar cmp"></i>compare<i class="sv-bar swp"></i>swap / move<i class="sv-bar ok"></i>sorted<i class="sv-bar piv"></i>pivot</p>
+  <div class="sv-stats"><span>comparisons: <b id="sv-c">0</b></span><span>swaps / moves: <b id="sv-s">0</b></span><span>steps: <b id="sv-k">0</b></span></div>
+  <div class="viz-log" id="sv-log">Choose an algorithm and press Play.</div>
+  <div class="viz-log" id="sv-hist"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="table">17. Big comparison table</h2>
+<table>
+  <tr><th>Sort</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra space</th><th>Stable</th><th>Adaptive</th><th>Swaps (max)</th></tr>
+  <tr><td>Bubble (flag)</td><td><span class="cx good">O(n)</span></td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✓</td><td>✓</td><td>O(n²)</td></tr>
+  <tr><td>Insertion</td><td><span class="cx good">O(n)</span></td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✓</td><td>✓</td><td>O(n²) shifts</td></tr>
+  <tr><td>Selection</td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✗</td><td>✗</td><td><b>O(n)</b></td></tr>
+  <tr><td>Quick</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(log n) stack</td><td>✗</td><td>✗</td><td>O(n²)</td></tr>
+  <tr><td>Merge</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td>O(n)</td><td>✓</td><td>✗</td><td>n log n copies</td></tr>
+  <tr><td>Heap (Sec. 15/16)</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td>O(1)</td><td>✗</td><td>✗</td><td>O(n log n)</td></tr>
+  <tr><td>Shell (n/2 gaps)</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx">≈O(n<sup>1.5</sup>)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✗</td><td>✓</td><td>—</td></tr>
+  <tr><td>Count</td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td>O(max)</td><td>✓*</td><td>✗</td><td>—</td></tr>
+  <tr><td>Bin / Bucket</td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td>O(n+max)</td><td>✓</td><td>✗</td><td>—</td></tr>
+  <tr><td>Radix (base 10)</td><td><span class="cx good">O(d·n)</span></td><td><span class="cx good">O(d·n)</span></td><td><span class="cx good">O(d·n)</span></td><td>O(n+10)</td><td>✓</td><td>✗</td><td>—</td></tr>
+</table>
+<p style="font-size:.9em;color:var(--muted)">* The course count sort rewrites plain numbers, so stability does not matter. For records, the prefix-sum version of count sort is stable.</p>
+
+<div class="box tip"><span class="box-title">💡 Which sort when?</span>
+  <ul>
+    <li>Small or almost sorted list → <b>insertion sort</b>.</li>
+    <li>Need fewest writes/swaps → <b>selection sort</b>.</li>
+    <li>General purpose, in memory, fast on average → <b>quick sort</b> (with random/median pivot).</li>
+    <li>Need guaranteed n log n, stability, linked lists, or huge files on disk → <b>merge sort</b>.</li>
+    <li>Integers in a small range → <b>count sort</b>; many-digit integers → <b>radix sort</b>.</li>
+    <li>n log n-ish with O(1) extra memory and simple code → <b>shell sort</b> (or heap sort).</li>
+  </ul>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: sorting in C and C++ libraries</span>
+  <p>C has <code>qsort(A, n, sizeof(int), cmp)</code> in <code>&lt;stdlib.h&gt;</code>. C++ has <code>std::sort</code> (introsort = quick sort
+  that switches to heap sort if recursion gets too deep, and to insertion sort for small pieces: O(n log n) worst case, not stable)
+  and <code>std::stable_sort</code> (merge sort based, stable). Lower bound fact for interviews: <mark>no comparison-based sort can beat
+  Ω(n log n) in the worst case</mark>; count/radix sort escape it because they don't compare elements.</p>
+<pre class="code" data-file="stl.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; v = {7, 2, 9, 4, 1};
+    sort(v.begin(), v.end());                    // ascending
+    for (int x : v) cout &lt;&lt; x &lt;&lt; ' ';
+    cout &lt;&lt; endl;
+    sort(v.begin(), v.end(), greater&lt;int&gt;());    // descending
+    for (int x : v) cout &lt;&lt; x &lt;&lt; ' ';
+    cout &lt;&lt; endl;
+    int A[] = {5, 3, 8, 1};
+    sort(A, A + 4);                              // works on plain arrays too
+    for (int x : A) cout &lt;&lt; x &lt;&lt; ' ';
+    cout &lt;&lt; endl;
+}
+</pre>
+<pre class="output" data-open>1 2 4 7 9
+9 7 4 2 1
+1 3 5 8</pre>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Quick select: k-th smallest without full sorting</h3>
+  <p>Using Bari's <code>partition</code>, find the 3rd smallest element of <code>10 16 8 12 15 6 3 9 5</code>. Hint: after partition, the pivot
+  is at its sorted index <code>j</code>. If <code>j == k</code> you are done; otherwise recurse into <b>only one</b> side. Average O(n).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p1.c">
+#include &lt;stdio.h&gt;
+#include &lt;limits.h&gt;
+
+void swap(int *x, int *y) { int t = *x; *x = *y; *y = t; }
+
+int partition(int A[], int l, int h) {        /* same as the course */
+    int pivot = A[l], i = l, j = h;
+    do {
+        do { i++; } while (A[i] &lt;= pivot);
+        do { j--; } while (A[j] &gt; pivot);
+        if (i &lt; j) swap(&amp;A[i], &amp;A[j]);
+    } while (i &lt; j);
+    swap(&amp;A[l], &amp;A[j]);
+    return j;
+}
+
+/* k-th smallest (k from 0): recurse into ONE side only */
+int QuickSelect(int A[], int l, int h, int k) {
+    int j = partition(A, l, h);
+    if (j == k) return A[j];
+    if (k &lt; j)  return QuickSelect(A, l, j, k);
+    return QuickSelect(A, j + 1, h, k);
+}
+
+int main(void) {
+    int A[] = {10, 16, 8, 12, 15, 6, 3, 9, 5, INT_MAX};
+    printf("3rd smallest = %d\n", QuickSelect(A, 0, 9, 2));
+    return 0;
+}
+</pre>
+<pre class="output">3rd smallest = 6</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Sort 0s, 1s and 2s in one pass</h3>
+  <p>Count sort would need two passes. Do it in one pass with three pointers <code>lo</code>, <code>mid</code>, <code>hi</code>
+  (Dutch national flag, a 3-way partition like quick sort's).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p2.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// Dutch national flag: one pass, O(1) space
+void sortColors(vector&lt;int&gt; &amp;a) {
+    int lo = 0, mid = 0, hi = (int)a.size() - 1;
+    while (mid &lt;= hi) {
+        if (a[mid] == 0)      swap(a[lo++], a[mid++]);
+        else if (a[mid] == 1) mid++;
+        else                  swap(a[mid], a[hi--]);
+    }
+}
+
+int main() {
+    vector&lt;int&gt; a = {2, 0, 2, 1, 1, 0, 1, 2, 0};
+    sortColors(a);
+    for (int x : a) cout &lt;&lt; x &lt;&lt; ' ';
+    cout &lt;&lt; endl;
+}
+</pre>
+<pre class="output">0 0 0 1 1 1 2 2 2</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Stable sort of records</h3>
+  <p>Sort students by marks (high to low). Students with equal marks must stay in input order. Which library call do you use?</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p3.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;string&gt;
+#include &lt;algorithm&gt;
+using namespace std;
+
+struct Student { string name; int marks; };
+
+int main() {
+    vector&lt;Student&gt; s = {{"Ravi", 82}, {"Anu", 91}, {"Joy", 82}, {"Mita", 75}, {"Sam", 91}};
+
+    // stable_sort keeps equal marks in their original order (stable)
+    stable_sort(s.begin(), s.end(),
+                [](const Student &amp;a, const Student &amp;b) { return a.marks &gt; b.marks; });
+    for (auto &amp;x : s) cout &lt;&lt; x.name &lt;&lt; ' ' &lt;&lt; x.marks &lt;&lt; endl;
+
+    vector&lt;int&gt; v = {5, 1, 4, 2, 3};
+    sort(v.begin(), v.end());                 // introsort, O(n log n)
+    for (int x : v) cout &lt;&lt; x &lt;&lt; ' ';
+    cout &lt;&lt; endl;
+}
+</pre>
+<pre class="output">Anu 91
+Sam 91
+Ravi 82
+Joy 82
+Mita 75
+1 2 3 4 5</pre>
+  <p><code>std::sort</code> might print Sam before Anu; <code>std::stable_sort</code> guarantees Anu first (she came first in the input).</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>4. Count by hand</h3>
+  <p>How many comparisons do bubble sort (with flag), insertion sort and selection sort make on <code>1 2 3 4 5 6</code>?</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Bubble: 1 pass, 5 comparisons, then flag stops it. Insertion: 5 comparisons (one per element). Selection: 5+4+3+2+1 = <b>15</b>
+  (not adaptive). Check it in the visualiser with "sorted" shape and n = 6.</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/sort-an-array/">LeetCode 912 · Sort an Array</a></td><td class="diff-m">Medium</td><td>Write merge sort or randomized quick sort (plain quick sort TLEs on sorted input)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/merge-sorted-array/">LeetCode 88 · Merge Sorted Array</a></td><td class="diff-e">Easy</td><td>Merging, but fill from the back to stay in place</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sort-colors/">LeetCode 75 · Sort Colors</a></td><td class="diff-m">Medium</td><td>Count sort, or 3-way partition in one pass</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">LeetCode 215 · Kth Largest Element</a></td><td class="diff-m">Medium</td><td>Quick select (partition one side) or heap</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/insertion-sort-list/">LeetCode 147 · Insertion Sort List</a></td><td class="diff-m">Medium</td><td>Insertion sort on a linked list</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sort-list/">LeetCode 148 · Sort List</a></td><td class="diff-m">Medium</td><td>Merge sort on a linked list (find middle, merge)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/maximum-gap/">LeetCode 164 · Maximum Gap</a></td><td class="diff-m">Medium</td><td>Radix sort or buckets for O(n)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/">LeetCode 315 · Count of Smaller Numbers After Self</a></td><td class="diff-h">Hard</td><td>Count inversions during the merge step</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<p style="color:var(--muted)">This course folder has no quiz file; these questions follow the lessons.</p>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Which sort makes the minimum number of swaps?</p>
+  <ol class="opts"><li>Bubble sort</li><li>Insertion sort</li><li data-correct>Selection sort</li><li>Quick sort</li></ol>
+  <p class="why">Selection sort does exactly one swap per pass: n−1 swaps in total, O(n).</p>
+</div>
+<div class="quiz">
+  <p class="q">Bubble sort (with flag) on an already sorted list of n elements takes:</p>
+  <ol class="opts"><li data-correct>O(n): one pass, no swap, stop</li><li>O(n log n)</li><li>O(n²)</li><li>O(1)</li></ol>
+  <p class="why">The flag stays 0 after the first pass of n−1 comparisons, so the loop ends. That is what "adaptive" means.</p>
+</div>
+<div class="quiz">
+  <p class="q">After 3 passes of bubble sort on 10 numbers, what do you know for sure?</p>
+  <ol class="opts"><li>The 3 smallest are at the front</li><li data-correct>The 3 largest are in the last 3 places</li><li>The first 4 are sorted among themselves</li><li>Nothing</li></ol>
+  <p class="why">Each bubble pass carries the largest remaining element to the end. (After 3 passes of selection sort, the 3 smallest are at the front.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Why does Bari's quick sort put ∞ (INT_MAX) after the last element?</p>
+  <ol class="opts"><li>To make it stable</li><li data-correct>So that <code>i</code> always finds an element greater than the pivot and stops inside the array</li><li>To reduce the number of swaps</li><li>To make the worst case O(n log n)</li></ol>
+  <p class="why"><code>do { i++; } while (A[i] &lt;= pivot)</code> needs something bigger than the pivot to stop. ∞ is bigger than every pivot.</p>
+</div>
+<div class="quiz">
+  <p class="q">Quick sort with the first element as pivot is slowest when the list is:</p>
+  <ol class="opts"><li>Random</li><li data-correct>Already sorted</li><li>All different</li><li>Of even length</li></ol>
+  <p class="why">The pivot is always the minimum, so each partition only removes one element: n(n+1)/2 comparisons, O(n²).</p>
+</div>
+<div class="quiz">
+  <p class="q">Extra space used by recursive merge sort is:</p>
+  <ol class="opts"><li>O(1)</li><li>O(log n) only</li><li data-correct>O(n) for the auxiliary array (+ O(log n) stack)</li><li>O(n²)</li></ol>
+  <p class="why">Merging A[l..mid] and A[mid+1..h] needs a second array B; the recursion depth is log n.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which of these is NOT stable?</p>
+  <ol class="opts"><li>Insertion sort</li><li>Merge sort</li><li>Radix sort</li><li data-correct>Shell sort</li></ol>
+  <p class="why">Shell sort moves elements across long gaps, so two equal keys in different gap chains can swap order.</p>
+</div>
+<div class="quiz">
+  <p class="q">Radix sort on numbers up to 999 (base 10) needs how many passes?</p>
+  <ol class="opts"><li>10</li><li data-correct>3</li><li>999</li><li>log₂ 999 ≈ 10</li></ol>
+  <p class="why">One pass per digit of the maximum: units, tens, hundreds.</p>
+</div>
+<div class="quiz">
+  <p class="q">Count sort is fast but its main drawback is:</p>
+  <ol class="opts"><li>It is O(n²)</li><li data-correct>It needs an array of size max+1, so huge values waste memory</li><li>It is not adaptive</li><li>It needs recursion</li></ol>
+  <p class="why">Time O(n + max), space O(max). One big value like 10⁹ makes it unusable.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which sort is best suited for a singly linked list?</p>
+  <ol class="opts"><li>Quick sort</li><li>Shell sort</li><li data-correct>Merge sort (and insertion sort for small lists)</li><li>Selection sort with gaps</li></ol>
+  <p class="why">Merging lists needs no extra array and no random access. Shell/quick sort need jumping by index.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Sort</th><th>Core idea in one line</th><th>Time</th></tr>
+    <tr><td>Bubble</td><td>Swap adjacent if left &gt; right; pass k fixes the k-th largest; flag → adaptive</td><td>O(n²), best O(n)</td></tr>
+    <tr><td>Insertion</td><td><code>x = A[i]</code>, shift bigger ones right, put x in the gap</td><td>O(n²), best O(n)</td></tr>
+    <tr><td>Selection</td><td>Find min of A[i..], swap into A[i]; n−1 swaps</td><td>O(n²) always</td></tr>
+    <tr><td>Quick</td><td>Partition around pivot (i finds &gt;, j finds ≤, ∞ sentinel), recurse (l, j), (j+1, h)</td><td>O(n log n), worst O(n²)</td></tr>
+    <tr><td>Merging</td><td>i, j, k: copy smaller, then leftovers</td><td>Θ(m+n)</td></tr>
+    <tr><td>Merge sort</td><td>Iterative: p = 2, 4, 8 …; recursive: sort halves, merge</td><td>Θ(n log n), space O(n)</td></tr>
+    <tr><td>Count</td><td><code>C[A[i]]++</code>, read C back</td><td>O(n+max), space O(max)</td></tr>
+    <tr><td>Bin / Bucket</td><td>Linked list per value; insert at end, delete from front</td><td>O(n+max)</td></tr>
+    <tr><td>Radix</td><td>10 bins, one pass per digit (units first), each pass stable</td><td>O(d·n)</td></tr>
+    <tr><td>Shell</td><td>Insertion sort with gap n/2, n/4, … 1</td><td>≈O(n<sup>1.5</sup>), O(1) space</td></tr>
+  </table>
+  <p>5 criteria: comparisons, swaps, adaptive, stable, extra memory. Comparison sorts can't beat Ω(n log n).</p>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// Sorting visualiser: each algorithm is a generator that yields one step at a time.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const barsEl = $('sv-bars'), logEl = $('sv-log'), histEl = $('sv-hist');
+  let A = [], orig = [], gen = null, timer = null, stats, view;
+
+  function resetView() {
+    stats = { c: 0, s: 0, k: 0 };
+    view = { cmp: [], swp: [], ok: new Set(), piv: -1, lo: -1, hi: -1 };
+  }
+
+  function draw() {
+    const max = Math.max(...A, 1);
+    const showNum = A.length <= 24;
+    barsEl.innerHTML = A.map((v, i) => {
+      let cls = 'sv-bar';
+      if (view.ok.has(i)) cls += ' ok';
+      if (view.cmp.includes(i)) cls += ' cmp';
+      if (view.swp.includes(i)) cls += ' swp';
+      if (i === view.piv) cls += ' piv';
+      if (view.lo >= 0 && (i < view.lo || i > view.hi)) cls += ' out';
+      const h = Math.max(6, Math.round((v / max) * 100));
+      return `<div class="${cls}" style="height:${h}%">${showNum ? `<span>${v}</span>` : ''}</div>`;
+    }).join('');
+    $('sv-c').textContent = stats.c;
+    $('sv-s').textContent = stats.s;
+    $('sv-k').textContent = stats.k;
+  }
+
+  // helpers used by every algorithm
+  function cmp(i, j) { stats.c++; view.cmp = [i, j]; view.swp = []; }
+  function swap(i, j) { stats.s++; [A[i], A[j]] = [A[j], A[i]]; view.swp = [i, j]; view.cmp = []; }
+  function set(i, v) { stats.s++; A[i] = v; view.swp = [i]; view.cmp = []; }
+  function range(l, h) { view.lo = l; view.hi = h; }
+  function allOk() { view.cmp = []; view.swp = []; view.piv = -1; view.lo = -1; for (let i = 0; i < A.length; i++) view.ok.add(i); }
+
+  const ALGOS = {
+    *bubble() {
+      const n = A.length;
+      for (let i = 0; i < n - 1; i++) {
+        let flag = 0;
+        for (let j = 0; j < n - 1 - i; j++) {
+          cmp(j, j + 1);
+          yield `pass ${i + 1}: compare A[${j}]=${A[j]} and A[${j + 1}]=${A[j + 1]}`;
+          if (A[j] > A[j + 1]) {
+            swap(j, j + 1); flag = 1;
+            yield `pass ${i + 1}: ${A[j + 1]} > ${A[j]} → swap`;
+          }
+        }
+        view.ok.add(n - 1 - i);
+        if (!flag) { allOk(); yield `pass ${i + 1}: no swap (flag = 0) → list is sorted, stop early`; return; }
+        yield `end of pass ${i + 1}: ${A[n - 1 - i]} is in its final place`;
+      }
+      allOk(); yield 'sorted';
+    },
+    *insertion() {
+      const n = A.length;
+      view.ok.add(0);
+      for (let i = 1; i < n; i++) {
+        const x = A[i]; let j = i - 1;
+        view.piv = i;
+        yield `i = ${i}: take x = ${x}, insert it into sorted A[0..${i - 1}]`;
+        while (j > -1) {
+          cmp(j, j + 1); view.piv = j + 1;
+          yield `compare A[${j}]=${A[j]} with x=${x}`;
+          if (!(A[j] > x)) break;
+          set(j + 1, A[j]);
+          yield `${A[j]} > ${x} → shift A[${j}] right to A[${j + 1}]`;
+          j--;
+        }
+        if (j + 1 !== i) set(j + 1, x);
+        for (let t = 0; t <= i; t++) view.ok.add(t);
+        view.piv = -1;
+        yield j + 1 === i ? `${x} is already in place (no move)` : `place x = ${x} at A[${j + 1}]`;
+      }
+      allOk(); yield 'sorted (insertion sort makes no swaps, only shifts)';
+    },
+    *selection() {
+      const n = A.length;
+      for (let i = 0; i < n - 1; i++) {
+        let k = i;
+        view.piv = k;
+        for (let j = i + 1; j < n; j++) {
+          cmp(j, k);
+          yield `pass ${i + 1}: compare A[${j}]=${A[j]} with current min A[${k}]=${A[k]}`;
+          if (A[j] < A[k]) { k = j; view.piv = k; yield `new min ${A[k]} at index ${k}`; }
+        }
+        swap(i, k); view.piv = -1;
+        view.ok.add(i);
+        yield `swap A[${i}] and A[${k}] → ${A[i]} is fixed at index ${i}`;
+      }
+      allOk(); yield `sorted with only ${stats.s} swaps`;
+    },
+    *quick() {
+      const n = A.length;
+      // Bari's partition; index h (one past the part) acts as the ∞ sentinel
+      function* partition(l, h) {
+        const pivot = A[l]; let i = l, j = h;
+        view.piv = l; range(l, h - 1);
+        yield `partition A[${l}..${h - 1}], pivot = ${pivot}`;
+        do {
+          do {
+            i++;
+            if (i >= h) { yield `i reached the ∞ boundary at ${i}`; break; }
+            cmp(i, l); yield `i = ${i}: is ${A[i]} ≤ ${pivot}?`;
+          } while (A[i] <= pivot);
+          do {
+            j--;
+            cmp(j, l); yield `j = ${j}: is ${A[j]} > ${pivot}?`;
+          } while (A[j] > pivot);
+          if (i < j) { swap(i, j); yield `i < j → swap ${A[j]} and ${A[i]}`; }
+        } while (i < j);
+        swap(l, j);
+        view.ok.add(j); view.piv = -1;
+        yield `j crossed i → swap pivot into index ${j}; ${A[j]} is in its sorted place`;
+        return j;
+      }
+      function* qs(l, h) {
+        if (l < h) {
+          const j = yield* partition(l, h);
+          yield* qs(l, j);
+          yield* qs(j + 1, h);
+        } else if (l < n) view.ok.add(l);
+      }
+      yield* qs(0, n);
+      allOk(); yield 'sorted';
+    },
+    *merge() {
+      function* merge(l, mid, h) {
+        const B = []; let i = l, j = mid + 1;
+        range(l, h);
+        yield `merge A[${l}..${mid}] with A[${mid + 1}..${h}]`;
+        while (i <= mid && j <= h) {
+          cmp(i, j); yield `compare ${A[i]} and ${A[j]} → take ${A[i] <= A[j] ? A[i] : A[j]}`;
+          B.push(A[i] <= A[j] ? A[i++] : A[j++]);
+        }
+        while (i <= mid) B.push(A[i++]);
+        while (j <= h) B.push(A[j++]);
+        for (let k = 0; k < B.length; k++) {
+          set(l + k, B[k]);
+          yield `copy back B[${k}] = ${B[k]} to A[${l + k}]`;
+        }
+        if (l === 0 && h === A.length - 1) allOk();
+      }
+      function* ms(l, h) {
+        if (l < h) {
+          const mid = Math.floor((l + h) / 2);
+          yield* ms(l, mid);
+          yield* ms(mid + 1, h);
+          yield* merge(l, mid, h);
+        }
+      }
+      if (A.length > 1) yield* ms(0, A.length - 1);
+      allOk(); yield 'sorted (merge sort copies every element on each of the log n levels, whatever the input)';
+    },
+    *shell() {
+      const n = A.length;
+      for (let gap = Math.floor(n / 2); gap >= 1; gap = Math.floor(gap / 2)) {
+        yield `--- gap = ${gap}: insertion sort on elements ${gap} apart ---`;
+        for (let i = gap; i < n; i++) {
+          const temp = A[i]; let j = i - gap;
+          view.piv = i;
+          while (j >= 0) {
+            cmp(j, j + gap);
+            yield `gap ${gap}: compare A[${j}]=${A[j]} with temp=${temp}`;
+            if (!(A[j] > temp)) break;
+            set(j + gap, A[j]);
+            yield `shift ${A[j]} from ${j} to ${j + gap}`;
+            j -= gap;
+          }
+          if (j + gap !== i) { set(j + gap, temp); yield `place temp=${temp} at A[${j + gap}]`; }
+          view.piv = -1;
+        }
+      }
+      allOk(); yield 'sorted';
+    },
+  };
+
+  function stop() { clearInterval(timer); timer = null; $('sv-play').textContent = '▶ Play'; }
+
+  function load(arr) {
+    stop();
+    A = arr.slice(); orig = arr.slice();
+    gen = null; resetView(); histEl.textContent = '';
+    logEl.textContent = `n = ${A.length}. Choose an algorithm and press Play or Step.`;
+    draw();
+  }
+
+  function step() {
+    if (!gen) { A = orig.slice(); resetView(); histEl.textContent = ''; gen = ALGOS[$('sv-algo').value](); }
+    const r = gen.next();
+    if (r.done) { stop(); return false; }
+    stats.k++;
+    logEl.textContent = r.value;
+    histEl.textContent = `${stats.k}. ${r.value}\n` + histEl.textContent.split('\n').slice(0, 60).join('\n');
+    draw();
+    return true;
+  }
+
+  function delay() { const s = Number($('sv-speed').value); return Math.round(1200 / (s * s * 0.35 + 0.6)); }
+  function play() {
+    if (timer) { stop(); return; }
+    $('sv-play').textContent = '⏸ Pause';
+    timer = setInterval(() => { if (!step()) stop(); }, delay());
+  }
+
+  function randomArr() {
+    const n = Math.min(40, Math.max(3, Number($('sv-n').value) || 12));
+    const shape = $('sv-shape').value;
+    let a = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 50));
+    if (shape === 'sorted') a.sort((x, y) => x - y);
+    if (shape === 'reverse') a.sort((x, y) => y - x);
+    if (shape === 'nearly') { a.sort((x, y) => x - y); for (let t = 0; t < Math.max(1, n / 8); t++) { const i = Math.floor(Math.random() * (n - 1)); [a[i], a[i + 1]] = [a[i + 1], a[i]]; } }
+    if (shape === 'dups') a = a.map(() => 1 + Math.floor(Math.random() * 4) * 10);
+    return a;
+  }
+
+  $('sv-play').onclick = play;
+  $('sv-step').onclick = () => { stop(); step(); };
+  $('sv-reset').onclick = () => load(orig);
+  $('sv-algo').onchange = () => load(orig);
+  $('sv-speed').oninput = () => { if (timer) { stop(); play(); } };
+  $('sv-rand').onclick = () => load(randomArr());
+  $('sv-use').onclick = () => {
+    const a = $('sv-input').value.split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x) && x >= 0).slice(0, 40).map(Math.round);
+    if (a.length < 2) { logEl.textContent = 'Type at least 2 non-negative numbers, separated by spaces or commas.'; return; }
+    load(a);
+  };
+  load([8, 5, 7, 3, 2, 9, 1, 6]);
+})();
+</script>
+</body>
+</html>
