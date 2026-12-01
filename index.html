@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSA Notes · Data Structures &amp; Algorithms in C and C++</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=20261201">
+</head>
+<body data-root=".">
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="content">
+    <section class="hero wide">
+      <h1>Data Structures &amp; Algorithms, in C and C++</h1>
+      <p>My notes from <i>Mastering Data Structures &amp; Algorithms using C and C++</i>, rewritten for VS Code + gcc/g++ on my own laptop. Every code block compiles and its output is real. Each section has diagrams, small "try it" visualisers, practice tasks, interview problems and a quiz.</p>
+    </section>
+    <div class="grid100 wide" id="grid100" aria-label="All sections"></div>
+    <div class="legend">
+      <span><i style="background:var(--blue-soft);border:1px solid var(--blue)"></i>Notes</span>
+      <span><i style="background:var(--green)"></i>Read (click "Mark as read" at the end of a section)</span>
+    </div>
+
+    <h2 id="plan">How to study with these notes</h2>
+    <ol class="steps">
+      <li><b>Watch</b> the course videos of one section (the folder name is at the top of each page).</li>
+      <li><b>Read</b> the matching page here. Look at the diagram and play with the "Try it" visualiser.</li>
+      <li><b>Type</b> every program yourself in VS Code. Don't copy-paste: typing is where it sticks. Then compare with the shown output.</li>
+      <li><b>Practice</b>: do the 🏋️ tasks without looking at the solution, then 2–3 of the 🎯 LeetCode problems.</li>
+      <li><b>Quiz</b> yourself, then click "Mark this section as read". Revisit the cheat sheet a week later.</li>
+    </ol>
+
+    <h2 id="setup">Before section 1: set up VS Code for C &amp; C++</h2>
+    <ol class="steps">
+      <li>Install the compilers: <code>sudo apt install build-essential gdb</code>. Check with <code>gcc --version</code> and <code>g++ --version</code>.</li>
+      <li>In VS Code install the <b>C/C++</b> extension (Microsoft) from the Extensions panel (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>). Optional: <b>C/C++ Runner</b> for a one-click ▶ button.</li>
+      <li>Make a folder, e.g. <code>~/dsa</code>, open it (<b>File → Open Folder</b>), and one sub-folder per section.</li>
+      <li>Compile and run in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>): <code>g++ -std=c++17 -Wall main.cpp -o main &amp;&amp; ./main</code> (or <code>gcc main.c -o main</code> for C).</li>
+      <li>Full details, debugging with breakpoints and a ready <code>tasks.json</code> are in <a href="sections/s02.html">Section 2</a>.</li>
+    </ol>
+
+    <h2 id="sections">All sections</h2>
+    <ul class="home-list" id="home-list"></ul>
+  </main>
+</div>
+<script src="assets/app.js?v=20261201"></script>
+</body>
+</html>
