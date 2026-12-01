@@ -61,7 +61,7 @@ edges</mark>, because every node except the root has exactly one edge coming fro
   <tr><td>Descendants</td><td>Every node reachable going down</td><td>Descendants of B: E, F, K, L</td></tr>
   <tr><td>Ancestors</td><td>Every node on the path up to the root</td><td>Ancestors of M: I, D, A</td></tr>
   <tr><td>Degree of a node</td><td>Number of children it has</td><td>deg(D) = 3, deg(C) = 1, deg(K) = 0</td></tr>
-  <tr><td>Degree of a tree</td><td>Decided before you build it: the maximum children allowed (binary tree = 2)</td><td>This tree has degree ≥ 3</td></tr>
+  <tr><td>Degree of a tree</td><td>Decided before you build it: the maximum children allowed (binary tree = 2). You cannot read it off the picture</td><td>This tree has degree ≥ 3</td></tr>
   <tr><td>Leaf / external / terminal node</td><td>Node with degree 0 (green)</td><td>K, L, F, G, H, M, J</td></tr>
   <tr><td>Internal / non-leaf node</td><td>Node with degree &gt; 0</td><td>A, B, C, D, E, I</td></tr>
   <tr><td>Level</td><td>Counted on <b>nodes</b>, root is level 1</td><td>K, L, M are at level 4</td></tr>
@@ -79,7 +79,10 @@ edges</mark>, because every node except the root has exactly one edge coming fro
 <!-- ============================================================ -->
 <h2 id="count-trees">2. Number of binary trees with n nodes</h2>
 <p>A <b>binary tree</b> is a tree of degree 2: every node has 0, 1 or 2 children, and we say which child is <b>left</b> and
-which is <b>right</b>. How many different <b>shapes</b> can we make with <code>n</code> unlabelled nodes? For <code>n = 3</code>
+which is <b>right</b>. Bari's checks: fewer than 2 children is never a problem, so a chain where every node has only a left
+child (a <b>left-skewed</b> tree) or only a right child (<b>right-skewed</b>) is still a binary tree; one node with 3 children
+makes it <i>not</i> binary. A tree drawn rotated, with "down" and "right" children instead of left and right, is the same
+binary tree. How many different <b>shapes</b> can we make with <code>n</code> unlabelled nodes? For <code>n = 3</code>
 there are 5:</p>
 
 <figure class="diagram">
@@ -106,6 +109,8 @@ there are 5:</p>
 <p>Counting by hand: n = 1 → 1, n = 2 → 2, n = 3 → 5, n = 4 → 14, n = 5 → 42. These are the <b>Catalan numbers</b>:</p>
 <p style="text-align:center"><code>T(n) = C(2n, n) / (n + 1)</code> &nbsp;e.g.&nbsp; <code>T(3) = C(6,3)/4 = 20/4 = 5</code>,
 <code>T(5) = C(10,5)/6 = 252/6 = 42</code></p>
+<p>Bari checks the formula on n = 6: <code>T(6) = C(12,6)/7 = 924/7 = 132</code>, the same as the recursive table below.
+He also counts the trees with the <b>maximum height</b>: 4 for n = 3, 8 for n = 4, so 16 for n = 5, i.e. <code>2<sup>n−1</sup></code>.</p>
 <p>Bari also shows the <b>recursive</b> way to get the same table: pick one node as root, put <code>i − 1</code> nodes on
 the left and <code>n − i</code> on the right, and multiply the possibilities:</p>
 <p style="text-align:center"><code>T(n) = Σ<sub>i=1..n</sub> T(i − 1) · T(n − i)</code>, with <code>T(0) = 1</code>.
@@ -152,6 +157,16 @@ n=6  shapes=132  labelled=95040</pre>
   <li><b>Given height h:</b> min nodes = <code>h + 1</code> (a single chain); max nodes = <code>1 + 2 + 4 + … + 2<sup>h</sup> = 2<sup>h+1</sup> − 1</code>.</li>
   <li><b>Given n nodes:</b> max height = <code>n − 1</code> (chain); min height = <code>⌈log₂(n + 1)⌉ − 1</code>.</li>
 </ul>
+<table>
+  <tr><th>Bari's examples</th><th>h = 1</th><th>h = 2</th><th>h = 3</th></tr>
+  <tr><td>min nodes (h + 1)</td><td>2</td><td>3</td><td>4</td></tr>
+  <tr><td>max nodes (2<sup>h+1</sup> − 1)</td><td>3</td><td>7</td><td>15</td></tr>
+</table>
+<p>The maximum is a <b>GP series</b>: <code>a + ar + … + ar<sup>k</sup> = a(r<sup>k+1</sup> − 1)/(r − 1)</code>; with a = 1, r = 2,
+k = h it gives <code>2<sup>h+1</sup> − 1</code> (h = 3: 16 − 1 = 15). The node → height formulas are just these turned
+around: max nodes <code>n = 2<sup>h+1</sup> − 1</code> → <b>min height</b> <code>h = log₂(n + 1) − 1</code> (n = 15:
+log₂16 − 1 = 3), and min nodes <code>n = h + 1</code> → <b>max height</b> <code>h = n − 1</code> (n = 7 → 6, n = 15 → 14).
+Bari's advice: do this board work once yourself and you will not forget the formulas.</p>
 <p>So <mark>the height of a binary tree is between <code>log n</code> and <code>n</code></mark>:
 <span class="cx good">O(log n)</span> ≤ h ≤ <span class="cx bad">O(n)</span>. Every tree operation that walks from root to a
 leaf costs O(h), which is why later sections (AVL, red-black) work so hard to keep the tree short.</p>
@@ -166,7 +181,7 @@ leaf costs O(h), which is why later sections (AVL, red-black) work so hard to ke
 <p style="text-align:center"><mark><code>deg(0) = deg(2) + 1</code></mark></p>
 <p><b>Why:</b> count edges two ways. <code>n = deg0 + deg1 + deg2</code> and edges <code>= n − 1</code>. But each node gives
 as many edges as it has children: edges <code>= deg1 + 2·deg2</code>. So <code>deg0 + deg1 + deg2 − 1 = deg1 + 2·deg2</code>
-→ <code>deg0 = deg2 + 1</code>. Nodes with one child do not matter at all.</p>
+→ <code>deg0 = deg2 + 1</code>. Nodes with one child do not matter at all. Bari's second example: deg2 = 1, deg1 = 4, deg0 = 2 = 1 + 1.</p>
 <figure class="diagram">
   <svg viewBox="0 0 298 244" style="max-width:298px" role="img" aria-label="Tree diagram"><line x1="93" y1="91" x2="37" y2="153" class="svg-line"/><line x1="177" y1="153" x2="149" y2="215" class="svg-line"/><line x1="177" y1="153" x2="205" y2="215" class="svg-line"/><line x1="219" y1="91" x2="177" y2="153" class="svg-line"/><line x1="219" y1="91" x2="261" y2="153" class="svg-line"/><line x1="156" y1="29" x2="93" y2="91" class="svg-line"/><line x1="156" y1="29" x2="219" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">D</text><circle cx="93" cy="91" r="17" class="svg-box"/><text x="93" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">B</text><circle cx="149" cy="215" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="149" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">G</text><circle cx="205" cy="215" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="205" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">H</text><circle cx="177" cy="153" r="17" class="svg-mark"/><text x="177" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">E</text><circle cx="261" cy="153" r="17" class="svg-box" style="fill:color-mix(in srgb,var(--green) 25%,transparent);stroke:var(--green)"/><text x="261" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">F</text><circle cx="219" cy="91" r="17" class="svg-mark"/><text x="219" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">C</text><circle cx="156" cy="29" r="17" class="svg-mark"/><text x="156" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">A</text></svg>
   <figcaption>deg2 = A, C, E (3 nodes); deg0 = D, G, H, F (4 nodes) = 3 + 1. B has one child and does not affect the rule.</figcaption>
@@ -178,7 +193,9 @@ never exactly 1</mark>. A node with one child breaks it.</p>
 
 <h3>Height vs nodes of a strict binary tree</h3>
 <ul>
-  <li><b>Given height h:</b> min nodes = <code>2h + 1</code> (each level adds exactly 2 nodes); max nodes = <code>2<sup>h+1</sup> − 1</code>.</li>
+  <li><b>Given height h:</b> min nodes = <code>2h + 1</code> (each level adds exactly 2 nodes); max nodes = <code>2<sup>h+1</sup> − 1</code>.
+  Bari's examples: h = 2 → 5 to 7, h = 3 → 7 to 15, h = 4 → 9 to 31. A plain binary tree of height 2 needs only 3 nodes, but a
+  strict one needs 5.</li>
   <li><b>Given n nodes:</b> min height = <code>log₂(n + 1) − 1</code>; max height = <code>(n − 1) / 2</code>.</li>
 </ul>
 <figure class="diagram">
@@ -194,6 +211,11 @@ a strict binary tree always has an <b>odd</b> number of nodes.</p>
 <h2 id="nary">6. n-ary trees and their analysis</h2>
 <p>An <b>n-ary</b> (or m-ary) tree is a tree of degree <code>n</code>: each node can have <b>at most</b> n children. A 3-ary
 tree may have nodes with 0, 1, 2 or 3 children. A <b>strict</b> m-ary tree has nodes with exactly 0 or m children.</p>
+<p>Bari stresses that the degree is <b>decided in advance</b>, not read off the drawing: a tree he declares 3-ary may look
+exactly like a binary tree and is still 3-ary. Think of the node <code>struct</code>: if it has 4 child pointers, every
+node belongs to a 4-ary tree even when some pointers are NULL. (He writes "m-ary" in the formulas because <code>n</code>
+already means the number of nodes.) Strict 3-ary examples: h = 2 → 7 to 13 nodes, h = 3 → 10 to 40; internal/external
+pairs 2/5, 4/9, 13/27. These formulas are kept ready for later, to judge the space and time of trees we actually use.</p>
 <figure class="diagram">
   <svg viewBox="0 0 410 182" style="max-width:410px" role="img" aria-label="Tree diagram"><line x1="93" y1="91" x2="37" y2="153" class="svg-line"/><line x1="93" y1="91" x2="93" y2="153" class="svg-line"/><line x1="93" y1="91" x2="149" y2="153" class="svg-line"/><line x1="317" y1="91" x2="261" y2="153" class="svg-line"/><line x1="317" y1="91" x2="317" y2="153" class="svg-line"/><line x1="317" y1="91" x2="373" y2="153" class="svg-line"/><line x1="205" y1="29" x2="93" y2="91" class="svg-line"/><line x1="205" y1="29" x2="205" y2="91" class="svg-line"/><line x1="205" y1="29" x2="317" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">E</text><circle cx="93" cy="153" r="17" class="svg-box"/><text x="93" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">F</text><circle cx="149" cy="153" r="17" class="svg-box"/><text x="149" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">G</text><circle cx="93" cy="91" r="17" class="svg-box"/><text x="93" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">B</text><circle cx="205" cy="91" r="17" class="svg-box"/><text x="205" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">C</text><circle cx="261" cy="153" r="17" class="svg-box"/><text x="261" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">H</text><circle cx="317" cy="153" r="17" class="svg-box"/><text x="317" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">I</text><circle cx="373" cy="153" r="17" class="svg-box"/><text x="373" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">J</text><circle cx="317" cy="91" r="17" class="svg-box"/><text x="317" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">D</text><circle cx="205" cy="29" r="17" class="svg-box"/><text x="205" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">A</text></svg>
   <figcaption>A strict 3-ary tree: every node has 0 or 3 children. i = 3 (A, B, D), e = 7 = (3−1)·3 + 1.</figcaption>
@@ -254,7 +276,9 @@ only for <b>complete</b> trees (heaps, section 18).</p>
 
 <!-- ============================================================ -->
 <h2 id="linked-rep">8. Linked representation</h2>
-<p>Each node is a structure with three fields: a pointer to the left child, the data, and a pointer to the right child.</p>
+<p>Each node is a structure with three fields: a pointer to the left child, the data, and a pointer to the right child.
+Bari calls it the <b>linked</b> representation, not "linked <i>list</i>" representation: a list is linear, a tree is
+non-linear. This is the form used in almost all tree programs.</p>
 <pre data-file="node.c" class="code">
 struct Node {
     struct Node *lchild;
@@ -283,7 +307,8 @@ struct Node {
   <figcaption>Root holds pointers to its children; leaves hold NULL in both pointer fields.</figcaption>
 </figure>
 <p><mark>A binary tree with <code>n</code> nodes has <code>n + 1</code> NULL pointers.</mark> Each node has 2 pointer fields
-(2n in total) and only <code>n − 1</code> of them are used (one per edge): <code>2n − (n − 1) = n + 1</code>.
+(2n in total) and only <code>n − 1</code> of them are used (one per edge): <code>2n − (n − 1) = n + 1</code>. Bari's check: remove one node from a 7-node tree and the 6 nodes have 7 NULL pointers.
+It is the same idea as <code>e = i + 1</code>.
 (Threaded binary trees reuse these NULL slots to point to the inorder successor/predecessor.)</p>
 
 <!-- ============================================================ -->
@@ -303,6 +328,8 @@ from the left with no gaps.</p>
 </figure>
 <ul>
   <li>Every <b>full</b> tree is also complete (and strict). A complete tree is not always full.</li>
+  <li><b>Why "complete" matters</b> (Bari): with arrays, stacks and queues we never left blank spaces between elements. A tree
+  that forces blanks is not suitable for an array; a complete one is. Heaps (section 18) rely on this.</li>
   <li>The height of a complete tree is always the minimum possible: <code>⌊log₂ n⌋</code>. Great for heaps.</li>
   <li><b>Strict vs complete</b> are unrelated ideas: strict is about each node (0 or 2 children); complete is about the array
   having no gaps. A tree can be strict but not complete (the chain-like strict tree in section 5), complete but not strict
@@ -327,14 +354,15 @@ from the left with no gaps.</p>
   <tr><td>Level order</td><td>level by level, left to right (uses a queue)</td><td>A B C</td></tr>
 </table>
 <p>Bari first practises on tiny trees. With one child missing, the empty side is simply skipped: for A with only a left child
-B, pre = A B, in = B A, post = B A. Then on a bigger tree you apply the rule <b>subtree by subtree</b>. We use this tree for
+B, pre = A B, in = B A, post = B A (in = post); for A with only a right child B, pre = A B, in = A B (pre = in), post = B A. Then on a bigger tree you apply the rule <b>subtree by subtree</b>. We use this tree for
 the rest of the page:</p>
 <figure class="diagram">
   <svg viewBox="0 0 354 244" style="max-width:354px" role="img" aria-label="Tree diagram"><line x1="93" y1="153" x2="149" y2="215" class="svg-line"/><line x1="65" y1="91" x2="37" y2="153" class="svg-line"/><line x1="65" y1="91" x2="93" y2="153" class="svg-line"/><line x1="317" y1="153" x2="261" y2="215" class="svg-line"/><line x1="205" y1="91" x2="317" y2="153" class="svg-line"/><line x1="135" y1="29" x2="65" y2="91" class="svg-line"/><line x1="135" y1="29" x2="205" y2="91" class="svg-line"/><circle cx="37" cy="153" r="17" class="svg-box"/><text x="37" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">4</text><circle cx="149" cy="215" r="17" class="svg-box"/><text x="149" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">6</text><circle cx="93" cy="153" r="17" class="svg-box"/><text x="93" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">9</text><circle cx="65" cy="91" r="17" class="svg-box"/><text x="65" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">3</text><circle cx="261" cy="215" r="17" class="svg-box"/><text x="261" y="220" text-anchor="middle" font-size="14" class="svg-ink mono">7</text><circle cx="317" cy="153" r="17" class="svg-box"/><text x="317" y="158" text-anchor="middle" font-size="14" class="svg-ink mono">2</text><circle cx="205" cy="91" r="17" class="svg-box"/><text x="205" y="96" text-anchor="middle" font-size="14" class="svg-ink mono">5</text><circle cx="135" cy="29" r="17" class="svg-box"/><text x="135" y="34" text-anchor="middle" font-size="14" class="svg-ink mono">8</text></svg>
   <figcaption>The example tree T. Pre: 8 3 4 9 6 5 2 7 · In: 4 3 9 6 8 5 7 2 · Post: 4 6 9 3 7 2 5 8 · Level: 8 3 5 4 9 2 6 7.</figcaption>
 </figure>
-<h3>Easy method 1: expand subtree by subtree</h3>
-<p>Write the root and leave brackets for the subtrees, then fill each bracket with the same rule. Preorder of T:</p>
+<h3>By the definition: expand subtree by subtree</h3>
+<p>This is how Bari first applies the rules (the "perfect way to understand them", but slow with pen and paper). Write the
+root and leave brackets for the subtrees, then fill each bracket with the same rule. Preorder of T:</p>
 <pre data-lang="shell" class="code">
 pre(T) = 8 ( pre of 3-subtree ) ( pre of 5-subtree )
        = 8 ( 3 (4) (9 6) ) ( 5 (2 7) )
@@ -342,6 +370,13 @@ pre(T) = 8 ( pre of 3-subtree ) ( pre of 5-subtree )
 in(T)  = ( 4 3 (9 6) ) 8 ( 5 (7 2) )      = 4 3 9 6 8 5 7 2
 post(T)= ( 4 (6 9) 3 ) ( (7 2) 5 ) 8      = 4 6 9 3 7 2 5 8
 </pre>
+
+<h3>Easy method 1: connect every node to a baseline</h3>
+<p>Draw a horizontal line under the tree. From every node draw a line down to it, starting from the node's <b>left side</b>
+for preorder, its <b>bottom</b> (middle) for inorder, or its <b>right side</b> for postorder. The lines need not be straight,
+but they must <b>not cross</b> each other. Then read the baseline from left to right. On Bari's tree A(B(D, E), C(F, G)):
+in = D B E A F C G, post = D E B F G C A. For inorder it is the same as <mark>dropping every node straight down onto the
+line</mark>: on T that gives 4, 3, 9, 6, 8, 5, 7, 2 (works when every left subtree is drawn fully left of its root).</p>
 
 <h3>Easy method 2: put a flag on each node and trace around the tree</h3>
 <p>Draw a line that starts left of the root and walks around the outside of the whole tree (going down the left side of
@@ -365,10 +400,12 @@ every edge, around each node, and back up). Put a small flag on each node: on it
   <figcaption>The outline walk meets the flags in exactly the traversal order. Works for any size of tree.</figcaption>
 </figure>
 
-<h3>Easy method 3: squash the tree (inorder only)</h3>
-<p>For inorder there is an even faster trick: <mark>drop every node straight down onto a horizontal line</mark> (as if the tree
-were flattened). Reading the line left to right gives the inorder. This works only if the tree is drawn with proper
-spacing, so that every left subtree is fully to the left of its root. In the picture of T: 4, 3, 9, 6, 8, 5, 7, 2.</p>
+<h3>Easy method 3: run your finger around the tree</h3>
+<p>No marks at all: move your finger along the outline of the tree, starting at the root and going down the left side. For
+<b>preorder</b> point the finger so it meets each node from the <b>left</b>; for <b>inorder</b> point it <b>upward</b> so you
+see each node from below; for <b>postorder</b> from the <b>right</b>. Write a node the moment the finger "sees" it. On
+A(B(D, E), C(F, G)): pre A B D E C F G, in D B E A F C G, post D E B F G C A.</p>
+<p>Check your answer: <mark>the first element of preorder and the last element of postorder are always the same</mark> (the root).</p>
 
 <!-- ============================================================ -->
 <div class="viz" id="viz-trav">
@@ -542,7 +579,9 @@ Post : 4 6 9 3 7 2 5 8 </pre>
 </div>
 
 <h3>The C++ version: a <code>Tree</code> class</h3>
-<p>Bari's C++ code puts <code>root</code> as a private member, so <code>main</code> cannot pass it. He solves it with
+<p>In the video he makes <code>root</code> <b>public</b>, so the copied C functions need few changes (C++ uses
+<code>new Node</code> instead of <code>malloc</code>, and <code>q.enqueue(t)</code> instead of <code>enqueue(&amp;q, t)</code>). His
+later C++ code puts <code>root</code> as a private member, so <code>main</code> cannot pass it. He solves it with
 <b>overloaded wrappers</b>: a public <code>Preorder()</code> with no parameter that calls the private-data version
 <code>Preorder(root)</code>. Here is the class using <code>std::queue</code> (his second version), fed from an array:</p>
 <pre class="code" data-file="tree.cpp">
@@ -621,6 +660,10 @@ Height (levels): 4</pre>
 <div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
   <ul>
     <li>Making a queue of <code>int</code> instead of <code>Node*</code>. You must remember <b>which node</b> is waiting for children.</li>
+    <li>Name clash: in the video the queue header already has a <code>create()</code>, so the tree's <code>create()</code> gave
+    "redefinition of create". Bari renames it <code>Treecreate()</code>.</li>
+    <li>A bare "Enter left child" prompt: on his first run Bari could not tell <i>whose</i> child was being asked, so he changed
+    it to <code>"Enter left child of %d"</code> with <code>p-&gt;data</code>, as in the program above.</li>
     <li>The course's first C++ file prints "Enter left child" twice (copy-paste slip); the second prompt is for the <b>right</b> child.</li>
     <li>The course's destructor is a <code>// TODO</code>. A real destructor must delete in <b>postorder</b> (children first), else you lose the child pointers.</li>
   </ul>
@@ -647,6 +690,9 @@ output: 1 2 4 3        calls: 4 nodes + 5 NULLs = 9 = 2n + 1
   <li><b>Stack size</b>: at most one call per level is active, plus one for the NULL call: <code>height + 2</code> (height counted in edges).
   Space is <span class="cx">O(h)</span>, which is O(log n) for a balanced tree and O(n) for a chain.</li>
   <li>Inorder and postorder make exactly the same calls; only the <code>printf</code> moves. Same costs.</li>
+  <li>Bari's own trace used a 7-node tree: <b>15 calls</b> (7 nodes + 8 NULLs), so 15 activation records are created and
+  destroyed, but only <b>4 at a time</b> (height 2 + 2). The work per call is one <code>printf</code>, so time = number of
+  calls = <span class="cx good">O(n)</span>. Postorder (move <code>printf</code> to the end) is left to you as an exercise.</li>
 </ul>
 
 <!-- ============================================================ -->
@@ -662,6 +708,10 @@ while (t != NULL || stack not empty):
     if (t != NULL):  print t->data; push(t); t = t->lchild     ← print BEFORE going left
     else:            t = pop(); t = t->rchild
 </pre>
+<p>Why a stack: after going left until <code>t</code> becomes NULL you need the address of the node to go <b>right</b> from,
+and only its parent (and the root) knows it. So push each address before going left. The loop stops only when
+<mark><code>t</code> is NULL <b>and</b> the stack is empty</mark>. Bari's run: root 10, children 20, 30, then 40, 50 under
+20 and 60, 70 under 30 → preorder <code>10 20 40 50 30 60 70</code>. Time <span class="cx good">O(n)</span>, stack O(h).</p>
 <h3>Iterative inorder</h3>
 <pre data-lang="shell" class="code">
 while (t != NULL || stack not empty):
@@ -814,7 +864,8 @@ int main(void) {
 }
 </pre>
 <pre class="output">8 3 5 4 9 2 6 7 </pre>
-<p>Time <span class="cx good">O(n)</span>; extra space = the widest level, up to about <code>n/2</code> for a complete tree.</p>
+<p>Bari's run builds the tree 10; 20, 30; 40, 50, 60, 70 and level order prints <code>10 20 30 40 50 60 70</code>.
+Time <span class="cx good">O(n)</span>; extra space = the widest level, up to about <code>n/2</code> for a complete tree.</p>
 
 <!-- ============================================================ -->
 <h2 id="from-traversals">15. Can we generate a tree from traversals?</h2>
@@ -823,7 +874,8 @@ the Catalan number). Given <b>two</b>:</p>
 <ul>
   <li><b>Preorder + inorder</b> → unique tree ✓</li>
   <li><b>Postorder + inorder</b> → unique tree ✓</li>
-  <li><b>Preorder + postorder</b> → <b>not</b> unique ✗ (A(B,·) and A(·,B) both give pre A B, post B A). It is unique only
+  <li><b>Preorder + postorder</b> → <b>not</b> unique ✗ (A(B,·) and A(·,B) both give pre A B, post B A). Bari: "more than
+  one" tree, and there is no formula for how many. It is unique only
   if the tree is known to be strict.</li>
 </ul>
 <p><mark>Inorder is the one that tells left from right</mark>; the preorder (or postorder) only tells you who is the root.</p>
@@ -978,6 +1030,16 @@ leaves = 3
 deg2   = 2   (leaves = deg2 + 1)
 deg1   = 3</pre>
 <p>All of these are <span class="cx good">O(n)</span> time and <span class="cx">O(h)</span> stack space.</p>
+<ul>
+  <li><b>Postorder form.</b> Bari points out that <code>count</code> goes left, then right, then does its work at the node:
+  that is postorder. <mark>Most processing on binary trees is done in postorder form.</mark> His trace on a 10-node tree
+  returns 0 from each NULL and adds <code>x + y + 1</code> on the way up: 1, 1, 3, 4, 5, …, 10.</li>
+  <li><b>His quiz-style exercise:</b> change the return to <code>if (x &gt; y) return x + 1; else return y + 1;</code> and
+  trace it to find out what it does. It is <code>height</code> (in levels). In his run (10 with children 20, 30; 20 with children 40, 50;
+  50 with left child 60) he gets <b>count 6, height 4</b>.</li>
+  <li><b>Shorter form</b> without <code>x</code> and <code>y</code>: <code>if (p == NULL) return 0; return count(p-&gt;lchild) +
+  count(p-&gt;rchild) + 1;</code> No <code>else</code> is needed, because the <code>if</code> returns.</li>
+</ul>
 
 <h3 id="leaf-challenge">Student challenge: count leaf nodes</h3>
 <p>The challenge is <code>countLeaf</code> above: the only change from <code>count</code> is the condition before
