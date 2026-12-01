@@ -93,6 +93,11 @@ vertices.</p>
   <tr><td>DAG</td><td>Directed Acyclic Graph: directed, no cycles. Its vertices can be put in a <b>topological order</b> (every edge goes left → right)</td></tr>
   <tr><td>Non-connected graph</td><td>made of separate pieces called <b>components</b></td></tr>
 </table>
+<p>Bari's story for these terms: a graph with two separate pieces is non-connected; add one edge and it becomes connected,
+but the two vertices on that bridge (4 and 6 in his drawing) are <b>articulation points</b>: remove either and it splits
+again. Add one more edge between the pieces and no single removal splits it: now it is <b>biconnected</b>. In a digraph,
+reversing one edge can make a vertex unreachable: the graph is still connected but no longer <em>strongly</em> connected.
+Why study graphs at all? Many problems can be turned into a graph; solve the graph and you solve the problem.</p>
 
 <!-- ============================================================ -->
 <h2 id="undirected-rep">2. Representation of an undirected graph</h2>
@@ -139,6 +144,13 @@ For an undirected graph the matrix is <b>symmetric</b>. For a weighted graph sto
 <p>Store the lists one after another in <b>one array</b>. Cells 1..n hold the <em>starting index</em> of each vertex's
 neighbours; cell n+1 marks the end; neighbours follow. Size n + 1 + 2e. Neighbours of u are in
 <code>[A[u], A[u+1])</code>.</p>
+<p><b>Video example</b> (5 vertices, 7 edges: 1–2, 1–3, 1–4, 2–3, 3–4, 3–5, 4–5): size = 5 + 2·7 + 1 = 20, plus 1 because
+index 0 is unused = <b>21</b>. Cells 1–5 hold 7, 10, 12, 16, 19; cell 6 holds 21 (one past the end, that is why it was left
+free); cells 7–20 hold 2 3 4 | 1 3 | 1 2 4 5 | 1 3 5 | 3 4. For weights, make it 2 rows × 21 (vertex above, weight
+below). Space n + 2e: if we treat e as linear like n, that is 3n = <b>O(n)</b>.</p>
+<p>In the matrix, "no edge" and the diagonal (self loops) can be 0 or ∞, whichever your application needs. Bari's
+analysis: an algorithm on a matrix may have to touch all n² cells; on a list it touches n + 2e ≈ n + e nodes, which is
+why graph algorithms are analysed in terms of V and E.</p>
 
 <pre class="code" data-file="represent.c">
 #include &lt;stdio.h&gt;
@@ -208,8 +220,11 @@ neighbours of 5: 3 4 6 7</pre>
   <li><b>Adjacency list:</b> list u holds only the vertices u points to. e nodes in total (not 2e). Out-degree is easy;
   in-degree needs a scan of all lists.</li>
   <li><b>Inverse adjacency list:</b> list v holds the vertices pointing <em>to</em> v. Use it when you need in-degrees often.</li>
-  <li><b>Compact list:</b> size n + 1 + e.</li>
+  <li><b>Compact list:</b> size n + 1 + e (an inverse compact list works the same way).</li>
 </ul>
+<p>Video example: 4 vertices, 5 edges 1→2, 1→4, 2→3, 3→1, 4→3. Out-degree of 1 = 1s in row 1 = 2 = length of list 1.
+In-degree of 3 = 1s in column 3 = 2; with only the adjacency list you must search every list for 3 (found in lists 2 and
+4). The inverse adjacency list is 1: 3 · 2: 1 · 3: 2, 4 · 4: 1.</p>
 <table>
   <tr><th>Representation</th><th>Undirected space</th><th>Directed space</th><th>Edge check</th><th>All neighbours of u</th></tr>
   <tr><td>Adjacency matrix</td><td>n²</td><td>n²</td><td>O(1)</td><td>O(n)</td></tr>
@@ -242,6 +257,10 @@ its adjacent vertices).</p>
 <p>The edges used to discover new vertices form the <b>BFS spanning tree</b>; the other edges are <b>cross edges</b>
 (drawn dotted in the video). Any start vertex works, and neighbours may be taken in any order, so a graph has many valid
 BFS orders. One rule: <b>once you start exploring a vertex, visit all of its neighbours before moving on</b>.</p>
+<p>Valid BFS orders Bari writes for G: <code>1 4 3 2 5 7 6</code>, <code>5 7 3 6 4 2 1</code>, <code>2 3 1 5 4 7 6</code>
+(and, from his trees, <code>1 4 2 3 5 7 6</code> and <code>4 5 1 3 7 6 2</code>). "The order is not important; visiting
+all the vertices is." A cross edge in a BFS tree only ever joins a level to the <b>very next</b> level (or the same level),
+never two far-apart levels. BFS is the graph form of <b>level order</b>: draw the BFS tree and read it level by level.</p>
 
 <pre class="code" data-file="bfs.c">
 #include &lt;stdio.h&gt;
@@ -289,6 +308,8 @@ int main(void) {
 </pre>
 <pre class="output" data-open>BFS from 1: 1 2 3 4 5 6 7
 BFS from 4: 4 1 3 5 2 6 7</pre>
+<p>Bari separates two answers. <b>Analytically</b> BFS just visits n vertices once: O(n) (queue work ignored). The
+<b>program</b> with a matrix has a while loop running ~n times and a for loop scanning a row of n: O(n²).</p>
 <p>Time: every vertex enters the queue once and we scan its row: <span class="cx bad">O(n²)</span> with a matrix,
 <span class="cx good">O(n + e)</span> with an adjacency list. Space O(n) for queue and visited.</p>
 
@@ -310,6 +331,9 @@ deeper. When a vertex has no unvisited neighbour, <b>backtrack</b> to the previo
   <tr><td>5</td><td>go to 7, visit 7, dead end</td><td>1 2 3 4 5</td><td>… 6 7</td></tr>
   <tr><td>—</td><td>pop 5, 4, 3, 2, 1: nothing new</td><td>empty</td><td>1 2 3 4 5 6 7</td></tr>
 </table>
+<p>Other valid DFS orders from the video: <code>1 3 5 4 7 6 2</code>, <code>1 2 3 4 5 6 7</code>, <code>1 4 5 7 3 2 6</code>,
+<code>4 1 3 5 6 7 2</code>. Reading the DFS tree in <b>preorder</b> gives the DFS order. Analytical time again O(n) (each
+vertex visited once); the program's time depends on the data structure.</p>
 <p>The edges taken form the <b>DFS spanning tree</b>; the other edges are <b>back edges</b> (dotted in the video).
 Time is the same as BFS: <span class="cx bad">O(n²)</span> matrix, <span class="cx good">O(n + e)</span> list.</p>
 
@@ -365,6 +389,80 @@ int main(void) {
 <pre class="output" data-open>DFS from 1: 1 2 3 4 5 6 7
 DFS from 4: 4 1 2 3 5 6 7
 Stack DFS from 4: 4 1 2 3 5 6 7</pre>
+<p>In the "Program for DFS" lesson Bari also adds the extra check <code>&amp;&amp; visited[v] == 0</code> before the
+recursive call. It is optional (the <code>if (visited[u])</code> at the top would stop the call anyway), but it saves a
+useless function call for every already-visited neighbour.</p>
+
+<h3 id="bfs-dfs-demo">Let's Code: BFS &amp; DFS on the demo graph</h3>
+<p>In the coding video Bari takes a smaller graph with <b>6 vertices</b> and edges 1–2, 1–3, 2–4, 3–4, 4–5, 4–6. The matrix is
+<b>7 × 7</b> because row 0 and column 0 are not used (vertices start at 1), so he passes the <em>dimension</em> 7, not the
+vertex count 6. His BFS uses the linked-list queue header from the Queue section (front/rear are globals, so nothing
+is declared in BFS). His DFS keeps <code>visited</code> as a <b>static</b> local array so all recursive calls share it.
+The program below is the same in plain C with a small array queue.</p>
+<pre class="code" data-file="bfs_dfs.c">
+#include &lt;stdio.h&gt;
+
+int G[7][7] = {{0,0,0,0,0,0,0},
+               {0,0,1,1,0,0,0},
+               {0,1,0,0,1,0,0},
+               {0,1,0,0,1,0,0},
+               {0,0,1,1,0,1,1},
+               {0,0,0,0,1,0,0},
+               {0,0,0,0,1,0,0}};
+
+void BFS(int G[][7], int start, int n) {
+    int Q[7], front = 0, rear = 0, visited[7] = {0};
+    printf("%d ", start);
+    visited[start] = 1;
+    Q[rear++] = start;
+    while (front != rear) {
+        int i = Q[front++];
+        for (int j = 1; j &lt; n; j++)
+            if (G[i][j] == 1 &amp;&amp; visited[j] == 0) {
+                printf("%d ", j);
+                visited[j] = 1;
+                Q[rear++] = j;
+            }
+    }
+    printf("\n");
+}
+
+void DFS(int G[][7], int start, int n) {
+    static int visited[7] = {0};          // shared by all calls
+    if (visited[start] == 0) {
+        printf("%d ", start);
+        visited[start] = 1;               // forget this line = infinite recursion
+        for (int j = 1; j &lt; n; j++)
+            if (G[start][j] == 1 &amp;&amp; visited[j] == 0)
+                DFS(G, j, n);
+    }
+}
+
+int main(void) {
+    int starts[] = {1, 4, 5, 3};
+    for (int s = 0; s &lt; 4; s++) { printf("BFS from %d: ", starts[s]); BFS(G, starts[s], 7); }
+    printf("DFS from 1: "); DFS(G, 1, 7); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>BFS from 1: 1 2 3 4 5 6
+BFS from 4: 4 2 3 5 6 1
+BFS from 5: 5 4 2 3 6 1
+BFS from 3: 3 1 4 2 5 6
+DFS from 1: 1 2 4 3 5 6</pre>
+<p>These are exactly the results in the video (he also gets DFS from 4 = 4 2 1 3 5 6 on a fresh run). Check one by hand:
+from 5 the only neighbour is 4; exploring 4 gives 2, 3, 6; then 1 is reached from 2.</p>
+<div class="box warn"><span class="box-title">⚠️ Bugs Bari hit while typing it</span>
+  <ul>
+    <li><b>DFS printed numbers forever:</b> he printed the vertex but forgot <code>visited[start] = 1</code>, so the same
+    vertices were explored again and again. Mark a vertex visited the moment you print it.</li>
+    <li><b>A <code>static</code> visited array is never reset.</b> A second <code>DFS(...)</code> call in the same run
+    prints nothing, because all vertices are still marked. That is why he changed the start vertex and re-ran the
+    program instead. (The global array version above resets it by hand.)</li>
+    <li>Neighbours come out in numerical order only because the loop goes j = 1, 2, 3 … Any order is a valid DFS/BFS;
+    you just have to change the code to get another one.</li>
+  </ul>
+</div>
 
 <div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
   <ul>
@@ -403,9 +501,17 @@ we add one more edge we make a cycle.</p>
 <ul>
   <li>A graph usually has many spanning trees. If the graph has e edges, choose n − 1 of them: at most
   <b><sup>e</sup>C<sub>n−1</sub></b> ways, minus the choices that form cycles.</li>
-  <li>Example: a 4-cycle 1-2-3-4-1 (n = 4, e = 4): <sup>4</sup>C<sub>3</sub> = 4 spanning trees (drop any one edge).</li>
+  <li>Bari's example: 4 vertices with <b>all 6 edges</b> (a complete graph). Choose 3 edges: <sup>6</sup>C<sub>3</sub> = 20
+  ways. But 4 of those triples are triangles (each triangle uses exactly 3 edges and closes a cycle), so
+  <b>20 − 4 = 16 spanning trees</b>. Rule from the video: subtract every cycle that can be made with n − 1 <em>or fewer</em>
+  edges.</li>
+  <li>Not a spanning tree: 3 edges that make a triangle, leaving the 4th vertex disconnected. It must be connected <em>and</em>
+  have no cycle.</li>
+  <li>Smaller example: a 4-cycle 1-2-3-4-1 (n = 4, e = 4): <sup>4</sup>C<sub>3</sub> − 0 = 4 spanning trees (drop any one edge).</li>
   <li>For a weighted graph, the spanning tree with the smallest total cost is the <b>Minimum Cost Spanning Tree (MST)</b>.
-  Use: connect cities with the cheapest cable / road network.</li>
+  Use: connect cities with the cheapest cable / road network. In the video he gives the edges of the 4-vertex graph
+  weights and prices four of the 16 trees: 10, 14, 15 and 6. The one costing 6 is the best of those four, but to be
+  sure by brute force you would have to price the other 12 as well.</li>
   <li>Trying all spanning trees is too slow, so we use two greedy methods: <b>Prim</b> and <b>Kruskal</b>.</li>
 </ul>
 
@@ -467,15 +573,35 @@ we add one more edge we make a cycle.</p>
   <li>Select the minimum cost edge of the whole graph (1–6, cost 5).</li>
   <li>Repeat n − 2 times: among all edges with one end in the tree and the other end outside, pick the cheapest. Add it.</li>
 </ol>
-<p>Prim always keeps a single connected tree. If the graph is <b>not connected</b>, Prim cannot find a spanning tree (none exists).</p>
+<p>Prim always keeps a single connected tree. <b>Why "connected" first?</b> We want two things: a tree and the minimum
+cost. Prim's priority is the tree: if you stop after any number of steps you still hold a tree. Then, among the allowed
+edges, he takes the minimum.</p>
+<p>If the graph is <b>not connected</b>, no spanning tree exists. Running Prim anyway starts at the global minimum edge
+and keeps adding connected edges, so it never reaches the other component: you get the MST of <b>one component only</b>.</p>
+<p><b>Analysis (from the video):</b> n − 1 edges are selected, and each time we may look at all e edges to find the
+cheapest connected one: about n · e, which he simplifies to <span class="cx bad">O(n²)</span>. With a min-heap (or a
+red-black tree) to get the minimum edge, it becomes (n − 1) · log e ≈ <span class="cx good">O(n log n)</span>.</p>
+<p><small>Note: the whiteboard lesson uses the same shape of graph with different weights (1–6 5, 6–5 18, 5–4 12,
+4–3 10, 3–2 9, 2–7 6, total 60). The program lessons use the weights drawn above (total 71). The order of steps is the
+same.</small></p>
 
 <h3 id="prim-code">Prim's program</h3>
-<p>Data structures from the video:</p>
+<p>Bari's advice for turning <em>any</em> algorithm into a program: first decide the <b>data structure</b> (how the
+paper drawing lives in memory), then write the <b>operations</b> you did by hand as instructions on that structure.
+Data structures from the video:</p>
 <ul>
-  <li><code>cost[8][8]</code>: cost adjacency matrix, <code>I</code> (a big number = infinity) where no edge.</li>
-  <li><code>near[8]</code>: for every vertex not yet in the tree, the tree vertex <em>nearest</em> to it. 0 means "already in the tree".</li>
-  <li><code>t[2][6]</code>: the n − 1 selected edges.</li>
+  <li><code>cost[8][8]</code>: cost adjacency matrix, <code>I</code> = 32767 (largest 16-bit int, used as infinity) where no
+  edge. Row/column 0 unused. The graph is undirected, so 1–6 and 6–1 both hold 5: the matrix is symmetric, and to find
+  the first minimum edge we scan only the <b>upper triangle</b> (<code>j</code> starts at <code>i</code>).</li>
+  <li><code>near[8]</code>: starts all infinity. For every vertex not yet in the tree, the tree vertex <em>nearest</em> to it.
+  0 means "already in the tree".</li>
+  <li><code>t[2][6]</code>: the n − 1 selected edges (2 rows × 6 columns; 6 rows × 2 columns works too).</li>
 </ul>
+<p><b>Trace with near[]</b> (as on the whiteboard): take 1–6, set near[1] = near[6] = 0, then each other vertex gets
+whichever of 1 or 6 is closer (2 → 1 at 25, the rest → 6 or ∞; on a tie the code picks v). Each round: pick the j with
+the smallest <code>cost[j][near[j]]</code> (first 5, since 5–6 = 20), write <code>(k, near[k])</code> into t, set
+near[k] = 0, then for every vertex still outside check "is it nearer to the new vertex k than to its current near?". Next
+rounds: 4 (4–5 = 16), 3 (3–4 = 8; now 2 becomes near 3 at 12 instead of 1 at 25), 2 (2–3 = 12), 7 (7–2 = 10).</p>
 <pre class="code" data-file="prim.c">
 #include &lt;stdio.h&gt;
 #define I 32767                            // infinity
@@ -539,6 +665,12 @@ int main(void) {
 (7, 2) cost 10
 total = 71</pre>
 <p>Time: the outer loop runs n times and each pass scans n vertices: <span class="cx bad">Θ(n²)</span>. Good for dense graphs.</p>
+<div class="box warn"><span class="box-title">⚠️ The bug in the demo</span>
+  <p>On the first run Bari's output was (1, 6), (1, 6), … because in the <em>initialisation</em> loop of near[] he forgot
+  <code>if (near[i] != 0)</code>. Then near[1] and near[6] were overwritten and vertices already in the tree were picked
+  again. Every loop that touches near[] must skip the zeros. (He wrote the demo as a C++ project with <code>cout</code>;
+  here it is plain C with <code>printf</code>, and also prints the cost.)</p>
+</div>
 
 <div class="box info"><span class="box-title">🔍 Not in the video: Prim with a min-heap</span>
   <p>With an adjacency list and <code>priority_queue</code> of (cost, vertex), Prim runs in O(e log n). This is the version
@@ -562,8 +694,15 @@ total = 71</pre>
   <tr><td>5–6</td><td>20</td><td>take (6th edge, done)</td></tr>
 </table>
 <p>Total = 5 + 8 + 10 + 12 + 16 + 20 = 71, same as Prim (the MST cost is unique even if the tree is not).
-Picking the minimum each time by scanning all edges costs Θ(n·e); with a min-heap it is O(e log e).
-Kruskal also works on a <b>non-connected</b> graph: it then gives a minimum spanning <b>forest</b> (one tree per component).</p>
+Picking the minimum each time by scanning all edges costs Θ(n·e), which Bari writes as <span class="cx bad">O(n²)</span>
+(independent of matrix or list, it is the pen-and-paper work); with a min-heap each minimum costs log e, so
+O(e log e), which he writes as <span class="cx good">O(n log n)</span>.
+Kruskal also works on a <b>non-connected</b> graph: it then gives a minimum spanning <b>forest</b> (one tree per component).
+Prim cannot do that.</p>
+<p>Kruskal has <b>no initial step</b>: every step is the same "take the next cheapest edge unless it makes a cycle".
+<b>Prim vs Kruskal</b> in Bari's words: Prim's focus is on <em>forming a tree</em> first (only connected edges), then the
+minimum; Kruskal's focus is on the <em>minimum</em> first, and it only rejects an edge if it would break the tree (make a
+cycle). Both give the same minimum cost.</p>
 
 <h3 id="disjoint">Disjoint subsets: how to detect a cycle quickly</h3>
 <p>Keep each group of connected vertices as a <b>set</b>. Two operations:</p>
@@ -576,27 +715,38 @@ Otherwise take the edge and <code>Union</code> the two sets.</p>
 
 <p>Bari stores all sets in one array <code>s[]</code>: a root holds the <b>negative of its set size</b>, every other
 vertex holds its <b>parent</b>. Initially every vertex is its own set: all −1.</p>
+<p><b>His example:</b> universal set {1 … 10}, A = {3, 5, 9}, B = {4, 7, 8, 10}. A ∩ B = ∅, so they are <b>disjoint</b>.
+Pick 3 as head of A and 4 as head of B: s[5] = s[9] = 3, s[3] = −3 (3 elements); s[7] = s[8] = s[10] = 4, s[4] = −4.
+Everything else stays −1.</p>
+<ul>
+  <li><b>A ∪ B (weighted union):</b> −4 &lt; −3, so B is bigger and 4 becomes the parent: s[3] = 4 and s[4] = −3 + (−4) = −7.
+  5 and 9 still point to 3, which now points to 4. (Making 3 the parent would also be a valid set, but a taller tree.)</li>
+  <li><b>Find(9):</b> s[9] = 3 → s[3] = 4 → s[4] = −7 is negative, so the answer is 4. In code:
+  <code>x = u; while (s[x] &gt; 0) x = s[x]; return x;</code></li>
+  <li><b>Cycle check:</b> an edge 5–10? Find(5) = 4 and Find(10) = 4: same set, so it would close a cycle. Don't take it.</li>
+</ul>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 170" role="img" aria-label="Disjoint set array after unions, and collapsing find">
     <g class="mono">
       <text x="10" y="20" class="svg-muted">after taking 1–6, 3–4, 2–7, 2–3 (weighted union):</text>
       <text x="10" y="48" class="svg-muted">i   :  1  2  3  4  5  6  7</text>
-      <text x="10" y="70" class="svg-ink">s[i]: -2 -4  4  2 -1  1  2</text>
-      <circle cx="420" cy="40" r="15" class="svg-mark"/><text x="415" y="45" class="svg-ink">2</text>
-      <circle cx="380" cy="100" r="15" class="svg-box"/><text x="375" y="105" class="svg-ink">7</text>
-      <circle cx="460" cy="100" r="15" class="svg-box"/><text x="455" y="105" class="svg-ink">4</text>
-      <circle cx="460" cy="155" r="13" class="svg-box"/><text x="455" y="160" class="svg-ink">3</text>
+      <text x="10" y="70" class="svg-ink">s[i]:  6  7  4 -4 -1 -2  4</text>
+      <circle cx="420" cy="40" r="15" class="svg-mark"/><text x="415" y="45" class="svg-ink">4</text>
+      <circle cx="380" cy="100" r="15" class="svg-box"/><text x="375" y="105" class="svg-ink">3</text>
+      <circle cx="460" cy="100" r="15" class="svg-box"/><text x="455" y="105" class="svg-ink">7</text>
+      <circle cx="460" cy="155" r="13" class="svg-box"/><text x="455" y="160" class="svg-ink">2</text>
       <path d="M410 52 L388 87 M430 52 L452 87 M460 115 V142" class="svg-line"/>
-      <circle cx="560" cy="40" r="15" class="svg-mark"/><text x="555" y="45" class="svg-ink">1</text>
-      <circle cx="560" cy="100" r="15" class="svg-box"/><text x="555" y="105" class="svg-ink">6</text>
+      <circle cx="560" cy="40" r="15" class="svg-mark"/><text x="555" y="45" class="svg-ink">6</text>
+      <circle cx="560" cy="100" r="15" class="svg-box"/><text x="555" y="105" class="svg-ink">1</text>
       <path d="M560 55 V85" class="svg-line"/>
-      <text x="10" y="110" class="svg-muted">roots 2 (size 4) and 1 (size 2); 5 alone.</text>
-      <text x="10" y="135" class="svg-muted">Find(3): 3 → 4 → 2. Collapsing find then sets s[3] = 2,</text>
-      <text x="10" y="155" class="svg-muted">so next time 3 reaches the root in one step.</text>
+      <text x="10" y="110" class="svg-muted">roots 4 (size 4) and 6 (size 2); 5 alone.</text>
+      <text x="10" y="135" class="svg-muted">Find(2): 2 → 7 → 4. Collapsing find then sets s[2] = 4,</text>
+      <text x="10" y="155" class="svg-muted">so next time 2 reaches the root in one step.</text>
     </g>
   </svg>
-  <figcaption>Negative value = root (and set size). Positive value = parent.</figcaption>
+  <figcaption>Negative value = root (and set size). Positive value = parent. On a tie (both −1) the code below makes the
+  second root the parent, as in the video: 6 over 1, 4 over 3, 7 over 2, then 4 over 7.</figcaption>
 </figure>
 
 <ul>
@@ -674,6 +824,18 @@ take (4, 5) cost 16
 skip (5, 7) cost 18: cycle
 take (5, 6) cost 20
 total = 71</pre>
+<p>This is the order printed in the video: (1, 6), (3, 4), (2, 7), (2, 3), (4, 5), (5, 6). Points Bari stresses while coding
+(his demo is C++ with <code>cout</code>; the "take/skip" lines here are an addition):</p>
+<ul>
+  <li>Unlike Prim, Kruskal uses a <b>list of edges</b> (3 rows: vertex, vertex, cost), not a cost matrix.</li>
+  <li><code>min = I</code> must be reset <b>inside</b> the while loop, before each search.</li>
+  <li>The search must test <code>included[j] == 0</code>, or the same cheapest edge is found every time. And
+  <code>included[k] = 1</code> is set whether the edge was taken <em>or</em> skipped for a cycle: either way it is done.</li>
+  <li>Union the <b>parents</b>, not the vertices: <code>Union(Find(u), Find(v))</code>.</li>
+  <li>His compile error: the <code>set</code> array was declared after the functions that use it. Globals must come first.</li>
+  <li>Variations he suggests: store edges as columns instead of rows, use a <code>struct</code>, or an Edge class in C++.
+  "Don't mug it up, do it by yourself."</li>
+</ul>
 
 <div class="box info"><span class="box-title">🔍 Not in the video: Union-Find in C++ for interviews</span>
   <p>The usual interview version stores <code>parent[]</code> and <code>size[]</code> (or rank), with path compression:

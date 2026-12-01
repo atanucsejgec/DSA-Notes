@@ -113,6 +113,11 @@ int main(void) {
   <li>The last term alone is n·2ⁿ ≥ 2ⁿ, so f(n) = <b>Ω(2ⁿ)</b> (lower bound).</li>
   <li>If you solve it exactly (it equals (n−1)·2ⁿ⁺¹ + 2) you can say <b>Θ(n·2ⁿ)</b> (tight bound).</li>
 </ul>
+<p>Bari does it in words on the board: "at most this is n into 2ⁿ" → Big O; "ignoring the i, it may be 2ⁿ" → Omega; and
+"if you say you can solve it with integration by parts and get the exact value", only then you may write Theta. So the
+rule is: <mark>exact formula → Θ; not sure → give an upper bound (O) or a lower bound (Ω)</mark>. Also note that in the
+whole course he never analysed code line by line: he wrote the time from the <em>work done</em> (one scan = n, a
+halving = log n), and those values were always exact.</p>
 
 <pre class="code" data-file="sums.c">
 #include &lt;stdio.h&gt;
@@ -137,6 +142,9 @@ n=20  sum i=210  n(n+1)/2=210  sum i*2^i= 39845890  (n-1)2^(n+1)+2= 39845890</pr
 
 <!-- ============================================================ -->
 <h2 id="big-o">3. Big O: upper bound</h2>
+<p>In the video the three notations are explained only in words (lower, upper, tight bound). The formal c and n₀
+definitions and the 2n + 3 examples in sections 3 to 5 are 🔍 not in the video; they are the standard textbook form you
+will meet in exams and interviews.</p>
 <div class="box info"><span class="box-title">Definition</span>
   <p>f(n) = O(g(n)) if there exist positive constants <b>c</b> and <b>n₀</b> such that
   <b>f(n) ≤ c·g(n) for all n ≥ n₀</b>.</p>
@@ -184,8 +192,8 @@ Every function to the <em>left</em> of n in the order list is a lower bound. Aga
   <tr><td>log n!</td><td>n log n</td><td>1</td><td>(really Θ(n log n))</td><td>log n! ≤ log nⁿ = n log n</td></tr>
   <tr><td>Σ i·2ⁱ</td><td>n·2ⁿ</td><td>2ⁿ</td><td>n·2ⁿ</td><td>exact form above</td></tr>
 </table>
-<div class="box tip"><span class="box-title">💡 The n! case</span>
-  <p>Bari's point: for n! you can only give an upper bound O(nⁿ) and a lower bound Ω(1) easily, and they are far apart.
+<div class="box tip"><span class="box-title">💡 The n! case (🔍 not in this video)</span>
+  <p>This example is from Bari's separate algorithms lectures, not from this course lesson: for n! you can only give an upper bound O(nⁿ) and a lower bound Ω(1) easily, and they are far apart.
   This is exactly the situation where O and Ω are needed, because Θ cannot be written with our simple classes.</p>
 </div>
 
@@ -197,10 +205,15 @@ Every function to the <em>left</em> of n in the order list is a lower bound. Aga
   <li>Big O means "at most", i.e. <b>equal or upper</b>. Any Θ result is also an O result. So writing O is always safe.</li>
   <li>His example: buying a mobile phone. The cheapest costs ₹2,000 (lower bound), the most expensive ₹1,00,000 (upper bound).
   When planning, you want to know the <b>at most</b> cost. Same for time: we care about the upper bound.</li>
+  <li>Ω likewise means <b>equal or lower</b>. His summary: if f(n) = O(n) and f(n) = Ω(n), then f(n) = Θ(n); since O
+  includes "equal", you can always state a Θ result as O. That is why textbooks everywhere use O.</li>
+  <li>Exact results are the normal case in algorithm analysis; an approximate result (needing O or Ω) is rare. When your
+  formula does not fit one of the known classes, pick the nearest class above (O) or below (Ω).</li>
 </ul>
 
 <!-- ============================================================ -->
 <h2 id="properties">7. Properties of asymptotic notations</h2>
+<p>🔍 Not in the video (the lesson stops at why O is used). Useful for exams.</p>
 <table>
   <tr><th>Property</th><th>Statement</th><th>Holds for</th></tr>
   <tr><td>General</td><td>f = O(g) ⇒ a·f = O(g) for any constant a &gt; 0 (constants are ignored)</td><td>O, Ω, Θ</td></tr>
