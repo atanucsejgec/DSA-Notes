@@ -52,9 +52,15 @@ permutations with backtracking.</p>
   <tr><td><code>'a'</code> … <code>'z'</code></td><td>97 … 122</td><td>a = 97, so <mark>lower − upper = 32</mark></td></tr>
   <tr><td><code>'0'</code> … <code>'9'</code></td><td>48 … 57</td><td>digit value = <code>ch − '0'</code></td></tr>
   <tr><td>space, Enter (<code>'\n'</code>), <code>'\0'</code></td><td>32, 10, 0</td><td><code>'\0'</code> is the NULL character</td></tr>
+  <tr><td>Escape (<code>Esc</code> key)</td><td>27</td><td>Sir also asks you to remember this one</td></tr>
 </table>
+<p>The codes are fixed by ANSI (American National Standards Institute) and are also an ISO standard, so every device agrees on them.
+There are exactly <b>128</b> codes (0–127); 2<sup>7</sup> = 128, so 7 bits are enough, but memory is given in whole bytes, so a
+character takes <b>1 byte</b>. (In the video Sir says "Enter 10, spacebar 13": Enter is <code>'\n'</code> = 10 and space is 32;
+13 is the carriage return <code>'\r'</code>, which Windows sends together with 10 when you press Enter.)</p>
 <p><b>Unicode</b> covers all languages of the world; ASCII is a subset of it. Unicode characters are written in hexadecimal and
-need 2 bytes (16 bits) in the classic UTF-16 form. Java and C# use Unicode for <code>char</code>; C/C++ <code>char</code> is 1 byte.</p>
+need 2 bytes (16 bits) in the classic UTF-16 form, written as 4 hex digits (Sir's examples look like <code>C035</code>,
+<code>C03A</code>). The charts for every language are on unicode.org. Java and C# use Unicode for <code>char</code>; C/C++ <code>char</code> is 1 byte.</p>
 
 <pre class="code" data-file="ascii.c">
 #include &lt;stdio.h&gt;
@@ -106,6 +112,10 @@ bigger than the string length — <code>'\0'</code> tells where the string reall
   </svg>
   <figcaption>Characters after <code>'\0'</code> are ignored by every string function.</figcaption>
 </figure>
+<p>Sir's comparison: in <b>Java</b> a string has no <code>'\0'</code>; the string object stores its <b>length</b>. In C/C++ the
+end is found by searching for the terminator. That is why <code>char name[] = {'J','o','h','n','\0'}</code> needs size 5, and why
+<code>printf("%s")</code>, <code>scanf("%s")</code> (which adds the <code>'\0'</code> itself), <code>cin</code>/<code>cout</code> and all
+<code>&lt;string.h&gt;</code> functions work only up to the first <code>'\0'</code>.</p>
 
 <pre class="code" data-lang="text">
 char x[5] = {'A','B','C','D','E'};      // char array, NOT a string (no '\0')
@@ -135,8 +145,8 @@ int main(void) {
 </pre>
 <pre class="output" data-open data-stdin="Taj Mahal\n">Enter your name: <span class="in">Taj Mahal
 </span>Welcome Taj Mahal</pre>
-<div class="box info"><span class="box-title">🔍 Not in the video</span>
-  <p><code>char *s = "John"; s[0] = 'j';</code> compiles but crashes (segmentation fault) — string literals are read-only.
+<div class="box info"><span class="box-title">🔍 Read-only literals and C++ strings</span>
+  <p><code>char *s = "John"; s[0] = 'j';</code> compiles but crashes (segmentation fault) — string literals are read-only (Sir warns about this in the reversing lesson, section 7).
   Use <code>char s[] = "John";</code> when you want to change it. In C++ prefer <code>std::string</code> with
   <code>getline(cin, s)</code>; it manages length and memory for you.</p>
 </div>
@@ -193,8 +203,10 @@ WelCoMe 2 DSA</pre>
 <!-- ============================================================ -->
 <h2 id="words">5. Counting words and vowels</h2>
 <p><b>Vowels / consonants</b>: for each character, if it is one of <code>a e i o u A E I O U</code> it is a vowel; else if it is any other
-letter it is a consonant. Spaces and symbols are neither.</p>
+letter it is a consonant. Spaces and symbols are neither. Sir's example: "How are you" has <b>5 vowels</b> (o, a, e, o, u).
+Be careful to join the ten vowel tests with <code>||</code> (OR), not <code>&amp;&amp;</code>.</p>
 <p><b>Words</b>: words are separated by spaces, so <i>words = spaces + 1</i>. But a user may type several spaces together.
+A run of several spaces is called <b>white space</b>: "How␣are␣␣␣you" has 4 spaces but only 3 words, so spaces + 1 = 5 is wrong.
 Fix: count a space only when <mark>the current char is a space and the previous char is not a space</mark>.</p>
 <pre class="code" data-file="words.c">
 #include &lt;stdio.h&gt;
@@ -227,7 +239,8 @@ int main(void) {
 <!-- ============================================================ -->
 <h2 id="validate">6. Validating a string</h2>
 <p>Example: a username or password must contain only letters and digits — no special characters. Scan every character; if
-any is not in <code>'A'..'Z'</code>, <code>'a'..'z'</code> or <code>'0'..'9'</code>, the string is <b>invalid</b>. Return early on the first bad char.</p>
+any is not in <code>'A'..'Z'</code>, <code>'a'..'z'</code> or <code>'0'..'9'</code>, the string is <b>invalid</b>. Return early on the first bad char. Sir's example is <code>"Anil321"</code> made invalid by changing
+the <code>l</code> to <code>?</code>. The other way to validate, which Sir mentions but does not teach, is a <b>regular expression</b> (C++ has <code>&lt;regex&gt;</code>).</p>
 <pre class="code" data-file="validate.c">
 #include &lt;stdio.h&gt;
 
@@ -255,7 +268,12 @@ dsa_2026  -&gt; invalid</pre>
 <h2 id="reverse">7. Reversing a string</h2>
 <p><b>Method 1</b>: copy into another array B from the back (<code>i</code> at the end of A, <code>j</code> at the start of B), then put
 <code>'\0'</code> at the end of B. <b>Method 2</b>: swap in place with <code>i</code> from the start and <code>j</code> from the end until they meet.
-Both are O(n); method 2 needs no extra space.</p>
+Both are O(n); method 2 needs no extra space. Sir's trace for "python" in method 2: swap p↔n, y↔o, t↔h, then i &gt; j so stop
+→ "nohtyp". The <code>'\0'</code> stays in its place, so no need to write it again.</p>
+<div class="box warn"><span class="box-title">⚠️ Sir's warning for method 2</span>
+  <p>Recent compilers keep string literals read-only. Declare the string as an <b>array</b> (<code>char A[] = "python";</code>), not as
+  <code>char *A = "python";</code>, or the swaps will crash.</p>
+</div>
 <pre class="code" data-file="reverse.c">
 #include &lt;stdio.h&gt;
 
@@ -369,6 +387,11 @@ python palindrome? no</pre>
 </table>
 <p>For lowercase letters the hash index is <code>ch − 97</code> ('a' → 0, 'z' → 25). Hashing tells how many times each letter
 appears; bits only tell "seen / not seen".</p>
+<p><b>Method 1</b> is the same as for integer arrays: for each letter, scan the rest; when a match is found, count it and overwrite it
+(Sir sets it to 0 / −1) so it is not counted again. <b>Method 2</b>: a table indexed by the ASCII code would need 123 cells with 0–96
+unused, so subtract 97 and use just 26 cells. Sir's trace for "finding": f (102) → 5, i (105) → 8, n (110) → 13, d (100) → 3, i → 8
+becomes 2, n → 13 becomes 2, g (103) → 6. To print, add 97 back: index 8 + 97 = 105 = 'i'. Time: string n + table 26 = 2n = O(n).
+If upper and lower case are mixed, the table must be bigger (up to index 122, or simply 128).</p>
 <pre class="code" data-file="dup_hash.c">
 #include &lt;stdio.h&gt;
 
@@ -389,7 +412,18 @@ n appears 2 times</pre>
 <!-- ============================================================ -->
 <h2 id="bitwise">10. Duplicates using bitwise operations</h2>
 <p>We only need "has this letter appeared already?" — a yes/no per letter. 26 letters → 26 bits. A 4-byte <code>int</code> has
-32 bits, so one integer <code>H</code> can be the whole hash table. Sir first teaches three bit operations on 1 byte:</p>
+32 bits, so one integer <code>H</code> can be the whole hash table. Sir first teaches three bit operations on 1 byte (bit 0 = least significant, on the right; bit 7 = most significant):</p>
+<ul>
+  <li><b>Binary</b>: bits stand for 1, 2, 4, 8, 16, 32, 64, 128. So 10 = 8 + 2 = <code>00001010</code>, 20 = 16 + 4.</li>
+  <li><b>Shift</b>: with H = 1, <code>H = H &lt;&lt; 1</code> gives 2, <code>H &lt;&lt; 2</code> gives 4, <code>H &lt;&lt; 5</code> gives 32
+  (each place doubles; new bits on the right are 0). <code>H &lt;&lt; 1</code> alone does not change H; you must assign it.</li>
+  <li><b>AND / OR</b> (single <code>&amp;</code> and <code>|</code>, bitwise, not logical): <code>10 &amp; 6</code> = 1010 &amp; 0110 = 0010 = <b>2</b>;
+  <code>10 | 6</code> = 1110 = <b>14</b>.</li>
+  <li>Sir's masking example: H = 16 (bit 4 on). Is bit 2 on? x = 1 &lt;&lt; 2 = 4, H &amp; x = 0 → off. Is bit 4 on? x = 1 &lt;&lt; 4 = 16,
+  H &amp; x ≠ 0 → on. Merging: H = H | (1 &lt;&lt; 2) → <code>00010100</code> = 20.</li>
+</ul>
+<p>Sir uses <code>long int H</code> because his course assumes a 2-byte <code>int</code>; with gcc on Linux <code>int</code> is already 4 bytes (32 bits), so <code>int</code> is enough.
+In his trace for "finding" bits 5 (f), 8 (i), 13 (n), 3 (d) and 6 (g) get set, and the second i and n find their bit already on.</p>
 <table>
   <tr><th>Operation</th><th>Code</th><th>Meaning</th></tr>
   <tr><td><b>Left shift</b></td><td><code>x = 1 &lt;&lt; k</code></td><td>a 1 at bit k only (bit k = letter k)</td></tr>
@@ -475,7 +509,12 @@ n is duplicate</pre>
   are equal), they are anagrams. <span class="cx good">O(n)</span>.</li>
 </ul>
 <p>Sir's lesson title says "distinct letters": if every letter is distinct, you could also use the bit method (set bits for A,
-check bits for B). With repeated letters you need counting, so the hash table is the general answer.</p>
+check bits for B). With repeated letters you need counting, so the hash table is the general answer. Sir shows that the hash
+method handles repeats with no change: in "verbose" / "observe" the two e's make H[4] = 2, and the two e's of "observe" bring it back to 0.
+For upper case, digits and symbols too, use a table of 128.</p>
+<p>Sir's version of the second loop prints "not anagram" and <code>break</code>s when a count goes below 0; after the loop, if
+<code>B[i] == '\0'</code> (the loop reached the end), it prints "anagram". He assumes equal lengths (checked first). The code below
+adds a final all-zero check, which also catches unequal lengths.</p>
 <pre class="code" data-file="anagram.c">
 #include &lt;stdio.h&gt;
 
@@ -514,6 +553,10 @@ abcd    / abcc    : not anagram</pre>
 Sir draws a <b>state-space tree</b>: at level k we choose the character for position k from those not used yet. Each leaf is one
 permutation. Exploring a branch, printing at the leaf, then going <b>back</b> to try the next choice is called <b>backtracking</b>.
 Recursion is the natural way to write it (brute force: it generates every possibility).</p>
+<p>Sir separates three terms: <b>brute force</b> = finding <i>all</i> possible answers (the goal); <b>backtracking</b> = the approach of
+going down a route, coming back and trying another route; <b>recursion</b> = the tool used to write it. Every backtracking procedure
+is recursive, but not every recursive procedure is backtracking. You could also write it with loops and an explicit stack.
+His advice: trace the k / i values on paper yourself; framing the procedure matters more than running the code.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 240" role="img" aria-label="State space tree of permutations of ABC">
