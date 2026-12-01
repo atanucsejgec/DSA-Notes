@@ -42,24 +42,36 @@
 <!-- ============================================================ -->
 <h2 id="adt">1. Queue ADT</h2>
 <p>A queue is a collection where <mark>insertion happens at one end (<b>rear</b>) and deletion at the other end (<b>front</b>)</mark>.
-The first element in is the first one out: <b>FIFO</b>. Compare with a stack, where both happen at the same end.</p>
+The first element in is the first one out: <b>FIFO</b>. Compare with a stack, where both happen at the same end.
+Bari's everyday examples: people at a service counter, cars at a toll booth, "you are in queue, please wait" on a busy
+customer-care line.</p>
 <table>
   <tr><th>ADT part</th><th>What it is</th></tr>
   <tr><td>Data</td><td>Space for elements + <code>front</code> pointer (for deletion) + <code>rear</code> pointer (for insertion)</td></tr>
   <tr><td><code>enqueue(x)</code></td><td>Insert x at the rear</td></tr>
   <tr><td><code>dequeue()</code></td><td>Delete and return the front element</td></tr>
   <tr><td><code>isEmpty()</code>, <code>isFull()</code></td><td>Check state</td></tr>
-  <tr><td><code>first()</code>, <code>last()</code></td><td>Look at the front / rear element</td></tr>
+  <tr><td><code>first()</code>, <code>last()</code></td><td>Look at the front / rear element (optional)</td></tr>
+  <tr><td><code>display()</code>, <code>count()</code></td><td>Optional extras, "as per your requirement"</td></tr>
 </table>
-<p>Implementations: <b>array</b> (simple, then circular) and <b>linked list</b>. Bari also notes a queue can be built from
-<b>two stacks</b> (section 10).</p>
+<p>Bari's wording: <code>front</code> may point <b>on or just before</b> the first element, <code>rear</code> <b>on or just after</b>
+the last one; the exact convention depends on the implementation. They are called "pointers" but in an array they are just
+indexes, not address pointers.</p>
+<p>Physical implementations: <b>array</b> (simple, then circular) and <b>linked list</b>. A queue can also be simulated with
+<b>two stacks</b> (heading 10 below).</p>
 
 <!-- ============================================================ -->
 <h2 id="single">2. Queue using a single pointer</h2>
 <p>Use only <code>rear</code>, like the <code>length</code> of an array. Insert: <code>rear++; Q[rear] = x</code>
 <span class="cx good">O(1)</span>. Delete: the front element is always <code>Q[0]</code>, so after removing it every other element
-must <b>shift left</b> by one <span class="cx bad">O(n)</span>. Insertion and deletion should both be fast, so one pointer is not
-enough.</p>
+must <b>shift left</b> by one <span class="cx bad">O(n)</span> (we do not want a blank cell at the start of an array).
+Insertion and deletion should both be fast, so one pointer is not enough.</p>
+<p>Bari's example: array of size 7 (indexes 0–6), <code>rear = -1</code> means empty (−1 is "before the first cell").</p>
+<div class="box tip"><span class="box-title">💡 Bari's analogy: move the counter, not the people</span>
+  <p>When the person at a counter leaves, everybody in the line steps forward: n steps for one deletion. If instead the
+  <b>counter</b> (the person serving) takes one step forward to the next person, nobody else moves. That is exactly what a
+  <code>front</code> pointer does: instead of shifting elements, move the pointer.</p>
+</div>
 
 <h2 id="two">3. Queue using two pointers</h2>
 <p>Add a second index <code>front</code>. Bari's convention: <mark><code>front</code> points to the position <b>just before</b> the
@@ -70,6 +82,10 @@ first element</mark>; <code>rear</code> points to the last element. Start with <
   <li><b>empty</b>: <code>front == rear</code></li>
   <li><b>full</b>: <code>rear == size - 1</code></li>
 </ul>
+<p><b>Why "before" the first element?</b> Bari tries the other way: with 10, 12 in the queue and <code>front</code> <b>on</b>
+the first element, deleting moves front to 12; deleting 12 moves front past rear. Now "empty" becomes <code>front &gt; rear</code>
+and front/rear never meet cleanly. Keeping front one cell before the first element (like the counter standing in front of
+the first person) makes the empty test simply <code>front == rear</code>: after the last deletion both sit on the same cell.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 140" role="img" aria-label="Array queue of size 7 after enqueue 5,8,9,3 and one dequeue">
@@ -158,6 +174,9 @@ Queue is full
 <p>Look at the last two lines: only 4 elements are in a queue of size 5, yet it says <b>full</b>. That is the drawback (section 5).</p>
 
 <h3>Let's code: queue in C++</h3>
+<p>Bari writes two constructors (a default one with size 10 and one taking a size, using <code>this-&gt;size</code>), tests with
+<code>Queue q(5)</code> and 10, 20, 30, and says the class can be made generic with a <code>template</code>. Here one constructor
+with a default argument does both jobs, plus a destructor and <code>isEmpty</code>/<code>isFull</code> helpers.</p>
 <pre class="code" data-file="queue_class.cpp">
 #include &lt;iostream&gt;
 using namespace std;
@@ -250,6 +269,15 @@ Queue Overflow
   <li><b>full</b>: <code>(rear + 1) % size == front</code> (the next cell after rear is front)</li>
   <li>A circular queue of size n holds at most <b>n − 1</b> elements.</li>
 </ul>
+<p>The <b>array is not circular</b>; only <code>front</code> and <code>rear</code> move circularly. We just draw it as a ring.
+Bari's analogy: the person at the counter, after serving the last person at the end of the hall, walks back to the start,
+so new people can line up there again.</p>
+<p><b>Mod gives circular values</b> (size 7): <code>(0+1)%7 = 1</code>, <code>(1+1)%7 = 2</code>, …,
+<code>(5+1)%7 = 6</code>, <code>(6+1)%7 = 7%7 = 0</code>, back to the start: 0,1,2,3,4,5,6,0,1,…</p>
+<p><b>Bari's trace (size 7)</b>: start <code>front = rear = 0</code>; insert 6 elements, rear reaches 6, front still 0: <b>full</b>
+(cell 0 stays empty). Delete two (front → 1 → 2). Insert one: rear wraps to 0. Try one more: rear would land on 2 = front,
+and <code>front == rear</code> is the <b>empty</b> condition, so that insert must be refused. The cell where front points is
+always left empty, so 7 cells hold only 6 elements.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 230" role="img" aria-label="Circular queue of size 7 with front 5 and rear 2, wrapping around">
@@ -325,6 +353,8 @@ void display(struct Queue q) {
     }
     printf("  (front=%d rear=%d)\n", q.front, q.rear);
 }
+/* Bari's video uses a do-while:  i = front+1;  do { print Q[i]; i = (i+1)%size; } while (i != (rear+1)%size);
+   that prints one junk value when the queue is empty, so this page uses the while loop above. */
 
 int main(void) {
     struct Queue q;
@@ -345,6 +375,7 @@ int main(void) {
 10 20 30 40   (front=0 rear=4)
 dequeued 10, 20
 30 40 50 60   (front=2 rear=1)</pre>
+<p>Same as the video: in a queue of size 5 only 4 elements fit (10 20 30 40), so inserting 50 says "full"; dequeue returns 10.</p>
 
 <div class="box tip"><span class="box-title">💡 Why one cell stays empty</span>
   <p>If all 5 cells could be filled, a full queue would also have <code>front == rear</code>, the same as empty. Wasting one cell
@@ -369,7 +400,8 @@ dequeued 10, 20
 <h2 id="linked">7. Queue using linked list</h2>
 <p>Keep two pointers: <code>front</code> to the first node (delete here) and <code>rear</code> to the last node (insert here).
 Both operations are <span class="cx good">O(1)</span>. No fixed size: full only when <code>malloc</code> returns <code>NULL</code>.
-Empty when <code>front == NULL</code>.</p>
+Empty when <code>front == NULL</code>. Initially <code>front = rear = NULL</code>; the very first node makes both point to it.
+Without <code>rear</code>, every insert at the end would need an O(n) walk to the last node.</p>
 <figure class="diagram">
   <svg viewBox="0 0 640 130" role="img" aria-label="Linked list queue with front at 6 and rear at 9">
     <g class="mono">
@@ -424,7 +456,7 @@ int dequeue(void) {
     else {
         struct Node *p = front;
         front = front-&gt;next;
-        if (front == NULL) rear = NULL;   // queue became empty
+        if (front == NULL) rear = NULL;   // queue became empty (not in the video; avoids a dangling rear)
         x = p-&gt;data;
         free(p);
     }
@@ -466,7 +498,9 @@ Bari's pointers, <code>front</code> is used for both inserting and deleting at t
   <tr><td>Output-restricted DEQUE</td><td>✓</td><td>✓</td><td>✓</td><td>✗</td></tr>
 </table>
 <p>The course's array DEQUE is linear: inserting at the front works only if <code>front</code> is not -1 (there is free space
-before the first element). Below is a <b>circular</b> deque so every free cell can be used. All four operations
+before the first element). Bari's demo: insert at rear = <code>rear++</code> then store; delete at rear = take
+<code>Q[rear]</code> then <code>rear--</code> (allowed, but not FIFO); insert at front = store at <code>Q[front]</code> then
+<code>front--</code>. He leaves the program (all four functions) as a student exercise. Below is a <b>circular</b> deque so every free cell can be used. All four operations
 <span class="cx good">O(1)</span>.</p>
 <pre class="code" data-file="deque.cpp">
 #include &lt;iostream&gt;
@@ -536,7 +570,8 @@ popFront 1, popRear 4
 Bari shows two methods.</p>
 
 <h3>Method 1: limited set of priorities</h3>
-<p>Example: an OS has 3 priority levels for processes. Keep <b>one ordinary FIFO queue per priority</b>. Insert an element into the queue
+<p>Used in priority-based scheduling: e.g. Java threads have priorities 1–10 (there 10 is highest). Bari's example has only
+3 priorities and the rule <b>smaller number = higher priority</b>. Keep <b>one ordinary FIFO queue per priority</b>. Insert an element into the queue
 of its priority. Delete from Q1 first; only if Q1 is empty, from Q2; then Q3. Inside a level the order is still FIFO.</p>
 <figure class="diagram">
   <svg viewBox="0 0 640 140" role="img" aria-label="Three queues, one per priority">
@@ -565,6 +600,11 @@ of its priority. Delete from Q1 first; only if Q1 is empty, from Q2; then Q3. In
   <tr><td>Keep the array sorted (largest first), delete from the end</td><td><span class="cx bad">O(n)</span></td><td><span class="cx good">O(1)</span></td></tr>
   <tr><td>Heap (section on Heap, later)</td><td><span class="cx">O(log n)</span></td><td><span class="cx">O(log n)</span></td></tr>
 </table>
+<p><b>Bari's trace, method A</b>: insert 6, 8, 3, 10, 15, 2, 9 at the end, each O(1). Delete: search for the smallest (2),
+remove it and shift 9 left; next delete searches again and finds 3. Search + shift = O(n).<br>
+<b>Method B</b>: keep elements in <b>decreasing value</b> (increasing priority) order, e.g. <code>15 10 9 8 6 3</code>, so the highest
+priority element is at the end. Insert shifts to find the place, O(n); delete just takes the last element (3), O(1).
+Either way one operation is O(n); the heap (later section) fixes that.</p>
 
 <pre class="code" data-file="priority.c">
 #include &lt;stdio.h&gt;
@@ -609,6 +649,11 @@ int main(void) {
 </ul>
 <p>One dequeue can cost O(n), but each element moves from S1 to S2 only once, so over many operations the cost is
 <span class="cx good">O(1) amortised</span> per operation.</p>
+<p><b>Bari's trace</b>: enqueue 6, 3, 9, 5 → all pushed on S1. Dequeue: S2 is empty, so move all to S2 (top is now 6), pop 6.
+Don't move them back: the next element by FIFO, 3, is already on top of S2. Enqueue 4, 2 → pushed on S1. Dequeue three
+times: 3, 9, 5 come straight from S2. Next dequeue: S2 empty → move 2, 4 from S1 to S2 → pop 4. If both stacks are empty, print
+"Queue is empty" and return -1. He skips the stack-full check by assuming linked-list stacks; writing the program is left as
+a student exercise. The code below runs exactly this trace.</p>
 <figure class="diagram">
   <svg viewBox="0 0 640 160" role="img" aria-label="Moving elements from S1 to S2 reverses them">
     <g class="mono">
@@ -649,20 +694,23 @@ public:
 
 int main() {
     Queue q;
-    q.enqueue(1); q.enqueue(2); q.enqueue(3);
-    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
-    q.enqueue(4);
-    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
-    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
+    q.enqueue(6); q.enqueue(3); q.enqueue(9); q.enqueue(5);
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;         // moves 6 3 9 5 to S2, pops 6
+    q.enqueue(4); q.enqueue(2);             // go on S1
+    for (int i = 0; i &lt; 3; i++)
+        cout &lt;&lt; q.dequeue() &lt;&lt; endl;     // 3 9 5 straight from S2
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;         // S2 empty: move 2 4, pop 4
     cout &lt;&lt; q.dequeue() &lt;&lt; endl;
     q.dequeue();
     return 0;
 }
 </pre>
-<pre class="output" data-open>1
-2
+<pre class="output" data-open>6
 3
+9
+5
 4
+2
 Queue is empty</pre>
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Moving S1 into S2 when S2 is <b>not</b> empty. That puts newer elements on top of older ones and breaks FIFO.

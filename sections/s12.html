@@ -42,9 +42,16 @@
 <h2 id="adt">1. Stack ADT</h2>
 <p>A stack is a collection of elements where <mark>insertion and deletion happen at the same end, called the top</mark>.
 The element that went in last comes out first: <b>LIFO</b> (Last In First Out).</p>
-<p>Examples from life: a pile of plates, a stack of books, cars parked in a narrow lane with one gate.
-Inside the computer, every recursive call is placed on the <b>call stack</b>; that is why any recursive function can be
-rewritten as a loop with your own stack.</p>
+<p>Examples from life (Bari's): cars parked in a narrow lane closed at one end (the white car that went in last comes out
+first), a can of balls (red, green, blue in; blue on top and out first), a pile of plates, papers, grain bags in a warehouse.
+His nicest one is the railway <b>shunting yard</b>: a train runs engine-first into a dead-end track and comes out last-cabin
+first, so the train is <b>reversed</b>. Putting things into a stack and taking them out reverses them.</p>
+<p>Inside the computer, every recursive call is placed on the <b>system stack</b> (call stack), managed automatically. When
+you convert recursion to a loop you sometimes need your own <b>programmer's stack</b> (not always: some recursions become
+plain loops). And the other way round: a loop that needs a stack is often easier to write recursively.</p>
+<p>Bari's <code>peek</code> example: values pushed 10, 16, 20, 25, so from the top they read 25, 20, 16, 10.
+<code>peek(3)</code> gives <b>16</b> ("first" is counted from the top, like looking into the can). To actually remove 16 you must
+pop 25, then 20, then 16, like boxes piled on each other.</p>
 
 <table>
   <tr><th>ADT part</th><th>What it is</th></tr>
@@ -61,6 +68,10 @@ rewritten as a loop with your own stack.</p>
 <h2 id="array">2. Stack using array</h2>
 <p>We need three things: the <code>size</code> of the array, the index <code>top</code> of the top element, and the array
 <code>S</code> itself (created in the heap so the size can be chosen at run time). Bari groups them in a structure:</p>
+<p><b>Which end is the top?</b> With 10, 15, 7 in the array and 20 to insert, you could put 20 at index 0, but then every
+element must shift: <span class="cx bad">O(n)</span>. Inserting and deleting at the <b>right end</b> (after the last element) is
+<span class="cx good">O(1)</span>, so that end is the top. Bari draws the array <b>vertically</b> because we picture a stack
+standing up; it is still a normal array. Initially <code>top = -1</code>: "an index just outside the array", meaning no element.</p>
 
 <pre data-file="decl.c" class="code">
 struct Stack {
@@ -291,7 +302,13 @@ Stack is empty</pre>
 
 <h3>Let's code: C++ class for stack using linked list</h3>
 <p>In C++ the same thing becomes a class. The constructor sets <code>top = nullptr</code> and the destructor frees the
-remaining nodes, so there is no leak.</p>
+remaining nodes, so there is no leak. Bari's class has only a no-argument constructor (a linked-list stack has no size),
+plus <code>push</code>, <code>pop</code> (returns -1 when empty) and <code>display</code>.</p>
+<div class="box info"><span class="box-title">🔍 Not in the video: <code>new</code> never returns NULL</span>
+  <p>The video checks <code>if (t == NULL)</code> → "stack is full" after <code>new Node</code>. In standard C++ a failed
+  <code>new</code> throws <code>std::bad_alloc</code> instead of returning NULL, so that check never fires. Use
+  <code>new (std::nothrow) Node</code> if you want the NULL check to work.</p>
+</div>
 <pre class="code" data-file="stack_ll.cpp">
 #include &lt;iostream&gt;
 using namespace std;
@@ -411,6 +428,13 @@ order of opening. "Reverse order" is exactly what a stack gives.</p>
   </svg>
   <figcaption>Stack after each bracket. Letters and operators are skipped.</figcaption>
 </figure>
+<p>Bari's two failing cases: <code>(((a+b)*(c-d))</code> (one extra <code>(</code>) ends with something left on the stack, and
+<code>((a+b)*(c-d)))</code> (one extra <code>)</code>) tries to pop from an empty stack. Those are the only two ways to fail.</p>
+<div class="box warn"><span class="box-title">⚠️ Balanced is not the same as properly parenthesised</span>
+  <p>Something like <code>(a+)b</code> passes the check (one <code>(</code>, one <code>)</code>), though the bracket cuts an operator
+  off from its second operand. The algorithm only checks that every opening bracket has a closing one, not that the brackets
+  make sense.</p>
+</div>
 <p>Two ways to fail: <code>(a+b))</code> (a <code>)</code> finds the stack empty) and <code>((a+b)</code> (stack not empty at the end).
 Time <span class="cx good">O(n)</span>, space <span class="cx">O(n)</span> in the worst case (all <code>(</code>).</p>
 
@@ -518,6 +542,13 @@ A compiler prefers a form that can be evaluated in <b>one left-to-right scan</b>
   <tr><td>Postfix (Reverse Polish)</td><td>operand operand operator</td><td><code>ab+</code></td><td><code>abc*+</code></td></tr>
 </table>
 <p>Postfix needs no brackets and no precedence rules while evaluating: that is why compilers convert to it.</p>
+<div class="box info"><span class="box-title">🎬 Bari's "why postfix" argument</span>
+  <p>Evaluating an infix expression with brackets, powers, <code>*</code> and <code>/</code> by hand, your eye jumps around:
+  bracket first, then the power, then division, then multiplication, then the additions. A program cannot "jump" like that;
+  it would have to scan the whole expression once per precedence level. In the postfix form the operators already
+  stand <b>in the order they must be performed</b>, so one left-to-right scan is enough. Prefix exists too, but in
+  practice only postfix is used.</p>
+</div>
 
 <h3>Precedence (Bari's table)</h3>
 <table>
@@ -529,8 +560,18 @@ A compiler prefers a form that can be evaluated in <b>one left-to-right scan</b>
   <tr><td><code>( )</code></td><td>highest</td><td>left → right</td></tr>
 </table>
 
+<p><b>In programming <code>+</code> and <code>-</code> have equal precedence</b> (and so do <code>*</code> and <code>/</code>), even
+though school maths (BODMAS) lists them separately. Equal precedence is settled by associativity, left to right.</p>
+<div class="box tip"><span class="box-title">💡 Precedence is for parenthesising, not for execution order</span>
+  <p>Bari's key point: a compiler needs a <b>fully parenthesised</b> expression. If you don't write the brackets, the compiler
+  adds them <i>logically</i> using precedence and associativity. "<code>*</code> has higher precedence" means "<code>*</code> gets
+  its brackets first", e.g. <code>a + b * c</code> → <code>(a + (b * c))</code>; it does not simply mean "multiply first".</p>
+</div>
+
 <h3>Manual conversion: bracket the expression by precedence</h3>
-<p>Put brackets around the strongest operation first, convert it, treat the result as one operand, repeat.</p>
+<p>Put brackets around the strongest operation first, convert it, treat the result as one operand, repeat. Bari puts each
+finished piece in <b>square brackets</b> to show it is done. With equal precedence take the operators <b>left to right</b>,
+never "whichever you like". With two bracket groups, convert the left one first.</p>
 <pre data-lang="shell" class="code">
 a + b * c                    (infix)
 = a + [bc*]                  * first
@@ -540,6 +581,12 @@ prefix: a + [*bc]  =  +a*bc
 (a + b) * (c - d)
 = [ab+] * [cd-]   =  ab+cd-*        postfix
 = [+ab] * [-cd]   =  *+ab-cd        prefix
+
+a + b + c * d                (his second example)
+= a + b + [cd*]              * first
+= [ab+] + [cd*]              then the left +
+= ab+cd*+                    postfix
+prefix: [+ab] + [*cd]  =  ++ab*cd
 </pre>
 
 <!-- ============================================================ -->
@@ -548,20 +595,26 @@ prefix: a + [*bc]  =  +a*bc
 <pre data-lang="shell" class="code">
 a + b - c + d       left to right:  ((a+b)-c)+d   →  ab+c-d+
 a ^ b ^ c           right to left:  a^(b^c)       →  abc^^      (not ab^c^)
-a = b = c = 5       assignment is right to left: c=5, then b=c, then a=b
+a = b = c = 5       assignment is right to left: (a=(b=(c=5)))  →  abc5===
 </pre>
+<p>Power is written with a caret <code>^</code> ("caps"); some authors use <code>$</code>. Right associativity means
+<code>a^b^c</code> = a<sup>(b<sup>c</sup>)</sup>: c is the power of b. Bari notes there is no power operator in C itself
+(older languages had one). So "postfix depends on the parentheses, and the parentheses depend on precedence and associativity".</p>
 <p><b>Unary operators</b> work on a single operand: unary minus <code>-a</code>, factorial <code>n!</code>, <code>log x</code>,
 pointer <code>*p</code>, <code>++</code>. They have the highest precedence (after brackets) and are right-to-left. In postfix
 the operator comes after its one operand:</p>
 <pre data-lang="shell" class="code">
--a          →  a-          (unary minus)
-log x       →  x log
-n!          →  n!
+-a          →  a-          (unary minus; prefix: -a)
+--a         →  -(-a)  →  a--   (right to left: the right minus is bracketed first)
+*p          →  p*          (dereference; prefix: *p)
+log x       →  x log       (prefix: log x)
+n!          →  n!          (already postfix; prefix: !n)
 -a + b * log n!
 = [a-] + b * log [n!]
 = [a-] + b * [n! log]
 = [a-] + [b n! log *]
 = a- b n! log * +
+order performed: !  then log  then unary -  then *  then +
 </pre>
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Treating <code>^</code> as left-associative. <code>2^3^2</code> = <code>2^9</code> = 512, not <code>8^2</code> = 64. In postfix it is
@@ -625,7 +678,13 @@ output</mark>. For exams and code, method 1 (operands go straight out) is simple
 <h2 id="program">9. Program for infix to postfix conversion</h2>
 <p>The course's program: <code>isOperand</code>, <code>pre</code> (precedence), and <code>convert</code> which allocates
 the postfix string of <code>strlen(infix)+1</code> characters (the postfix has the same length when there are no brackets).
-Single-letter operands, no spaces.</p>
+Single-letter operands, no spaces. <code>pre</code> returns 0 for anything else, so an empty stack (no top) counts as
+precedence 0 and the first operator is always pushed.</p>
+<div class="box tip"><span class="box-title">💡 Why a <code>while</code> loop, not <code>for</code></span>
+  <p>Bari deliberately uses <code>while (infix[i] != '\0')</code>: when an operator is pushed, <code>i</code> moves on, but when the
+  top is popped, <code>i</code> must <b>stay</b> on the same symbol so it is compared again with the new top. A <code>for</code> loop
+  would advance <code>i</code> every time. At the end, pop the rest of the stack into postfix and add the <code>'\0'</code>.</p>
+</div>
 <pre class="code" data-file="intopost.c">
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
@@ -709,6 +768,11 @@ int main(void) {
 </table>
 <p>Rule: if <code>out(c) &gt; in(top)</code> push; if <code>out(c) == in(top)</code> (only <code>)</code> meeting <code>(</code>) pop
 and discard both; else pop the top to output and compare again.</p>
+<p>Bari's rule of thumb for adding more operators: if an operator is <b>left to right</b>, its precedence <b>increases</b> when
+it goes into the stack (1 → 2); if it is <b>right to left</b>, it <b>decreases</b> (6 → 5). Out and in precedences are never
+equal except for <code>)</code> meeting <code>(</code>. He first converts by hand
+(<code>(((a+b)*c)-d^e^f)</code> → <code>ab+c*def^^-</code>) so the stack trace can be checked against a known answer.
+Writing the program is his student exercise; the code below is our solution.</p>
 <p>Trace for <code>((a+b)*c)-d^e^f</code>:</p>
 <table>
   <tr><th>Symbol</th><th>Stack</th><th>Postfix</th></tr>
@@ -826,7 +890,21 @@ a^b^c  -&gt;  abc^^</pre>
   <figcaption>The order matters for <code>-</code>, <code>/</code> and <code>^</code>. The top of the stack is the RIGHT operand.</figcaption>
 </figure>
 
+<p>One step per symbol, so evaluation is <span class="cx good">O(n)</span>, just like the conversion.</p>
+<div class="box tip"><span class="box-title">🎬 Bari's "interesting fact": precedence ≠ execution order</span>
+  <p>Ask "in <code>x = 6 + 5 + 3 * 4;</code> which operation runs first?" Most people say the multiplication. But the compiler
+  first converts to postfix <code>6 5 + 3 4 * +</code> and evaluates that: the first operator met is the <b><code>+</code></b>, so
+  <code>6 + 5</code> runs first. Precedence only says <code>3*4</code> is bracketed first:
+  <code>((6 + 5) + (3 * 4))</code>. Precedence and associativity are for <b>parenthesisation</b>, not execution order.</p>
+</div>
+
 <h3>Program for evaluation of postfix</h3>
+<div class="box warn"><span class="box-title">⚠️ Bari's ASCII warning</span>
+  <p>The postfix is a <b>string</b>, so <code>'3'</code> is the character with ASCII code 51, not the number 3. The stack must be an
+  <b>int</b> stack (we do arithmetic on popped values), and pushing <code>'3'</code> and <code>'5'</code> directly would push 51 and 53
+  and give a wrong product. Convert with <code>postfix[i] - '0'</code>. This simulation handles only <b>single-digit</b> operands:
+  with <code>35</code> you couldn't tell whether it means 3 and 5 or 35.</p>
+</div>
 <pre class="code" data-file="evalpost.c">
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
