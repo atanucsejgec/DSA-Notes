@@ -23,6 +23,7 @@ looking at it. These ideas are used on every page after this one.</p>
 <div class="learn">
   <h2>You'll learn</h2>
   <ul>
+    <li>What a data structure is (and how it differs from a database, data warehouse and big data)</li>
     <li>How main memory is divided: code section, stack, heap</li>
     <li>Static (stack) vs dynamic (heap) allocation, activation records, memory leaks</li>
     <li>Physical data structures (array, linked list) vs logical ones (stack, queue, tree, graph, hash table)</li>
@@ -33,9 +34,31 @@ looking at it. These ideas are used on every page after this one.</p>
 </div>
 
 <!-- ============================================================ -->
-<h2 id="memory">1. Main memory: code, stack, heap</h2>
-<p>Main memory is a long row of <b>bytes</b>, each with an <b>address</b> (0, 1, 2, …). Mr. Bari's teaching model:
-memory is split into <b>segments</b> (he uses 64 KB segments), and a running program gets three areas:</p>
+<h2 id="what-is-ds">1. What is a data structure?</h2>
+<p>A <b>program</b> is a set of instructions that perform operations on <b>data</b>. Without data, instructions are
+useless. A computer (or a phone) has three parts: the <b>CPU</b> runs instructions, <b>main memory (RAM)</b> is the
+temporary working memory, and <b>storage</b> (hard disk, phone storage) keeps program files and data files permanently.</p>
+<p>Mr. Bari's example is <b>MS Word</b>: when you double-click the icon, the program's machine code is copied from the
+disk into main memory and the CPU starts running it. When you open a <code>.docx</code> file, that data is <b>also</b>
+brought into main memory, because a program cannot process data while it sits on the disk.
+<mark>The arrangement of data inside main memory, during execution, so the program can use it efficiently, is a data structure.</mark>
+No application can be built without one.</p>
+
+<table>
+  <tr><th>Term</th><th>Where the data is arranged</th></tr>
+  <tr><td><b>Data structure</b></td><td>Main memory, while a program runs (arrays, linked lists, trees, hash tables…)</td></tr>
+  <tr><td><b>Database</b></td><td>Permanent storage (disk), in a model such as relational tables, for commercial data of banks, shops, factories</td></tr>
+  <tr><td><b>Data warehouse</b></td><td>An array of disks holding old (legacy / historical) data that is not used daily; analysed to take business decisions (data mining)</td></tr>
+  <tr><td><b>Big data</b></td><td>The huge amount of data accumulating on the internet about people, places and things; studying how to store and use it</td></tr>
+</table>
+<p>Even data from a database must be loaded into main memory before a program can use it, so it again needs a data structure there.</p>
+
+<!-- ============================================================ -->
+<h2 id="memory">2. Main memory: code, stack, heap</h2>
+<p>Main memory is a long row of <b>bytes</b>, each with an <b>address</b>. Mr. Bari draws memory as a 2-D grid, but
+addresses are <b>linear</b>: one number (0, 1, 2, …), not an (x, y) pair. His teaching model: a 4 GB or 8 GB RAM is used
+in manageable pieces called <b>segments</b>, usually 64 KB, and for the whole course he assumes memory is one segment:
+addresses 0 to 65535, i.e. 65536 = 64 × 1024 bytes = 64 KB. A running program divides it into three areas:</p>
 <ul>
   <li><b>Code section</b>: the machine code of the program.</li>
   <li><b>Stack</b>: the variables of functions (locals and parameters). Managed automatically.</li>
@@ -58,13 +81,18 @@ memory is split into <b>segments</b> (he uses 64 KB segments), and a running pro
 </figure>
 
 <!-- ============================================================ -->
-<h2 id="stack">2. Stack memory (static allocation)</h2>
+<h2 id="stack">3. Stack memory (static allocation)</h2>
 <p>For <code>int a; float b;</code> in <code>main</code>, the compiler knows at <b>compile time</b> how many bytes are
-needed (4 + 4 in our model). That block of memory for one function call is its <b>activation record</b> (stack frame).
-<mark>Memory whose size is decided at compile time is called static allocation.</mark></p>
+needed. Mr. Bari assumes <code>int</code> = 2 bytes and <code>float</code> = 4 bytes, so 6 bytes (the size of
+<code>int</code> depends on the compiler, OS and hardware; with gcc on 64-bit Linux it is 4, so 8 bytes). That block of
+memory for one function call is its <b>activation record</b> (stack frame).
+<mark>Memory whose size is decided at compile time is called static allocation.</mark> "Static" means decided before
+run time; the memory itself is still obtained when the function starts running.</p>
 <p>When <code>main</code> calls <code>fun1</code> and <code>fun1</code> calls <code>fun2</code>, frames are pushed on top
 of each other. When <code>fun2</code> ends, its frame is removed first. Last in, first out, exactly like a stack of
-plates, which is why this area is called <b>the stack</b>.</p>
+plates, which is why this area is called <b>the stack</b>. The <b>currently running function always uses the topmost
+activation record</b>; the frames below it (main, fun1) stay in memory because those functions have not finished yet.
+Frames are created and destroyed <b>automatically</b>: the programmer only declares the variables.</p>
 
 <pre class="code" data-file="frames.c">
 #include &lt;stdio.h&gt;
@@ -109,10 +137,38 @@ back in main</pre>
 </figure>
 
 <!-- ============================================================ -->
-<h2 id="heap">3. Heap memory (dynamic allocation)</h2>
-<p><b>Heap</b> means "a loose pile": it is not organised like the stack. A program cannot touch heap memory by name;
-it gets an <b>address</b> and keeps it in a pointer (which itself is on the stack).
-<mark>Heap memory is not freed automatically. You must free it, otherwise it is a memory leak.</mark></p>
+<h2 id="heap">4. Heap memory (dynamic allocation)</h2>
+<p>Mr. Bari's three points about the heap:</p>
+<ol>
+  <li><b>Heap means a pile.</b> The word is used for organised piles (a tower) and unorganised ones; here it means
+  <b>unorganised</b> memory, unlike the neatly organised stack.</li>
+  <li><b>Treat heap memory like a resource</b>, like a printer: request it when you need it, release it when you are
+  done so others can use it.</li>
+  <li><b>A program does not access heap memory directly</b> (by policy), only through a <b>pointer</b>. The pointer
+  itself is an ordinary variable, so it lives in the stack frame. (He assumes a pointer is 2 bytes, the same as his
+  <code>int</code>; on 64-bit Linux it is 8.)</li>
+</ol>
+<p>In his picture <code>new int[5]</code> puts the array at address 500 and <code>p</code> holds 500.
+<mark>Heap memory is not freed automatically. You must free it, otherwise it is a memory leak.</mark>
+Rule of thumb from the video: wherever you see <code>new</code> (or <code>malloc</code>), the memory is in the heap;
+a plain variable declaration is in the stack.</p>
+
+<pre class="code" data-file="heap.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *p = (int *)malloc(5 * sizeof(int));   // C version of new int[5]
+    for (int i = 0; i &lt; 5; i++) p[i] = i + 1;
+    printf("%d %d\n", p[0], p[4]);
+    free(p);        // 1. release the heap block
+    p = NULL;       // 2. then stop pointing at it
+    return 0;
+}
+</pre>
+<pre class="output">1 5</pre>
+<p>The video writes <code>malloc(2*5)</code> using his 2-byte <code>int</code>; always write <code>5 * sizeof(int)</code>.
+The cast <code>(int *)</code> is needed in C++ and optional in C.</p>
 
 <pre class="code" data-file="heap.cpp">
 #include &lt;iostream&gt;
@@ -168,7 +224,10 @@ freed</pre>
 </div>
 
 <div class="box warn"><span class="box-title">⚠️ Memory leak</span>
-  <p>If you do <code>p = new int[5]; p = new int[10];</code> the first 20 bytes are still allocated but no pointer
+  <p>Mr. Bari's example: after <code>p = new int[5];</code> you write <code>p = NULL;</code> because you no longer need
+  the array. The 5 ints are <b>not</b> freed; they still belong to your program and nobody can use them. Correct order:
+  <code>delete[] p;</code> first, then <code>p = NULL;</code>. Repeat the leak many times and the heap can become full.
+  Same with <code>p = new int[5]; p = new int[10];</code>: the first 20 bytes are still allocated but no pointer
   holds their address: they are lost until the program ends. In a long-running program (a server) leaks add up.
   Rule: every <code>new</code>/<code>malloc</code> needs exactly one <code>delete</code>/<code>free</code>.</p>
 </div>
@@ -181,14 +240,16 @@ freed</pre>
 </div>
 
 <!-- ============================================================ -->
-<h2 id="physical-logical">4. Physical vs logical data structures</h2>
+<h2 id="physical-logical">5. Physical vs logical data structures</h2>
 <p><b>Physical</b> data structures decide <b>how memory is laid out</b>:</p>
 <ul>
-  <li><b>Array</b>: contiguous, <b>fixed size</b>. Can be on the stack or in the heap. Use when you know the maximum count.</li>
-  <li><b>Linked list</b>: nodes scattered in the heap, each holding the address of the next. <b>Variable size</b>; grows and shrinks. Always in the heap.</li>
+  <li><b>Array</b>: directly supported by C, C++ and Java; contiguous (7 ints sit side by side), <b>fixed size</b> (cannot grow or shrink once created). Can be on the stack or in the heap (via a pointer). Use when you know the maximum number of elements.</li>
+  <li><b>Linked list</b>: nodes scattered in the heap, each holding the address of the next. <b>Variable size</b>; grows and shrinks. Always in the heap (only the <code>head</code> pointer may be on the stack). Use when the length is not known in advance.</li>
 </ul>
 <p><b>Logical</b> data structures are <b>rules (disciplines) for inserting and deleting data</b>. They are built
-<b>using</b> an array or a linked list:</p>
+<b>using</b> an array or a linked list (or a mix of both). The physical ones <b>hold</b> the data; the logical ones
+decide the <b>discipline</b> for inserting, deleting and searching it. They are the ones used in algorithms and applications.
+The course first studies arrays and linked lists in detail, then implements every logical structure both ways.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 210" role="img" aria-label="Logical structures stack queue trees graphs hash table built on arrays or linked lists">
@@ -211,16 +272,21 @@ freed</pre>
   <tr><td>Queue</td><td>FIFO: first in, first out</td><td>Linear</td></tr>
   <tr><td>Trees</td><td>Hierarchy</td><td>Non-linear</td></tr>
   <tr><td>Graphs</td><td>Any connections</td><td>Non-linear</td></tr>
-  <tr><td>Hash table</td><td>Store at a computed position</td><td>Tabular</td></tr>
+  <tr><td>Hash table</td><td>Store at a computed position</td><td>Linear or tabular</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="adt">5. ADT: Abstract Data Type</h2>
+<h2 id="adt">6. ADT: Abstract Data Type</h2>
 <p>A <b>data type</b> has two parts: (1) <b>representation</b> of data, (2) <b>operations</b> on it. Example: <code>int</code>
-is stored in 4 bytes with 1 sign bit and 31 value bits (two's complement); operations are <code>+ - * / %</code>, <code>++</code>, etc.
-You use <code>int</code> without knowing how it is stored inside: that is <b>abstraction</b>.</p>
+is stored (in Mr. Bari's 2-byte model) in 16 bits: 1 sign bit and 15 bits for the number; with gcc it is 4 bytes, 1 sign bit
+and 31 value bits (two's complement). Operations: arithmetic <code>+ - * / %</code>, relational <code>&lt; &gt; …</code>, and
+pre/post <code>++</code> / <code>--</code>. You use <code>int</code> without knowing how those operations run in binary:
+that internal detail is hidden, i.e. <b>abstract</b>. (<code>int</code> itself is a primitive type, not an ADT.)</p>
+<p>The term ADT comes with <b>object-oriented programming</b>: with classes you define your own data types whose
+internal details are hidden, and users just create objects and call operations.</p>
 <p><mark>An ADT defines the data and the operations, hiding how they are implemented.</mark> In C++ an ADT becomes a
-<b>class</b>: private data, public functions. Mr. Bari's example is the <b>List</b> ADT: elements like 8, 3, 9, 4, 6, 10, 12.</p>
+<b>class</b>: private data, public functions. Mr. Bari's example is the <b>List</b> ADT: elements 8, 3, 9, 4, 6, 10, 12 at indices 0 to 6 (he starts indices at 0;
+starting at 1 is equally valid, it is your definition).</p>
 
 <div class="box tip"><span class="box-title">📋 List ADT</span>
   <p><b>Data:</b> space for storing elements, capacity (size), length (number of elements). Represent it with an array or a linked list.</p>
@@ -229,6 +295,19 @@ You use <code>int</code> without knowing how it is stored inside: that is <b>abs
   <code>search(key)</code> / <code>contains</code>, <code>sort()</code>, <code>reverse()</code>, <code>merge</code>, <code>split</code>, <code>display</code>.</p>
   <p>Section 6 (Array ADT) implements every one of these.</p>
 </div>
+
+<p>His walk-through of the operations on that list:</p>
+<table>
+  <tr><th>Operation</th><th>Effect</th><th>List after</th></tr>
+  <tr><td><code>add(15)</code> / append</td><td>15 goes to the end, index 7</td><td>8 3 9 4 6 10 12 15</td></tr>
+  <tr><td><code>insert(6, 20)</code></td><td>shift 15 to index 8 and 12 to index 7, then put 20 at 6</td><td>8 3 9 4 6 10 20 12 15</td></tr>
+  <tr><td><code>remove(6)</code></td><td>20 goes; 12 and 15 shift left (8 elements, indices 0 to 7)</td><td>8 3 9 4 6 10 12 15</td></tr>
+  <tr><td><code>set(3, 25)</code> / replace</td><td>4 at index 3 becomes 25</td><td>8 3 9 25 6 10 12 15</td></tr>
+  <tr><td><code>get(5)</code></td><td>returns 10</td><td>unchanged</td></tr>
+  <tr><td><code>search(9)</code> / contains</td><td>found at index 2</td><td>unchanged</td></tr>
+</table>
+<p>Others: <code>sort</code>, <code>reverse</code>, <code>merge</code> two lists, <code>split</code> a list. Whether the class
+uses an array or a linked list inside, users call the same operations: that is what makes it abstract.</p>
 
 <pre class="code" data-file="listadt.cpp">
 #include &lt;iostream&gt;
@@ -264,10 +343,36 @@ int main() {
 get(2) = 9, search(6) at index 4</pre>
 
 <!-- ============================================================ -->
-<h2 id="complexity">6. Time and space complexity</h2>
+<h2 id="complexity">7. Time and space complexity</h2>
 <p>Time complexity tells <b>how the work grows</b> as the input size <code>n</code> grows. We do not measure seconds;
 we count basic steps and keep only the biggest term, written with big-O. Mr. Bari's way: look at <b>what the procedure
-does to the data</b>.</p>
+does to the data</b>. His analogy: if a person makes bread in 20 minutes and a machine takes 4 to 5 hours, the
+machine is useless, so we want to know how long the machine's <b>procedure</b> takes. <code>n</code> means "some number
+of elements": 10, ten thousand or ten million, not a fixed value. He says "order of n" throughout; Big-O, Omega and
+Theta are explained at the end of the course (Section 23).</p>
+
+<h3>Mr. Bari's examples on an array of n elements</h3>
+<ol>
+  <li><b>Go through every element once</b> (add them all, search for 12 or a missing 21, count, find max): n → O(n).
+  Code: one <code>for (i = 0; i &lt; n; i++)</code>.</li>
+  <li><b>For each element, process all elements</b> (compare 5 with every other one, e.g. for sorting): n × n → O(n²).
+  Code: two nested loops, <code>j</code> from 0 to n.</li>
+  <li><b>For each element, process only the rest</b>: (n−1) + (n−2) + … + 2 + 1 = n(n−1)/2 = (n² − n)/2. The degree of
+  this polynomial is 2 → still O(n²). Code: inner loop <code>j</code> starts at <code>i + 1</code>.</li>
+  <li><b>Look at the middle, then only one half, then half of that…</b> until one element is left: log₂ n.
+  Code: <code>for (i = n; i &gt; 1; i = i / 2)</code> or the same as a <code>while</code> loop.</li>
+</ol>
+<div class="box warn"><span class="box-title">⚠️ Don't judge a for loop by its shape</span>
+  <p>Seeing a <code>for</code> loop, don't blindly say O(n): read how the counter changes. If <code>i</code> is divided
+  by 2 every time, it is O(log n). Mr. Bari: analyse from <b>what the code does</b> (the work), it is easier than
+  reading line by line without understanding it.</p>
+</div>
+<p>Other structures: a <b>linked list</b> behaves like an array (same answers). An <b>n × n matrix</b> has n² elements:
+one row or one column is O(n), all elements O(n²), and doing a loop for each element makes it O(n³). An <b>array of
+size m holding linked lists</b> with n nodes in total costs O(m + n), or O(n) if you choose to ignore the array. His
+analogy: does the cost of a party with friends include travel and tips, or just the hotel bill? Your choice, but know
+why. A <b>binary tree</b>: following one path from root down is O(log n) (7 nodes, halving each level); visiting every
+node is O(n).</p>
 
 <table>
   <tr><th>Work pattern</th><th>Example</th><th>Time</th></tr>
@@ -293,8 +398,9 @@ does to the data</b>.</p>
   <figcaption>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ. Lower curves stay fast as n grows.</figcaption>
 </figure>
 
-<p><b>Space complexity</b> counts the <b>extra memory</b> as n grows. A list of n elements needs <span class="cx">O(n)</span>
-space; an n×n matrix needs <span class="cx bad">O(n²)</span>. A loop that only uses a few variables needs
+<p><b>Space complexity</b> counts memory as a function of n (not exact bytes). An array of n elements needs <span class="cx">O(n)</span>
+space; a linked list needs n elements + n links = 2n, still O(n); an n×n matrix needs <span class="cx bad">O(n²)</span>;
+the array of m lists needs O(m + n). A loop that only uses a few variables needs
 <span class="cx good">O(1)</span> extra space.</p>
 
 <table>
@@ -305,7 +411,7 @@ space; an n×n matrix needs <span class="cx bad">O(n²)</span>. A loop that only
 </table>
 
 <!-- ============================================================ -->
-<h2 id="from-code">7. Time complexity from code</h2>
+<h2 id="from-code">8. Time complexity from code</h2>
 <p>Mr. Bari's method: assume each statement takes <b>1 unit</b>, count how many times each line runs, write the total
 <code>f(n)</code>, keep the highest power. Example, swap:</p>
 <pre data-lang="shell" class="code">
@@ -313,9 +419,10 @@ void swap(int *x, int *y) {
     int t = *x;     // 1
     *x = *y;        // 1
     *y = t;         // 1
-}                   // f(n) = 3  -> O(1)
+}                   // f(n) = 3 = 3·n⁰ (degree 0) -> O(1)
 </pre>
-<p>Sum of an array (the <code>for</code> condition is checked n+1 times, the body runs n times):</p>
+<p>Sum of an array (the <code>for</code> condition is checked n+1 times, the body runs n times). Textbooks count only the
+condition for the <code>for</code> line; counting <code>i++</code> too gives 2(n+1), still O(n), your choice:</p>
 <pre data-lang="shell" class="code">
 int sum(int A[], int n) {
     int s = 0;                      // 1
@@ -325,7 +432,14 @@ int sum(int A[], int n) {
 }                                   // f(n) = 2n + 3  -> O(n)
 </pre>
 <p>Matrix addition of two n×n matrices: the inner body runs n×n times, f(n) = 2n² + 2n + 1 → <span class="cx bad">O(n²)</span>;
-matrix multiplication has three nested loops → <span class="cx bad">O(n³)</span>.</p>
+matrix multiplication has three nested loops → <span class="cx bad">O(n³)</span>.
+In the video he notes the inner loop's n+1 is <b>multiplied</b> by the outer n (nested), not added.</p>
+<div class="box warn"><span class="box-title">⚠️ A function call is not "1 unit"</span>
+  <p>Mr. Bari's last example: <code>fun1()</code> contains a single line, a call <code>fun2(n)</code>, and
+  <code>fun2</code> has a loop running n times. <code>fun1</code> is <b>not</b> O(1): it takes O(n), because the time
+  of <code>fun2</code> belongs to <code>fun1</code>. Only simple statements (assignment, arithmetic, a condition) count
+  as 1; for anything complex, look at what it does.</p>
+</div>
 
 <h3>Loop patterns (from the course's examples)</h3>
 <table>

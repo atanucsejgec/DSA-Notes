@@ -36,18 +36,21 @@ run, and <b>debug step by step</b> with breakpoints, watches and the call stack.
   <table>
     <tr><th>Video lesson</th><th>What it teaches</th><th>Your VS Code equivalent (on this page)</th></tr>
     <tr><td>001 Online C and C++ compiler</td><td>Run code in a browser, no install</td><td><a href="#online">§1</a> still handy on a phone; main tool is local</td></tr>
-    <tr><td>002 Setup CodeBlocks and Settings</td><td>Install IDE, enable C++11/14 flag</td><td><a href="#install">§2</a>–<a href="#compile">§4</a>: g++ with <code>-std=c++17</code></td></tr>
-    <tr><td>003 Setup Dev-C++ and Settings</td><td>Install IDE, compiler options, "-g" for debug info</td><td><a href="#compile">§4</a> flags, <a href="#tasks">§5</a> tasks.json</td></tr>
-    <tr><td>004 Debugging using Dev-C++</td><td>Breakpoint, Next line, Add watch</td><td><a href="#debug">§6–7</a> launch.json + debugger tour</td></tr>
-    <tr><td>005 Debugging using CodeBlocks</td><td>Debug toolbar, watches, call stack</td><td><a href="#tour">§7</a></td></tr>
-    <tr><td>006–007 Visual Studio setup + debugging</td><td>New project, F5 / F10 / F11, Locals, Autos</td><td><a href="#tour">§7</a> (VS Code uses the same keys)</td></tr>
-    <tr><td>008 Setup Xcode</td><td>macOS IDE</td><td>Not needed on Linux</td></tr>
+    <tr><td>002 Setup CodeBlocks and Settings</td><td>Install CodeBlocks 20.03 <b>mingw</b>-setup (IDE + bundled compiler), File → New → Project → Console application, Build → Build and run</td><td><a href="#install">§2</a>–<a href="#compile">§4</a>: g++ with <code>-std=c++17</code></td></tr>
+    <tr><td>003 Setup Dev-C++ and Settings</td><td>Install Dev-C++ 5.11 (TDM-GCC 4.9.2), Tools → Compiler Options: add <code>-g</code> and <code>-std=c++11</code> (default is C++98)</td><td><a href="#compile">§4</a> flags, <a href="#tasks">§5</a> tasks.json</td></tr>
+    <tr><td>004 Debugging using Dev-C++</td><td>Click line number = breakpoint, F5 debug, F7 next line, right-click → Add watch</td><td><a href="#debug">§6–7</a> launch.json + debugger tour</td></tr>
+    <tr><td>005 Debugging using CodeBlocks</td><td>Right-click → Add breakpoint, F8 start, F7 next line, Debug → Debugging windows → Watches</td><td><a href="#tour">§7</a></td></tr>
+    <tr><td>006–007 Visual Studio setup + debugging</td><td>Community edition, "Desktop development with C++", Console App; Ctrl+F5 run, click grey margin = breakpoint, F10 step over, step into; Watch window pops up by itself</td><td><a href="#tour">§7</a> (VS Code uses the same keys)</td></tr>
+    <tr><td>008 Setup Xcode</td><td>macOS IDE (App Store or <code>xcode-select --install</code>), File → New → Project → Command Line Tool, language C or C++</td><td>Not needed on Linux, but <b>this is the IDE he uses in most course videos</b>: when you see its debug area (variables at left, output at right) think of VS Code's Variables panel + Terminal</td></tr>
   </table>
 </div>
 
 <!-- ============================================================ -->
 <h2 id="online">1. Online compilers (lesson 001)</h2>
-<p>Mr. Bari first shows an online C/C++ compiler: type code, press Run, see the output. Useful when you are away from
+<p>Mr. Bari first shows an online C/C++ compiler: search "onlinegdb C++" (so the language is already set to C++ at the top
+right), keep the ready-made <code>main</code>, press Run. He changes the Hello World into a program that reads two numbers
+and prints their sum (enter 10 and 20 → "sum is 30"). He actually <b>suggests</b> online compilers to students: if you get
+stuck you can share the code and others can run it on the same compiler. Useful when you are away from
 your laptop. Good ones: <a href="https://www.onlinegdb.com/">onlinegdb.com</a> (has a real debugger),
 <a href="https://godbolt.org/">godbolt.org</a> (Compiler Explorer, shows the assembly). But for this course
 <mark>work locally in VS Code</mark>: you get warnings, a debugger, sanitizers, and your files stay on disk.</p>
@@ -63,6 +66,8 @@ gcc --version                             # check: prints the version (15.x on y
 g++ --version
 gdb --version
 </pre>
+<p>This is the Linux version of his advice "pick the <b>MinGW</b> download, so the compiler comes along with the IDE":
+on Linux the compiler is a separate package, and VS Code never brings one.</p>
 <p>Fedora: <code>sudo dnf install gcc gcc-c++ gdb</code>. Arch: <code>sudo pacman -S base-devel gdb</code>.</p>
 
 <figure class="diagram">
@@ -87,6 +92,9 @@ gdb --version
   <li><b>C/C++</b> by Microsoft (<code>ms-vscode.cpptools</code>): IntelliSense, error squiggles, and the gdb debugger front-end. <b>Required.</b></li>
   <li>Optional: <b>C/C++ Runner</b> (a ▶ button that compiles the current file), <b>Error Lens</b> (shows errors at the end of the line).</li>
 </ul>
+<p>In every IDE video he says: <b>make a new project for every program</b>, named after the topic (his "first",
+"my first", "mydebug"), and write your code inside the pre-written <code>main</code>. In VS Code a "project" is just a
+file: one folder for the course, one sub-folder per section, one <code>.c</code>/<code>.cpp</code> file per program.</p>
 <p>One folder for the course, one sub-folder per section. Open the <b>top</b> folder in VS Code
 (<code>code ~/dsa</code>) so a single <code>.vscode</code> config works for every file.</p>
 <pre data-lang="shell" class="code">
@@ -132,9 +140,9 @@ g++ -std=c++17 -Wall -Wextra -g main.cpp -o main &amp;&amp; ./main
 </pre>
 <table>
   <tr><th>Flag</th><th>Meaning</th></tr>
-  <tr><td><code>-std=c17</code> / <code>-std=c++17</code></td><td>Which language version (the video's "Have g++ follow C++11" checkbox)</td></tr>
+  <tr><td><code>-std=c17</code> / <code>-std=c++17</code></td><td>Which language version. In Dev-C++ he types <code>-std=c++11</code> in Tools → Compiler Options because the old default is C++98 and the course uses C++11 features (e.g. the range <code>for</code> below). gcc 15 already defaults to C++17; the flag just makes it explicit</td></tr>
   <tr><td><code>-Wall -Wextra</code></td><td>Turn on warnings. Treat every warning as a bug to fix</td></tr>
-  <tr><td><code>-g</code></td><td>Put debug info in the program so gdb can show source lines and variable names</td></tr>
+  <tr><td><code>-g</code></td><td>Put debug info in the program so gdb can show source lines and variable names (the <code>-g</code> he adds in Dev-C++'s General tab "so the debugger can debug the program")</td></tr>
   <tr><td><code>-o main</code></td><td>Name of the output program (default is <code>a.out</code>)</td></tr>
   <tr><td><code>-O0</code></td><td>No optimisation (default). Best for debugging; variables are not "optimised out"</td></tr>
   <tr><td><code>-lm</code></td><td>Link the math library, if you use <code>sqrt</code>, <code>pow</code> in C</td></tr>
@@ -257,9 +265,9 @@ you see pointers move and arrays fill, line by line.</p>
 
 <table>
   <tr><th>Action</th><th>VS Code key</th><th>Dev-C++ / CodeBlocks / Visual Studio</th><th>gdb command</th></tr>
-  <tr><td>Start / continue to next breakpoint</td><td><kbd>F5</kbd></td><td>Debug / Continue (VS: F5)</td><td><code>run</code> / <code>continue</code></td></tr>
-  <tr><td>Toggle breakpoint</td><td><kbd>F9</kbd></td><td>click gutter (VS: F9)</td><td><code>break 12</code></td></tr>
-  <tr><td>Step over (run the line, don't enter functions)</td><td><kbd>F10</kbd></td><td>Next line (VS: F10)</td><td><code>next</code></td></tr>
+  <tr><td>Start / continue to next breakpoint</td><td><kbd>F5</kbd></td><td>Dev-C++: F5, CodeBlocks: F8 (Debug → Start), VS: F5</td><td><code>run</code> / <code>continue</code></td></tr>
+  <tr><td>Toggle breakpoint</td><td><kbd>F9</kbd></td><td>click line number (Dev-C++), right-click → Add breakpoint (CodeBlocks), click grey margin / F9 (VS)</td><td><code>break 12</code></td></tr>
+  <tr><td>Step over (run the line, don't enter functions)</td><td><kbd>F10</kbd></td><td>Next line (Dev-C++ / CodeBlocks: F7, VS: F10)</td><td><code>next</code></td></tr>
   <tr><td>Step into a function call</td><td><kbd>F11</kbd></td><td>Step into (VS: F11)</td><td><code>step</code></td></tr>
   <tr><td>Step out (finish this function)</td><td><kbd>Shift</kbd>+<kbd>F11</kbd></td><td>Step out</td><td><code>finish</code></td></tr>
   <tr><td>Stop debugging</td><td><kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Stop</td><td><code>quit</code></td></tr>
@@ -267,6 +275,49 @@ you see pointers move and arrays fill, line by line.</p>
   <tr><td>Add watch</td><td>Watch panel → +</td><td>Add watch</td><td><code>display x</code></td></tr>
   <tr><td>See call stack</td><td>Call Stack panel</td><td>Call stack window</td><td><code>backtrace</code></td></tr>
 </table>
+
+<h3>His demo program, traced the same way</h3>
+<p>All three debugging videos use one small program: add up the elements of an array with a range <code>for</code>
+(a C++11 feature, which is why he turns on <code>-std=c++11</code>). Put the breakpoint on the <b>first</b> statement,
+start debugging, and add watches on <code>sum</code>, <code>A</code> and <code>x</code>.</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int sum = 0;                  // breakpoint here
+    int A[] = {1, 2, 5, 8, 9};
+    for (int x : A)
+        sum = sum + x;            // watch x and sum change
+    cout &lt;&lt; sum &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">25</pre>
+<table>
+  <tr><th>Step</th><th>x</th><th>sum</th></tr>
+  <tr><td>paused on <code>int sum = 0;</code></td><td>not in scope</td><td>garbage (may even show 0)</td></tr>
+  <tr><td>after <code>int A[] = …</code></td><td>not in scope</td><td>0</td></tr>
+  <tr><td>loop 1</td><td>1</td><td>1</td></tr>
+  <tr><td>loop 2</td><td>2</td><td>3</td></tr>
+  <tr><td>loop 3</td><td>5</td><td>8</td></tr>
+  <tr><td>loop 4</td><td>8</td><td>16</td></tr>
+  <tr><td>loop 5</td><td>9</td><td>25 → printed</td></tr>
+</table>
+<p>What he points out while stepping, and what you see in VS Code too:</p>
+<ul>
+  <li>The highlighted line has <b>not run yet</b>. Before <code>int A[] = …</code> runs, <code>A</code> shows garbage numbers in the watch.</li>
+  <li>A variable that is not alive yet (<code>x</code> before the loop) shows "not available in current context" (CodeBlocks);
+  in VS Code it is missing from Variables or shows an error in Watch. It appears once the loop starts.</li>
+  <li>Hovering the mouse over a variable shows its value (he does this in Visual Studio; VS Code does the same).</li>
+  <li>Output goes to the console window: in VS Code, the Terminal tab of the debug session.</li>
+  <li>In the Visual Studio version he uses <code>{2, 4, 6, 7, 9}</code> and prints each <code>x</code> inside the loop: sum goes 2, 6, 12, 19, <b>28</b>.</li>
+</ul>
+<div class="box tip"><span class="box-title">💡 His advice</span>
+  <p>"Debugger is a very powerful tool for learning also": whenever you don't understand how a program in this course
+  works, step through it and watch the variables. You can set more than one breakpoint in a long program; click the
+  dot again to remove it (it toggles).</p>
+</div>
 
 <h3>Watch expressions worth knowing</h3>
 <ul>
@@ -372,7 +423,7 @@ without recompiling.</p>
   <tr><th>Keys</th><th>Does</th></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>`</kbd></td><td>Show / hide terminal</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>Run build task</td></tr>
-  <tr><td><kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>F5</kbd></td><td>Debug / run without debugging</td></tr>
+  <tr><td><kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>F5</kbd></td><td>Debug / run without debugging (same keys as Visual Studio in lesson 006)</td></tr>
   <tr><td><kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd>, <kbd>Shift</kbd>+<kbd>F11</kbd></td><td>Breakpoint, step over, into, out</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Open file by name</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Command palette (every command)</td></tr>
@@ -500,6 +551,11 @@ int main(void) {
   <p class="q">Which tool reports "heap-buffer-overflow" with the exact line?</p>
   <ol class="opts"><li><code>-Wall</code></li><li data-correct>AddressSanitizer (<code>-fsanitize=address</code>)</li><li>IntelliSense</li><li><code>-std=c++17</code></li></ol>
   <p class="why">ASan checks every memory access at run time. Warnings only check the source at compile time.</p>
+</div>
+<div class="quiz">
+  <p class="q">The debugger is paused on the highlighted line <code>int A[] = {1, 2, 5, 8, 9};</code>. What does the watch show for <code>A</code>?</p>
+  <ol class="opts"><li><code>{1, 2, 5, 8, 9}</code></li><li data-correct>Garbage values: the highlighted line has not run yet</li><li>All zeros, always</li><li>An error, A does not exist</li></ol>
+  <p class="why">The debugger stops <b>before</b> the highlighted line. Only after one more step over (F10) does A hold 1 2 5 8 9, as in his Dev-C++ demo.</p>
 </div>
 <div class="quiz">
   <p class="q">What does <code>"preLaunchTask"</code> in launch.json do?</p>

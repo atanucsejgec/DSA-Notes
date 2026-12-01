@@ -73,9 +73,35 @@ in memory). Stacks, queues, trees, graphs, hash tables are <em>logical</em> data
 built on top of an array or a linked list. Section 3 explains this in detail.</p>
 
 <div class="box tip"><span class="box-title">💡 How to study this course (Instructor's note)</span>
-  <p>Watch the whiteboard video first, then write the program yourself, then compare with his code. Do not copy-paste.
-  The course is written in C-style code with a few C++ features. You must be able to write every data structure
-  from scratch; libraries (STL) come only after you understand what is inside them.</p>
+  <p>The course is about <b>45 hours</b> of video. Mr. Bari suggests at least <b>2 hours a day</b> so you finish in about a month.
+  For every topic: watch the whiteboard session (make notes if you like) → pause and write the program <b>yourself</b> →
+  only if you are stuck, watch the coding video → check your code against the PDF of the program. Do not copy-paste.</p>
+  <p>The most important part is <b>analysis</b> (time and space). Watch the time/space complexity video early, and redo every
+  analysis yourself once; that is what makes you remember it. Big O, Omega and Theta are explained in their own video,
+  but in his lessons he mostly says "order of n" without the notation, to keep things simple.</p>
+</div>
+
+<h3>Why study data structures, and to what level?</h3>
+<p>It is a core subject for computer-science students, and every application a programmer builds uses data structures.
+Mr. Bari defines three levels:</p>
+<ol>
+  <li><b>Level 1:</b> you know what each data structure is, how it works and where to use it (enough to use the built-in
+  ones: C++ STL, Java/C# collection classes, Python and JavaScript collections).</li>
+  <li><b>Level 2:</b> you know the internal details of every operation and can <b>analyse</b> them (time and space; needs some maths).</li>
+  <li><b>Level 3:</b> all of that, and you can <b>code them from scratch</b> yourself (needs programming practice).</li>
+</ol>
+<p><mark>This course teaches level 3.</mark> Any language would do, but he uses <b>C</b>: C has no built-in data structures
+(only arrays), so you must build everything yourself and see every step, and C code is also valid C++. C++ classes are
+shown at the end of most topics. Linked lists, stacks, queues etc. are not part of C, so we create them.</p>
+
+<div class="box info"><span class="box-title">💡 Why recursion comes first</span>
+  <p>Recursion uses the stack internally and is often slower than a loop, so why learn it? Because <b>problem solving</b> and
+  <b>programming</b> are different skills. Programming (syntax of a language) can be learned in days; problem solving is a
+  lifetime's work and is done in <b>mathematics</b>, and maths has recursion, not loops. So solutions are usually found as
+  recursive definitions first and then converted into loops. Most operations on trees, lists etc. are defined recursively,
+  and the course shows both versions.</p>
+  <p>"Algorithms" here means the algorithms that work <b>on these data structures</b> (searching, sorting, traversals, …),
+  not things like face recognition; that is a separate subject.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -135,6 +161,44 @@ A[2]=6  *(A+2)=6  2[A]=6</pre>
 <p>In C++ you can also use the <b>for-each</b> loop the course shows: <code>for (int x : A) cout &lt;&lt; x;</code>.
 It works only where the compiler knows the array size (not on a pointer passed to a function).</p>
 
+<div class="box info"><span class="box-title">📌 Points from the video</span>
+  <ul>
+    <li><b>Where it lives:</b> an array declared inside <code>main</code> is created in main's <b>stack frame</b>, so main
+    can use it directly (the code itself sits in the code section).</li>
+    <li><b>2 bytes vs 4 bytes:</b> on the whiteboard he assumes an <code>int</code> takes <b>2 bytes</b> (less to draw),
+    so <code>int A[5]</code> is "10 bytes". Real compilers use <b>4</b>: <code>sizeof(A)</code> = 20. With
+    <code>int A[] = {2, 4, 6, 8, 10, 12, 14};</code> the size comes from the list: 7 × 4 = <b>28</b>.</li>
+    <li><code>int A[10] = {2, 4, 6, 8, 10, 12};</code> → indices 6 to 9 are <b>0</b>. Use a constant as the size and in the loop.</li>
+    <li>He practises on <b>onlinegdb.com</b> (choose C or C++) as an alternative to an IDE. Here we use VS Code (section 2).</li>
+  </ul>
+</div>
+
+<h3>Variable-size arrays</h3>
+<p>The video also reads the size from the keyboard: <code>cin &gt;&gt; n; int A[n];</code>. This is a
+<b>variable-length array</b> (allowed in C99; g++ accepts it as an extension). Its drawback: <mark>it cannot be initialised</mark>
+(<code>int A[n] = {2};</code> is a compile error), so it holds <b>garbage</b> until you fill it with a loop or from the keyboard.
+If one of those garbage values happens to be 0, it is still garbage: you did not put it there. That is why the course
+mostly avoids variable-size arrays and uses fixed sizes or heap arrays.</p>
+
+<pre class="code" data-file="vla.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int n;
+    printf("Enter size: ");
+    scanf("%d", &amp;n);
+    int A[n];                      /* variable-length array: no initialiser allowed */
+    for (int i = 0; i &lt; n; i++)    /* so fill it yourself */
+        A[i] = (i + 1) * 2;
+    for (int i = 0; i &lt; n; i++)
+        printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-stdin="5\n">Enter size: <span class="in">5
+</span>2 4 6 8 10 </pre>
+
 <div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
   <ul>
     <li>Reading <code>A[5]</code> in an array of size 5: index 5 is <b>out of bounds</b>. C does not check; you get garbage or a crash.</li>
@@ -147,7 +211,10 @@ It works only where the compiler knows the array size (not on a pointer passed t
 <h2 id="structures">3. Structures</h2>
 <p>A structure groups <b>dissimilar</b> data items related to one thing under one name. Mr. Bari's examples:
 a rectangle (length, breadth), a complex number (real, imaginary), a student (roll, name, dept, address), a playing card
-(face, shape, colour). <mark>Defining a struct uses no memory; declaring a variable of it does.</mark></p>
+(face, shape, colour). A structure is how you make your own <b>user-defined data type</b> from the primitive ones
+(<code>int</code>, <code>float</code>, <code>char</code>…). <mark>Defining a struct uses no memory; declaring a variable of it does.</mark>
+Three steps: <b>definition</b> (what it looks like), <b>declaration</b> (<code>struct Rectangle r;</code>, optionally with
+<b>initialisation</b> <code>= {10, 5}</code>), and <b>access</b> with the dot operator.</p>
 
 <pre class="code" data-file="rect.c">
 #include &lt;stdio.h&gt;
@@ -179,10 +246,26 @@ sizeof(struct Rectangle) = 8</pre>
   <figcaption>Members are stored next to each other in declaration order.</figcaption>
 </figure>
 
+<ul>
+  <li>A variable declared inside <code>main</code> lives in main's stack frame. You can also declare variables
+  <b>with</b> the definition, outside every function: <code>struct Rectangle { int length, breadth; } r1, r2, r3;</code>
+  makes three <b>global</b> variables every function can use.</li>
+  <li>His student example: <code>struct Student { int roll; char name[25]; char dept[10]; char address[50]; };</code>
+  (add phone, email, date of birth as you need). With 4-byte ints <code>sizeof</code> gives <b>92</b> (4 + 25 + 10 + 50 = 89,
+  padded to a multiple of 4). Same idea for an employee or a book.</li>
+  <li>Printing <code>sizeof</code> with <code>%d</code> gives a warning (it is an unsigned long, <code>size_t</code>):
+  he switches to <code>%lu</code>; the exact one is <code>%zu</code>.</li>
+</ul>
+
 <h3>Padding</h3>
-<p>The course example: <code>struct Card { int face; int shape; int color; }</code> takes 12 bytes. But a struct with
-a <code>char</code> and an <code>int</code> is usually <b>8</b> bytes, not 5. The compiler adds <b>padding</b> so each
-<code>int</code> starts at an address that is a multiple of 4 (faster to read). <code>sizeof</code> always tells the truth.</p>
+<p>The course example: <code>struct Card { int face; int shape; int color; }</code> takes 12 bytes. In the demo he adds a
+<code>char x;</code> to the rectangle and expects 4 + 4 + 1 = 9 bytes, but <code>sizeof</code> says <b>12</b>. The compiler adds
+<b>padding</b> so each member and the whole struct line up on multiples of 4: the machine reads 4 bytes at a time, uses 1 and
+ignores 3. A struct with just a <code>char</code> and an <code>int</code> is <b>8</b> bytes, not 5. <code>sizeof</code> always tells the truth.</p>
+<div class="box tip"><span class="box-title">💡 His analogy</span>
+  <p>A pharmacy sells tablets by the <b>strip</b>, not one at a time, because that is easier for them. You may need just one
+  tablet, but you buy the strip. The CPU likewise hands out memory in 4-byte pieces, even when a member uses only one byte.</p>
+</div>
 
 <pre class="code" data-file="cards.c">
 #include &lt;stdio.h&gt;
@@ -216,6 +299,10 @@ int main(void) {
 deck[51] : face 13 shape 3 color 1
 sizeof(struct Card) = 12, sizeof(deck) = 624
 sizeof(struct Mixed) = 8 (1 + 3 padding + 4)</pre>
+<p>On the whiteboard (2-byte ints) one card is 6 bytes and the deck 52 × 6 = <b>312</b> bytes; with real 4-byte ints it is
+624. Face values: 1 = Ace, 2–10, 11 = Jack, 12 = Queen, 13 = King. Instead of a loop you can also <b>initialise</b> an array
+of structures with nested braces, one brace per card: <code>struct Card deck[52] = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}, …};</code>,
+and read a member with <code>deck[0].face</code>.</p>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p><code>typedef struct Rectangle Rectangle;</code> (or <code>typedef struct { ... } Rectangle;</code>) lets C code write
@@ -252,10 +339,29 @@ printf("%d", *p);  // dereferencing: * = "value at" -> 10
   <figcaption>p holds 200 (the address of a). <code>*p</code> follows the arrow and gives 10.</figcaption>
 </figure>
 
+<div class="box tip"><span class="box-title">💡 When to write <code>*</code></span>
+  <p>Write <code>*</code> only at <b>declaration</b> (<code>int *p;</code>) and at <b>dereferencing</b> (<code>*p</code>).
+  Not when you assign an address (<code>p = &amp;a;</code>) and not in pointer arithmetic (<code>p++</code>). In the demo he
+  prints <code>p</code> without the star: he gets an address, the same number as <code>&amp;a</code> (plus a format warning).
+  Data variables hold data; pointers are <b>address variables</b> used to reach data <b>indirectly</b>.</p>
+</div>
+
+<h3>Pointer to an array</h3>
+<p><code>int A[5] = {2, 4, 6, 8, 10}; int *p; p = A;</code>: no <code>&amp;</code>, because the array name already is the
+address of its first element (<code>p = &amp;A[0];</code> is the same). Do <b>not</b> write <code>p = &amp;A;</code> (wrong
+type). After that <code>p[i]</code> works exactly like <code>A[i]</code>: <mark>a pointer to an array can be used like the
+array's name</mark>.</p>
+
 <h3>Heap memory with a pointer</h3>
 <p>In C: <code>p = (int *)malloc(5 * sizeof(int));</code> and later <code>free(p);</code>.
 In C++: <code>p = new int[5];</code> and later <code>delete[] p;</code>. The pointer itself sits on the stack; the
-5 ints sit in the heap.</p>
+5 ints sit in the heap. <code>malloc</code> needs <code>&lt;stdlib.h&gt;</code>, takes the size in <b>bytes</b> (let
+<code>sizeof(int)</code> decide, don't hard-code 2 or 4) and returns a <code>void *</code> (generic pointer), so it is cast to
+<code>(int *)</code>. On the whiteboard he often writes <code>new</code> even in C code because it is shorter; in a real C file
+you must write <code>malloc</code>.</p>
+<p>Every variable you <b>declare</b> is created in the stack frame of its function; only <code>malloc</code>/<code>new</code>
+create memory in the heap. He notes that in tiny practice programs a missing <code>free</code> does no visible harm (the OS
+takes all memory back when the program ends), but in real projects it is crucial, so free it anyway.</p>
 
 <pre class="code" data-file="heap.c">
 #include &lt;stdio.h&gt;
@@ -292,8 +398,9 @@ int main() {
 <pre class="output">10 20 30 40 50</pre>
 
 <p><b>Size of a pointer:</b> every pointer (to <code>int</code>, <code>char</code>, <code>double</code>, a struct…) has the same
-size, because they all hold an address. On today's 64-bit Linux that is <b>8 bytes</b>. (The video says 2 or 4 bytes on
-older compilers.)</p>
+size, because they all hold an address. On today's 64-bit Linux that is <b>8 bytes</b>. In the demo he expects 4, 1, 4, 8…
+and is surprised to see 8 for all of them; older compilers used 4 (the size of an <code>int</code>).
+<mark>The size of a pointer does not depend on its data type.</mark></p>
 
 <pre class="code" data-file="ptrsize.c">
 #include &lt;stdio.h&gt;
@@ -350,6 +457,17 @@ same address</pre>
   <figcaption>A reference takes no new box for data: both names label the same memory.</figcaption>
 </figure>
 
+<ul>
+  <li>Syntax rule: nothing before the name → data variable; <code>*</code> → pointer; <code>&amp;</code> → reference.</li>
+  <li><code>int &amp;r;</code> without an initialiser is a compile error: <i>'r' declared as reference but not initialized</i>.</li>
+  <li>His analogy: your classmate <b>Rajinder</b> gets the nickname <b>Raj</b>. You first pick the person, then give the
+  nickname, and Raj always means that same person.</li>
+  <li>Conceptually a reference uses no memory of its own. How the compiler really implements it (maybe as a hidden
+  pointer) is up to the compiler, but a reference is <b>not</b> a pointer.</li>
+  <li>In <code>main</code> alone it is pointless (you already have <code>a</code>); its real use is <b>parameter passing</b>
+  for small functions (section 8).</li>
+</ul>
+
 <!-- ============================================================ -->
 <h2 id="ptr-struct">6. Pointer to structure</h2>
 <p>With a pointer to a struct, use the <b>arrow</b> operator: <code>p-&gt;length</code> means <code>(*p).length</code>.
@@ -378,13 +496,32 @@ int main(void) {
 <pre class="output">r: 20 x 5
 heap: 15 x 7, area 105</pre>
 <p>C++ version of the heap object: <code>Rectangle *q = new Rectangle;</code> … <code>delete q;</code>.
-This "struct in the heap reached by a pointer" is exactly how every linked-list node is made later.</p>
+This "struct in the heap reached by a pointer" is exactly how every linked-list node is made later.
+He calls <code>r</code> a <b>static</b> object (declared, on the stack) and the heap one a <b>dynamic</b> object.</p>
+<ul>
+  <li>Rule: <b>normal variable → dot</b> (<code>r.length</code>), <b>pointer → arrow</b> (<code>p-&gt;length</code>).
+  <code>p.length</code> is an error: <code>p</code> has no members, it only holds an address.</li>
+  <li>In C++ the word <code>struct</code> can be dropped when declaring (<code>Rectangle r;</code>); in C it is required.</li>
+  <li><code>malloc(sizeof(struct Rectangle))</code> asks for 8 bytes here (two 4-byte ints).</li>
+</ul>
 
 <!-- ============================================================ -->
 <h2 id="functions">7. Functions</h2>
 <p>A function is a named piece of code that does one task. Grouping code into functions is <b>modular</b> (procedural)
 programming. Words to know: <b>prototype</b> (declaration), <b>definition</b>, <b>call</b>; <b>formal</b> parameters (in the
-definition) vs <b>actual</b> parameters (in the call).</p>
+definition) vs <b>actual</b> parameters (in the call).
+<mark>Grouping data is a structure; grouping instructions is a function.</mark></p>
+<p>Writing everything in <code>main</code> is <b>monolithic</b> programming: one huge body that is hard to manage and debug,
+and only one person can work on it. Breaking it into functions is <b>modular / procedural</b> programming (the style of C):</p>
+<ul>
+  <li>each small task can be developed and perfected on its own, and a <b>team</b> can split the functions while a leader
+  integrates them in <code>main</code> (higher productivity);</li>
+  <li><b>reusability</b>: code needed twice is written once and called twice, and functions can be reused in other projects
+  or put in a <b>library</b>.</li>
+</ul>
+<p>The header line <code>int add(int a, int b)</code> is the <b>prototype</b> (also called <b>signature</b> / declaration);
+the body is the <b>definition</b> (elaboration). If a function returns <code>int</code> it must have a <code>return</code>;
+if it returns nothing make it <code>void</code>.</p>
 
 <pre class="code" data-file="add.c">
 #include &lt;stdio.h&gt;
@@ -406,7 +543,12 @@ int add(int a, int b) {         /* definition */
 <pre class="output">sum is 15</pre>
 
 <p>Each call gets its own <b>activation record</b> (stack frame) on the stack with its parameters and locals.
-When the function returns, the frame is removed. Section 3 draws this.</p>
+When the function returns, the frame is removed. Section 3 draws this. Trace from the video: main's frame has
+x = 10, y = 5, z; the call creates add's frame with a = 10, b = 5 (values of the actual parameters are <b>copied</b>), c = 15;
+<code>return c</code> copies 15 into z, add's frame is deleted and control returns to the line of the call.</p>
+<p><mark>A function cannot touch another function's variables directly</mark>: <code>add</code> cannot use x, y, z and
+<code>main</code> cannot use a, b, c. (It can reach them <b>indirectly</b> through pointers, which is the next topic.)
+"Why not just write <code>z = x + y</code> in main?" You could; the function is there to take work off <code>main</code>.</p>
 
 <!-- ============================================================ -->
 <h2 id="params">8. Parameter passing methods</h2>
@@ -438,6 +580,28 @@ int main() {
 by address  : 20 10
 by reference: 10 20</pre>
 <p>(The last line swaps back, because the address version already swapped them.)</p>
+
+<h3>When to use which (his advice)</h3>
+<ul>
+  <li><b>By value:</b> the function only <b>reads</b> the values and <b>returns</b> a result: add two numbers, maximum of
+  n numbers, is a number a palindrome. In his demo <code>a++</code> inside <code>add</code> prints 11, but <code>num1</code>
+  in main is still 10. Swap must <b>not</b> be written this way.</li>
+  <li><b>By address:</b> the function must <b>modify</b> the actual parameters, or must give back <b>more than one</b> result
+  (swap changes two variables), or the parameter is a big structure / object. Through pointers a function reaches another
+  function's variables <b>indirectly</b>. This is the one the course uses most.</li>
+  <li><b>By reference:</b> same effect as by address with the simple syntax of by value: only add <code>&amp;</code> to the
+  formal parameters; the call and the body stay as in call by value.</li>
+</ul>
+
+<div class="box warn"><span class="box-title">⚠️ Use call by reference only for small functions</span>
+  <p>On the whiteboard he explains that <code>x</code> and <code>y</code> are just new names for main's a and b, so swap does
+  not need a frame of its own: the compiler <b>may</b> make it <b>inline</b> and paste swap's machine code into main. The source
+  is modular but the machine code becomes monolithic. That is fine for one- or two-line functions like swap, but not for big
+  functions with loops. In the demo he adds that it all depends on the compiler: it may inline, or implement the references as
+  pointers. That is why C++ still uses call by value and call by address most.</p>
+  <p>The method belongs to each <b>parameter</b>, not to the function: <code>void swap(int &amp;x, int *y)</code> passes x by
+  reference and y by address.</p>
+</div>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 210" role="img" aria-label="Stack frames for call by value and call by address">
@@ -521,6 +685,25 @@ int main(void) {
 <pre class="output">4 8 12 16 20
 1 2 3 4</pre>
 
+<ul>
+  <li>In <code>fun(int A[], int n)</code> the array goes <b>by address</b> and <code>n</code> goes <b>by value</b>: two
+  methods in one call. <code>int A[]</code> and <code>int *A</code> are the same; he prefers <code>[]</code> because it tells
+  the reader "this points to an array", while <code>int *</code> could point to any int.</li>
+  <li>His demo prints <code>sizeof(A)/sizeof(int)</code> inside the function and gets <b>2</b>, not 5: A is a pointer,
+  8 bytes / 4 bytes = 2 (gcc warns about <code>sizeof</code> on an array parameter). In main the same line prints 5.
+  That is why the size is always passed as <code>n</code>.</li>
+  <li>A for-each loop on the parameter fails to compile (<i>'begin' was not declared in this scope</i>): it needs a real array,
+  not a pointer. Use a normal <code>for</code> loop with <code>n</code>.</li>
+  <li>To return an array write the return type as <code>int *</code>. The whiteboard shows <code>int [] fun(int n)</code>,
+  but compilers reject that syntax. Because the array is in the heap, main can use it after <code>fun</code>'s frame is gone
+  (his demo: size 5 prints 1 2 3 4 5, size 7 prints 1 … 7).</li>
+</ul>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>He says arrays can be passed only by address, never by value or by reference. In C++ you <i>can</i> pass an array by
+  reference if the size is part of the type: <code>void f(int (&amp;A)[5])</code>, and then <code>sizeof</code> and
+  for-each work. In practice C++ code uses <code>std::vector&lt;int&gt; &amp;</code> instead.</p>
+</div>
+
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Never return the address of a <b>local</b> array (<code>int A[5]; return A;</code>). The frame is gone after the return,
   so the pointer dangles. Return heap memory (and free it later), as above.</p>
@@ -560,6 +743,16 @@ int main() {
 <pre class="output">area (copy) 55, r.length still 10
 r = 20 x 10
 t.A[0] still 2</pre>
+
+<p>Pick the method by what the function does: <code>area</code> only reads, so by value is right (with
+<code>r1.length++</code> inside, only the copy becomes 11); <code>changeLength</code> modifies, so it needs by address (or by
+reference). <mark>Whenever a structure has to be changed, the course uses call by address</mark> with <code>-&gt;</code>,
+because the base code is C. In the call-by-value demo the function's <code>r</code> and main's <code>r</code> are
+<b>different</b> variables even with the same name (rename one to <code>rect</code> if that confuses you).</p>
+<div class="box tip"><span class="box-title">💡 main is the manager</span>
+  <p>Think of <code>main</code> as a manager with assistants: it knows what has to be done but does not do the work itself;
+  it hands every job (initialise, area, change length) to a function.</p>
+</div>
 
 <p>Returning a struct pointer from a function that creates it in the heap is how the course builds objects in C:</p>
 <pre class="code" data-file="newrect.c">
@@ -603,8 +796,13 @@ int main(void) {
 </pre>
 <pre class="output">Area 50
 Perimeter 30</pre>
+<p>(In the demo he reads length and breadth with <code>cin</code> and still initialises them to 0 first: always initialise
+a variable when you declare it, otherwise it holds garbage and a typo can cause trouble in big programs. The video's
+CodeBlocks/Xcode project mixes <code>printf</code> and <code>cin</code> in one C++ file; here each version is pure C.)</p>
 
 <h3>b) Modular: one function per task</h3>
+<p>Split the program: <b>user interaction</b> (reading input, printing results) stays in <code>main</code>; the
+<b>processing</b> (area, perimeter) moves into functions. Same output, different style.</p>
 <pre class="code" data-file="modular.c">
 #include &lt;stdio.h&gt;
 
@@ -621,6 +819,11 @@ int main(void) {
 Perimeter 30</pre>
 
 <h3>c) Structure + functions (the C style used in all later sections)</h3>
+<p>Length and breadth together define one rectangle, so put them in a box (a struct) and pass the whole box.
+<code>main</code> has no work of its own any more: it only calls functions. Functions that modify the rectangle
+(<code>initialise</code>, <code>changeLength</code>) take it <b>by address</b>; functions that only read it (<code>area</code>)
+take it <b>by value</b>. Mr. Bari calls this <mark>the highest level of programming you can do in C</mark>: a structure plus
+all the functions for it. It leads straight to object orientation.</p>
 <pre class="code" data-file="structfun.c">
 #include &lt;stdio.h&gt;
 
@@ -647,6 +850,18 @@ New area 100</pre>
 <h3>d) Object-oriented: a C++ class</h3>
 <p>Move the functions <b>inside</b> the struct, drop the struct parameter (the object is implied: <code>this</code>),
 make data <code>private</code> and functions <code>public</code>, and replace <code>initialise</code> with a <b>constructor</b>.</p>
+<ol>
+  <li>The functions work only for the rectangle, so why keep them outside? Move the closing <code>}</code> of the struct
+  below them. They no longer need the <code>struct Rectangle r</code> parameter: length and breadth are directly accessible.</li>
+  <li>Calls change from <code>area(r)</code> to <code>r.area()</code>. This already compiles: a C++ <code>struct</code> may
+  contain functions.</li>
+  <li>Change <code>struct</code> to <code>class</code>: now everything is <b>private by default</b> and calls fail with
+  "<i>… is private</i>", so add <code>public:</code> for the functions. (struct = public by default, class = private by
+  default; otherwise they are the same.) Brace initialisation <code>Rectangle r = {0, 0};</code> also stops working once the
+  data is private.</li>
+  <li>We want to initialise at the moment of declaration, like <code>int x = 10;</code>. Rename <code>initialise</code> to the
+  class name and drop its return type: it is now a <b>constructor</b>, called automatically: <code>Rectangle r(10, 5);</code></li>
+</ol>
 <pre class="code" data-file="rectclass.cpp">
 #include &lt;iostream&gt;
 using namespace std;
@@ -694,6 +909,14 @@ destructor</pre>
   <p>The course often declares functions inside the class and defines them outside with the <b>scope resolution</b>
   operator: <code>int Rectangle::area() { return length * breadth; }</code>. Same meaning, cleaner class.</p>
 </div>
+<p>He writes "extra" members (both constructors, <code>setBreadth</code>, <code>getBreadth</code>…) even when this program
+does not use them: a class should be <b>complete</b> so it can be reused in any program. The destructor is called
+automatically when the object goes out of scope (end of <code>main</code>); here it only prints a message, but it is where
+heap memory allocated by the constructor is released. (The whiteboard default constructor sets 1 × 1, the demo sets 0 × 0;
+either is fine.)</p>
+<p>How the course uses this: most lessons are written in C style as <b>functions</b> (which is also valid C++), and at the
+end of a topic (arrays, linked list, …) the same code is turned into a <b>C++ class</b>, sometimes by conversion like this,
+sometimes written fresh.</p>
 
 <!-- ============================================================ -->
 <h2 id="templates">12. Template classes</h2>
@@ -734,6 +957,22 @@ int main() {
 </pre>
 <pre class="output">int  : 15 5
 float: 2.75 0.25</pre>
+
+<ul>
+  <li><b><code>this</code></b> is a pointer to the <b>current object</b> (the one the function is called on: <code>ar</code>,
+  then <code>ar2</code>…). The parameters have the same names as the members, so plain <code>a = a;</code> would assign the
+  parameter to itself; <code>this-&gt;a = a;</code> stores the parameter in the member.</li>
+  <li>The <code>template</code> line covers only the class body. Each member defined outside needs its own
+  <code>template &lt;class T&gt;</code>, and the class name gets the argument: <code>Arithmetic&lt;T&gt;::add</code>.</li>
+  <li>Don't blindly turn every <code>int</code> into <code>T</code>: change only what holds the generic data (members,
+  parameters, return values, a local like <code>c</code> that stores <code>a + b</code>). Counters and sizes stay <code>int</code>.</li>
+  <li>His advice: first write and test the class for <code>int</code>, then convert it to a template. Any new error then comes
+  from the template change and is easy to find.</li>
+  <li>With <code>Arithmetic&lt;int&gt;</code> every <code>T</code> becomes <code>int</code>; with <code>&lt;float&gt;</code> it
+  becomes <code>float</code> (his demo: 10.99 and 5.44 give 16.43 and 5.55). With <code>char</code>, <code>'A' + 'B'</code> =
+  65 + 66 = 131 does not fit in a signed char (max 127), so <code>(int)</code> of the result prints <b>−125</b> (overflow), and
+  <code>'A' - 'B'</code> gives −1.</li>
+</ul>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p>The whole C++ STL is templates: <code>vector&lt;int&gt;</code>, <code>stack&lt;char&gt;</code>, <code>map&lt;string,int&gt;</code>.
@@ -892,6 +1131,18 @@ max x</pre>
   <p class="q">Heap memory from <code>new int[10]</code> must be released with …</p>
   <ol class="opts"><li><code>free(p)</code></li><li><code>delete p</code></li><li data-correct><code>delete[] p</code></li><li>Nothing, it is freed at the end of the function</li></ol>
   <p class="why"><code>new[]</code> pairs with <code>delete[]</code>. Heap memory is never freed automatically when a function ends.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">On 64-bit Linux, <code>void fun(int A[]) { printf("%zu", sizeof(A) / sizeof(int)); }</code> is called with an
+  array of 5 ints. What is printed?</p>
+  <ol class="opts"><li>5</li><li>20</li><li data-correct>2</li><li>1</li></ol>
+  <p class="why">Inside the function A is a pointer: 8 bytes / 4 bytes = 2. That is why the size is passed separately (as in his demo).</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>struct R { int length; int breadth; char x; };</code> What does <code>sizeof(struct R)</code> give with gcc?</p>
+  <ol class="opts"><li>9</li><li>10</li><li data-correct>12</li><li>16</li></ol>
+  <p class="why">Padding: the struct is rounded up to a multiple of 4, so 4 + 4 + 1 + 3 unused bytes = 12.</p>
 </div>
 
 <section class="summary">
