@@ -1253,7 +1253,13 @@ H[15] = 3. Second, independent loop over H prints every <code>H[i] &gt; 1</code>
 loops → n + n = 2n → O(n) (loops one after another add; a loop inside a loop multiplies to n²). His note on "n": H
 (21) is bigger than A (10), but whether you call it n, 2n or k·n it is still <b>linear</b>.</p>
 <h3>Unsorted array — without extra space</h3>
-<p>For each <code>i</code>, count matches in <code>i+1…n−1</code>; mark the found copies as <code>−1</code> so they are not counted again. O(n²).</p>
+<p>For each <code>i</code>, count matches in <code>i+1…n−1</code>; mark the found copies as <code>−1</code> so they are not counted again. O(n²).
+Sir's example <code>8 3 6 4 6 5 6 8 2 7</code>: for 8, count starts at 1, j finds the second 8 → count 2, mark it −1; for 6,
+two more 6s → count 3. Skip any <code>A[i] == −1</code> — otherwise the later 6 would be reported again ("6 appears 2
+times"). Comparisons (n−1) + (n−2) + … + 1 = n(n−1)/2 → <b>O(n²)</b>. (Marking with −1 assumes the data has no −1 and it
+changes the array.) <b>With hashing</b> the unsorted case is also O(n): H of size max+1 (here 0…8), one pass to count,
+one pass to read — H[i] &gt; 0 means present, H[i] &gt; 1 means duplicated (6 → 3, 8 → 2). Linear + linear is still
+linear.</p>
 
 <pre class="code" data-file="duplicates.c">
 #include &lt;stdio.h&gt;
@@ -1305,13 +1311,24 @@ Unsorted, O(n^2)  : 8 x2 6 x3</pre>
 <!-- ============================================================ -->
 <h2 id="pairsum">16. Student challenge: pair with sum K</h2>
 <h3>Unsorted — brute force O(n²)</h3>
-<p>For each <code>i</code>, check every <code>j &gt; i</code> for <code>A[i] + A[j] == K</code>.</p>
+<p>For each <code>i</code>, check every <code>j &gt; i</code> for <code>A[i] + A[j] == K</code>. Sir's example (unique elements)
+<code>6 3 8 10 16 7 5 2 9 14</code>, K = 10 → pairs <b>3+7</b> and <b>8+2</b>. Only look forward: earlier elements were already
+paired with everything. Comparisons (n−1)+(n−2)+…+1 = n(n−1)/2 → <b>quadratic</b>. His note: why count the inner
+<code>for</code> here as n but the inner <code>while</code> of "count duplicates" as negligible? There is no formula — you decide
+from understanding the procedure; it comes with practice. If the list has duplicates, remove them first.</p>
 <h3>Unsorted — hashing O(n)</h3>
 <p>Scan once. For each <code>A[i]</code>, if <code>H[K − A[i]]</code> is already set, we found a pair. Then set <code>H[A[i]] = 1</code>.
-(Assumes non-negative values smaller than the table size.)</p>
+(Assumes non-negative values smaller than the table size.)
+Trace with H[0…16] (16 = largest): 6 → H[4]? no, mark 6; 3 → H[7]? no; 8 → H[2]? no; 10 → H[0]? no; 16 → −6 out of range;
+7 → H[3] = 1 → <b>3+7</b>; 5 → H[5]? no; 2 → H[8] = 1 → <b>8+2</b>; … One scan → O(n), but more space. Sir's rule:
+<mark>time–space trade-off</mark> — save space and time grows, save time and space grows.</p>
 <h3>Sorted — two pointers O(n)</h3>
 <p><code>i = 0</code>, <code>j = n−1</code>. If <code>A[i] + A[j] == K</code> → print, i++, j--. If the sum is bigger than K → j-- (need smaller).
-If smaller → i++ (need bigger). Stop when <code>i ≥ j</code>.</p>
+If smaller → i++ (need bigger). Stop when <code>i ≥ j</code>.
+Idea: in a pair one number is small (left side) and one large (right side), so scan from both ends. Sir's trace,
+<code>1 3 4 5 6 8 9 10 12 14</code>, K = 10: 1+14, 1+12, 1+10 too big → j-- each time; 1+9 = 10 ✔ (i++, j--); 3+8 = 11 → j--;
+3+6 = 9 → i++; 4+6 = 10 ✔; now i and j meet → stop. Each element is visited once → <b>O(n)</b>, no extra space.
+He uses a <code>while</code> loop: a <code>for (i=0, j=n−1; i&lt;j; )</code> works too, but an empty update part confuses the reader.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 640 110" role="img" aria-label="Two pointers on sorted array for pair sum">
@@ -1378,6 +1395,12 @@ than max, update max. The <code>else</code> saves a comparison when the first te
   <li>Worst case (array increasing): both tests every time → 2(n−1) comparisons.</li>
   <li>Either way <span class="cx good">O(n)</span> with one scan.</li>
 </ul>
+<p>Sir's trace: <code>5 8 3 9 6 2 10 7 -1 4</code> → min = max = 5; 8 → max 8; 3 → min 3 (no need to test max: a number
+smaller than min cannot be bigger than max); 9 → max 9; 6 neither; 2 → min 2; 10 → max 10; 7 neither; −1 → min −1;
+4 neither → <b>min −1, max 10</b>. His lesson: <mark>case ≠ time</mark> — best case (decreasing list) and worst case
+(increasing list) are both O(n) in time, yet the exact number of comparisons differs (n−1 vs 2(n−1)). Counting
+comparisons or data movements is another kind of analysis. His exercise: debug it once with a decreasing and once with
+an increasing array and count the comparisons.</p>
 <pre class="code" data-file="maxmin.c">
 #include &lt;stdio.h&gt;
 
@@ -1495,6 +1518,9 @@ int main() {
 </table>
 
 <h2 id="quiz">📝 Quiz</h2>
+<p>From Sir's quiz-solutions video: reversing A[1..k], then A[k+1..n], then A[1..n] = <b>left rotate k times</b> (1…7, k = 3
+→ 4 5 6 7 1 2 3); frequencies of 500 marks in 0…100 that are &gt; 50 need an array of just <b>50</b> places (51…100);
+pair with <i>difference</i> s in a sorted array: i = 0, j = 1 — difference too small → j++, too big → i++.</p>
 <div class="quiz-tools"></div>
 <div class="quiz">
   <p class="q">Array s[1..n] and reverse(s,i,j) reverses positions i..j. What does <code>reverse(s,1,k); reverse(s,k+1,n); reverse(s,1,n);</code> do? (course quiz)</p>
