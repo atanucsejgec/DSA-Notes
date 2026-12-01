@@ -48,7 +48,9 @@ gcc -Wall main.c -o main
 <p>A matrix is <b>sparse</b> when <mark>the number of non-zero elements is much smaller than the number of zero elements</mark>.
 Example: a 5 × 6 matrix has 30 cells. If only 6 of them are non-zero, storing 30 integers is a waste of 24 integers.
 Sparse matrices are common: a road map (city × city distances, most pairs have no direct road), a student × course
-marks table, a graph's adjacency matrix, a word × document table in search engines.</p>
+marks table, a graph's adjacency matrix, a word × document table in search engines.
+The instructor's own motivation: <b>statistical or survey data</b> stored as a matrix often has lots of zeros, and keeping
+them wastes both <b>space</b> and <b>processing time</b>.</p>
 
 <p>The idea: <b>store only the non-zero elements</b>, and with each one store <b>where</b> it is (its row and its column).
 The course shows two methods.</p>
@@ -169,6 +171,17 @@ with 2000 non-zeros: dense = 10,00,000 ints, 3-column = 6,003 ints.</p>
   <figcaption>CSR of the same matrix. IA is a running count: row 3 has IA[2] = IA[3] = 3, so it has no values.</figcaption>
 </figure>
 
+<div class="box tip"><span class="box-title">🎬 The lecture's example</span>
+  <p>The video uses an <b>8 × 9</b> matrix with only <b>8</b> non-zeros (3, 8, 10, 4, 2, 6, 9, 5 in row-major order; e.g. 3 is at
+  row 1, column 8 and 8 is at row 2, column 3). The coordinate list is also called the <b>three-column representation</b>,
+  and the header row (8, 9, 8) is the row he leaves blank at first and fills in at the end.
+  For CSR he stresses: <b>keep the values in the same order they appear</b> (row by row); the row array starts with 0 and each
+  entry is "this row's count + the previous entry", so it has <code>m + 1</code> = 9 entries.
+  His space count (assuming a 2-byte <code>int</code>, as in the course): dense = 8 × 9 = 72 ints = <b>144 bytes</b>;
+  CSR = 8 + 8 + 9 = 25 ints = <b>50 bytes</b>, roughly a third of the space. On gcc today an <code>int</code> is 4 bytes
+  (288 vs 100 bytes), but the ratio is the same.</p>
+</div>
+
 <p>Space of CSR = <code>num + num + (m+1)</code> = <code>2·num + m + 1</code> integers (here 2·6 + 6 = 18). CSR is also very fast
 for "give me all values of row r" and for matrix × vector multiplication, which is why real libraries use it.</p>
 
@@ -197,6 +210,10 @@ At each step compare the <b>positions</b> of <code>A[i]</code> and <code>B[j]</c
 </ol>
 <p>Finally the header of C is <code>m, n, k</code> (k = number of elements written). We first allocate space for
 <code>num1 + num2</code> elements, the worst case (no common positions).</p>
+<p><b>Lecture's example:</b> A and B are both 5 × 6; A has 5 non-zeros (6, 7, 2, 5, 4) and B has 6 (3, 5, 2, 7, 9, 8).
+Adding by hand first, he gets 9 non-zeros in C (for example 7 + 3 = 10 where both have a value in the same cell).
+The array for C needs at most 5 + 6 = <b>11</b> slots (if no positions match); he takes 9 on the board only because he already
+knows the answer, and fills C's header (5, 6, count) after the merge is finished. The trace below uses this page's own numbers.</p>
 
 <h3>Worked trace</h3>
 <p>A (5 × 6, 5 non-zeros) and B (5 × 6, 6 non-zeros). Each element is written as <code>(row,col)=value</code>.</p>
@@ -348,8 +365,19 @@ int main(void) {
 <div class="box warn"><span class="box-title">⚠️ Watch out</span>
   <p>The course code checks <code>s.ele[k].i == i</code> without <code>k &lt; s.num</code>. After the last element is printed,
   <code>k == num</code> and <code>s.ele[k]</code> reads <b>past the end</b> of the array (undefined behaviour; it usually "works"
-  by luck). Always add the guard <code>k &lt; s.num</code>. Also the course loops from 0 while entering 1-based rows; pick one
-  convention (here: 1-based, like the lecture's tables) and use it everywhere.</p>
+  by luck). Always add the guard <code>k &lt; s.num</code>. Also the course's code loops from 0 (and he types 0-based rows and columns in the demo), while his whiteboard tables
+  count from 1; pick one convention (here: 1-based, like the tables) and use it everywhere.</p>
+</div>
+
+<div class="box tip"><span class="box-title">🎬 From the coding video</span>
+  <ul>
+    <li><code>create</code> takes the struct <b>by address</b> (<code>struct Sparse *s</code>, so <code>s-&gt;m</code>) because it fills it;
+      <code>display</code> takes it <b>by value</b> (<code>struct Sparse s</code>, so <code>s.m</code>) because it only reads it.</li>
+    <li>His first compile failed twice: he wrote <code>sizeof(element)</code> instead of <code>sizeof(struct Element)</code>, and he used
+      <code>s-&gt;m</code> inside <code>display</code>, where <code>s</code> is not a pointer ("m is not a member…"). Arrow for pointers, dot for values.</li>
+    <li>His demo run: dimensions 5 × 5, 5 non-zeros, all <b>1</b> in the first column, typed with <b>0-based</b> indices
+      (<code>0 0 1</code>, <code>1 0 1</code>, … <code>4 0 1</code>), because his loops start at 0. This page's code is 1-based, so type <code>1 1 1</code> … <code>5 1 1</code> instead.</li>
+  </ul>
 </div>
 
 <p>Complexity: create <span class="cx good">O(num)</span>, display <span class="cx">O(m·n)</span> (it must print every cell).</p>
@@ -464,6 +492,26 @@ Sum matrix (8 non-zero)
 <p>Input format here: first line <code>m n num</code>, then <code>num</code> lines of <code>row col value</code> (prompts removed so
 you can use <code>./main &lt; input.txt</code>).</p>
 
+<div class="box tip"><span class="box-title">🎬 How the lecture builds <code>add</code></span>
+  <ul>
+    <li>It takes <b>pointers</b> <code>s1</code>, <code>s2</code> (the matrices live in <code>main</code>) and checks the <b>failure case first</b>:
+      if rows or columns do not match, stop (return 0 / <code>NULL</code>).</li>
+    <li>The sum is created <b>in the heap</b> so it outlives the function and can be used anywhere through the returned pointer.
+      Its dimensions are copied from <code>s1</code> (or <code>s2</code>); its element array gets size <code>s1-&gt;num + s2-&gt;num</code>
+      (6 + 6 = <b>12</b> in his 4 × 5 example). "Extra unused space is no problem."</li>
+    <li>Equal cell: copy <code>s1</code>'s element (row, column and value) with <code>i++</code>, then do
+      <code>sum-&gt;ele[k++].x += s2-&gt;ele[j++].x</code>.</li>
+    <li>His board trace (4 × 5, 6 non-zeros each, e.g. (1,3)=3 and (4,2)=6 in the first): <code>(1,5)=2</code> of s2 is copied because its
+      row 1 is smaller than s1's row 2; at row 2 column 1 beats column 2; then both have <code>(2,5)</code>, so 7 + 6 = <b>13</b>.</li>
+    <li>At the end, <code>sum-&gt;num = k</code>. The board version shows only the main <code>while</code>; in the coding video he adds the two
+      "copy the rest" loops (<code>for (; i &lt; s1-&gt;num; i++) sum-&gt;ele[k++] = s1-&gt;ele[i];</code> and the same for <code>j</code>).</li>
+    <li>In code he takes <code>s1</code>, <code>s2</code> by address even though <code>add</code> does not change them (it avoids copying), and in
+      <code>main</code> the result is a pointer <code>s3</code>, so it is shown with <code>display(*s3)</code> (dereference, then pass by value).</li>
+    <li>His demo runs (5 × 5, 0-based input): <b>diagonal of 1s + first column of 2s</b> gives 3 at (0,0) and every other value copied
+      unchanged (no other common cells); <b>diagonal of 1s + diagonal of 5s</b> gives a diagonal of 6s (every cell is common).</li>
+  </ul>
+</div>
+
 <div class="box tip"><span class="box-title">💡 Why the merge is correct</span>
   <p>Think of each element's position as one number: <code>key = (row − 1) · n + col</code>. Row-major order means the keys
   are sorted. The two-level comparison (row first, then column) is just comparing these keys. So the add is the
@@ -483,6 +531,26 @@ you can use <code>./main &lt; input.txt</code>).</p>
 operator cannot be a member of <code>Sparse</code>. It must be a global function. Making it a <code>friend</code> lets it read
 the private members <code>m</code>, <code>n</code>, <code>num</code>, <code>ele</code>. It returns the stream by reference so that
 chaining like <code>cout &lt;&lt; a &lt;&lt; b</code> works.</p>
+
+<div class="box tip"><span class="box-title">🎬 How the video builds the class</span>
+  <ul>
+    <li><code>class Element</code> has everything <b>public</b> (i, j, x), so <code>Sparse</code> can use it directly; <code>class Sparse</code>
+      keeps <code>m</code>, <code>n</code>, <code>num</code>, <code>ele</code> <b>private</b>.</li>
+    <li>Only a <b>parameterized constructor</b> <code>Sparse(int m, int n, int num)</code> (uses <code>this-&gt;m = m</code> because the names
+      are the same, then <code>ele = new Element[num]</code>). No default constructor, because there are no sensible default dimensions.
+      The <b>destructor</b> does <code>delete[] ele</code>.</li>
+    <li>Unlike C's <code>create</code>, the dimensions come from the constructor (<code>Sparse s1(5, 5, 5);</code> in <code>main</code>), so a
+      separate member <code>read()</code> only reads the non-zero elements, and a member <code>display()</code> prints the full matrix.
+      All functions are written inside the class (no <code>::</code>). His first test: a 5 × 5 diagonal of 1s.</li>
+    <li>Then he converts <code>read</code> → <code>friend istream &amp;operator&gt;&gt;</code> and <code>display</code> → <code>friend ostream &amp;operator&lt;&lt;</code>:
+      the bodies stay the same, members just get the <code>s.</code> prefix, and no <code>Sparse::</code> is needed because friends are global.
+      His first compile failed because he forgot <code>return is;</code> and <code>return os;</code> (they return the stream by reference).
+      Same input, same output: only the style changed, and <code>main</code> now reads like <code>cin &gt;&gt; s1; cout &lt;&lt; s1;</code>.</li>
+    <li><code>add</code> becomes a <b>member</b> <code>Sparse operator+(Sparse &amp;s)</code> (one matrix is <code>*this</code>, the other the parameter),
+      defined outside the class with <code>Sparse::</code>, with the same merge logic and the same dimension check first.
+      Demo: diagonal of 1s + first row of 5s (0-based) → 6 at (0,0), the rest copied.</li>
+  </ul>
+</div>
 
 <pre class="code" data-file="main.cpp">
 #include &lt;iostream&gt;
@@ -605,7 +673,10 @@ Sum matrix
 <div class="box warn"><span class="box-title">⚠️ The hidden double-free</span>
   <p>The class owns a heap array, and <code>operator+</code> returns a <code>Sparse</code> by value. With only the default
   (shallow) copy constructor, two objects could share one <code>ele</code> array and both destructors would
-  <code>delete[]</code> it. The course code gets away with it because the compiler elides the copy. Here we add a
+  <code>delete[]</code> it. The course code avoids the crash by accident: it builds the sum <b>in the heap</b>
+  (<code>Sparse *sum = new Sparse(m, n, num + s.num)</code>, so it writes <code>sum-&gt;ele[k++]</code>) and ends with
+  <code>return *sum;</code>. The returned copy shares <code>ele</code> with that heap object, which is never deleted, so its
+  destructor never runs: no double free, but a <b>memory leak</b> on every <code>+</code>. Here we build the sum as a local object, add a
   <b>deep copy constructor</b> and delete the assignment operator (rule of three). In modern C++ you would just use
   <code>std::vector&lt;Element&gt;</code> and none of this is needed.</p>
 </div>
@@ -655,6 +726,18 @@ struct Poly {
   <figcaption>Each term is a (coeff, exp) pair. The constant 7 is 7x⁰, so its exponent is 0.</figcaption>
 </figure>
 
+<div class="box tip"><span class="box-title">🎬 From the lecture</span>
+  <ul>
+    <li>This is a <b>univariate</b> polynomial (one variable x). Programs need it to <b>evaluate</b> p(x) for a given x and to <b>add</b>,
+      subtract or multiply polynomials.</li>
+    <li>A term with no written coefficient has coefficient <b>1</b>; a term with no x has exponent <b>0</b>.
+      The coefficient may be <code>int</code>, <code>float</code> or <code>double</code> as needed; the exponent is always an <code>int</code>.</li>
+    <li>Creating it: read <code>p.n</code> (here 5), allocate the term array of size <code>p.n</code> in the heap (on the board he writes
+      <code>p.t = new Term[p.n]</code>; in C use <code>malloc</code>), then a loop prints "term number <code>i + 1</code>" (so the user sees
+      1, 2, 3 … instead of 0, 1, 2 …) and reads <code>&amp;p.t[i].coeff</code> and <code>&amp;p.t[i].exp</code>. His struct names the array <code>t</code>; this page calls it <code>terms</code>.</li>
+  </ul>
+</div>
+
 <!-- ============================================================ -->
 <h2 id="poly-eval">8. Polynomial evaluation</h2>
 <p>To evaluate <code>p(x)</code> for a given <code>x</code>, add <code>coeff × x^exp</code> for every term:</p>
@@ -669,6 +752,8 @@ int evaluate(struct Poly p, int x) {
 <p>Example: <code>p(2) = 3·32 + 2·16 + 5·4 + 2·2 + 7 = 96 + 32 + 20 + 4 + 7 = 159</code>.
 Cost: <code>n</code> terms, each power costs up to <code>exp</code> multiplications if done with a loop, so
 <span class="cx">O(n · d)</span> where d is the degree (or <span class="cx">O(n log d)</span> with fast power).</p>
+<p><b>In the lecture:</b> one loop over the terms, <code>sum = sum + p.t[i].coeff * pow(x, p.t[i].exp)</code>, with <code>sum</code>
+starting at 0: "raise x to this power, multiply with the coefficient, and go on adding the terms".</p>
 
 <div class="box warn"><span class="box-title">⚠️ pow() and integers</span>
   <p>The course uses <code>pow(x, exp)</code> from <code>&lt;math.h&gt;</code>. It returns a <code>double</code>; for large values the result
@@ -693,13 +778,18 @@ Cost: <code>n</code> terms, each power costs up to <code>exp</code> multiplicati
   <li>Equal → one term with that exponent and <code>coeff = p1[i].coeff + p2[j].coeff</code>; <code>i++, j++</code>.</li>
   <li>Copy the leftovers of whichever polynomial is not finished. Result size = <code>k</code>.</li>
 </ul>
+<p><b>The lecture's example:</b> <code>p1 = 5x⁴ + 2x² + 5</code> (3 terms) and <code>p2 = 6x⁴ + 5x³ + 9x² + 2x + 3</code> (5 terms).
+The sum can have at most 3 + 5 = <b>8</b> terms (if no power is common), so allocate <code>p1.n + p2.n</code>; here only 5 are used.
+Because the number of result terms is unknown, the loop is a <code>while (i &lt; p1.n &amp;&amp; j &lt; p2.n)</code>, not a <code>for</code>.
+Copying a whole term is one struct assignment (<code>p3.t[k++] = p1.t[i++]</code>, C copies all members); for equal powers he writes
+the exponent first, then <code>p3.t[k++].coeff = p1.t[i++].coeff + p2.t[j++].coeff</code>.</p>
 <table>
   <tr><th>Step</th><th>p1[i]</th><th>p2[j]</th><th>Action</th><th>sum so far</th></tr>
   <tr><td>1</td><td>5x⁴</td><td>6x⁴</td><td>equal exp → 11x⁴</td><td>11x⁴</td></tr>
   <tr><td>2</td><td>2x²</td><td>5x³</td><td>3 &gt; 2 → copy p2</td><td>11x⁴ + 5x³</td></tr>
-  <tr><td>3</td><td>2x²</td><td>7x</td><td>2 &gt; 1 → copy p1</td><td>… + 2x²</td></tr>
-  <tr><td>4</td><td>5</td><td>7x</td><td>1 &gt; 0 → copy p2</td><td>… + 7x</td></tr>
-  <tr><td>5</td><td>5</td><td>3</td><td>equal exp → 8</td><td>11x⁴ + 5x³ + 2x² + 7x + 8</td></tr>
+  <tr><td>3</td><td>2x²</td><td>9x²</td><td>equal exp → 2 + 9 = 11x²</td><td>… + 11x²</td></tr>
+  <tr><td>4</td><td>5</td><td>2x</td><td>1 &gt; 0 → copy p2</td><td>… + 2x</td></tr>
+  <tr><td>5</td><td>5</td><td>3</td><td>equal exp → 5 + 3 = 8</td><td>11x⁴ + 5x³ + 11x² + 2x + 8</td></tr>
 </table>
 <p>Time <span class="cx good">O(n1 + n2)</span>. Switch the visualiser above to "Polynomials" to watch this trace.</p>
 
@@ -781,22 +871,38 @@ int main(void) {
     return 0;
 }
 </pre>
-<pre class="output" data-open data-stdin="3\n5 4\n2 2\n5 0\n4\n6 4\n5 3\n7 1\n3 0\n">Number of terms? <span class="in">3
+<pre class="output" data-open data-stdin="3\n5 4\n2 2\n5 0\n5\n6 4\n5 3\n9 2\n2 1\n3 0\n">Number of terms? <span class="in">3
 </span>Enter terms (coeff exp), highest power first:
 <span class="in">5 4
 2 2
 5 0
-</span>Number of terms? <span class="in">4
+</span>Number of terms? <span class="in">5
 </span>Enter terms (coeff exp), highest power first:
 <span class="in">6 4
 5 3
-7 1
+9 2
+2 1
 3 0
 </span>p1 = 5x^4 + 2x^2 + 5
-p2 = 6x^4 + 5x^3 + 7x + 3
-p1 + p2 = 11x^4 + 5x^3 + 2x^2 + 7x + 8
-p1(2) = 93, p2(2) = 153, sum(2) = 246</pre>
-<p>Check: <code>p1(2) + p2(2) = 93 + 153 = 246 = sum(2)</code> ✓.</p>
+p2 = 6x^4 + 5x^3 + 9x^2 + 2x + 3
+p1 + p2 = 11x^4 + 5x^3 + 11x^2 + 2x + 8
+p1(2) = 93, p2(2) = 179, sum(2) = 272</pre>
+<p>Check: <code>p1(2) + p2(2) = 93 + 179 = 272 = sum(2)</code> ✓. (Input = the lecture's two polynomials.)</p>
+
+<div class="box tip"><span class="box-title">🎬 From the coding video</span>
+  <ul>
+    <li>Same shape as the sparse program: <code>create(struct Poly *p)</code> by address (reads <code>n</code>, <code>malloc</code>s
+      <code>n * sizeof(struct Term)</code>, reads coeff and exp for each term), <code>display(struct Poly p)</code> by value, and
+      <code>add</code> returns a pointer to a sum made in the heap with room for <code>p1-&gt;n + p2-&gt;n</code> terms, then the
+      <code>while</code> merge, the two "copy the rest" loops and <code>sum-&gt;n = k</code>. In <code>main</code>: <code>p3 = add(&amp;p1, &amp;p2)</code>, shown with <code>display(*p3)</code>.</li>
+    <li>His display prints every term as <code>coeff x exp +</code>, so <code>2x^3 + 5x^2 + 3x + 4</code> comes out like
+      <code>2x3+5x2+3x1+4x0+</code> (the x is the variable, not multiplication). The program above prints <code>x^</code>, drops
+      <code>x^1</code>/<code>x^0</code> and the last <code>+</code>.</li>
+    <li>His test runs: <code>x⁵ + x³ + x</code> plus <code>x⁴ + x² + 1</code> → all powers 5 … 0, nothing common;
+      <code>x³ + x² + x</code> plus <code>5x² + 5x + 5</code> → <code>x³ + 6x² + 6x + 5</code> (powers 2 and 1 are common, so 1 + 5 = 6).</li>
+    <li>The video's program does not call <code>evaluate</code>; it is added here (with an integer <code>ipow</code>) so you can test section 8 too.</li>
+  </ul>
+</div>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <ul>
@@ -1055,7 +1161,7 @@ int main() {
     },
     poly: {
       a: [[5,4],[2,2],[5,0]],
-      b: [[6,4],[5,3],[7,1],[3,0]],
+      b: [[6,4],[5,3],[9,2],[2,1],[3,0]],
       key: (e) => e[1],                       // exponent, bigger first
       first: (ka, kb) => ka > kb,
       label: (e) => e[1] === 0 ? 'x⁰' : 'x^' + e[1],
@@ -1087,7 +1193,7 @@ int main() {
     draw();
     log.textContent = modeSel.value === 'sparse'
       ? 'A and B are 5×6 in 3-column form (row-major). Press Step.'
-      : 'p1 = 5x⁴ + 2x² + 5, p2 = 6x⁴ + 5x³ + 7x + 3 (decreasing exponents). Press Step.';
+      : 'p1 = 5x⁴ + 2x² + 5, p2 = 6x⁴ + 5x³ + 9x² + 2x + 3 (decreasing exponents). Press Step.';
   }
   function step() {
     if (i >= d.a.length && j >= d.b.length) {

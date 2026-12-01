@@ -56,8 +56,8 @@ Markup the app enhances:
 ## Progress
 - 2026-12-01: site built and live (https://atanu.tech/DSA-Notes/). All 23 sections written from course PDFs/code/quizzes
   (transcripts did not exist yet), 250+ programs verified by the checker.
-- Checked against the video transcripts the same evening: all sections except s09 and s10.
-- **Still to check against transcripts**: s09 (course 10, Sparse matrix & polynomial) and s10 (course 11, Linked list, 57 videos).
+- Checked against the video transcripts the same evening: all sections except s10.
+- **Still to check against transcripts**: s10 (course 11, Linked list, 57 videos).
   Transcribe first if `transcripts/sNN` is incomplete (compare with the number of .mp4 files), then for each page: read every
   transcript, add the instructor's examples/traces/warnings, fix what disagrees, keep the checker passing.
 - Known small doubts: s04 Hanoi legend (he says 16 golden discs, page says 64); s17 last red-black deletion row
