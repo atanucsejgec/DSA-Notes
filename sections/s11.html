@@ -43,7 +43,11 @@ This short section is a "student challenge" set: it is great practice for the po
 In the linked method we make an <b>array of m pointers</b>, one per row. <code>A[i]</code> points to a linked list of the non-zero elements of row i.
 Each node stores <code>col</code>, <code>val</code> and <code>next</code>. The row number is not stored: it is the index in the array.</p>
 
-<p>Example 5×6 matrix (Bari's style):</p>
+<p>In the video Bari uses a 5×6 matrix (5 rows, 6 columns) with just 7 non-zeros: 8, 7, 5, 9, 3, 6, 4.
+Row 0 has 8 at column 4, row 1 has 7 at column 3, row 2 has two non-zeros at columns 0 and 4, and so on.
+For every non-zero we must know its row, its column and the value, so the same matrix can be <b>regenerated</b> from the structure.
+Since the array index already gives the row, it is an <b>array of linked lists</b>: <code>struct Node *A[m]</code>, one list per row.</p>
+<p>Example 5×6 matrix used on this page (same idea, values placed a little differently):</p>
 <table>
   <tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
   <tr><th>0</th><td>0</td><td>0</td><td>0</td><td>8</td><td>0</td><td>0</td></tr>
@@ -109,6 +113,23 @@ struct Node *A[5];      // or: struct Node **A = malloc(m * sizeof(struct Node *
 If <code>p</code> is not NULL and <code>j == p-&gt;col</code>, print <code>p-&gt;val</code> and move p. Otherwise print 0.
 Every cell is printed once: <span class="cx">O(m·n)</span>. Space used by the structure is <span class="cx good">O(m + k)</span> for k non-zeros
 (array of m pointers + k nodes).</p>
+
+<p>Bari's display loop (he gives only the idea and leaves the rest as an exercise):</p>
+<pre data-file="display.c" class="code">
+for (i = 0; i &lt; m; i++) {
+    p = A[i];
+    for (j = 0; j &lt; n; j++) {
+        if (j == p-&gt;col) { printf("%d ", p-&gt;val); p = p-&gt;next; }
+        else printf("0 ");
+    }
+    printf("\n");
+}
+</pre>
+<p><b>His trace for row 0</b> (8 at column 4): <code>p = A[0]</code>; j = 0, 1, 2, 3 do not match <code>p-&gt;col</code> = 4, so four 0s are printed;
+j = 4 matches, so 8 is printed and p moves on and becomes NULL; j = 5 prints 0. Output row: <code>0 0 0 0 8 0</code>.
+Note: at j = 5 his code would read <code>p-&gt;col</code> with p = NULL (a crash); the code on this page checks <code>p &amp;&amp;</code> first.</p>
+<p>Student exercise from the video: write the full program to <b>create</b> the structure (read row, column and value from the keyboard
+and append a node with column and value to list <code>A[row]</code>), <b>display</b> it, and <b>add</b> two sparse matrices. The program below is one solution.</p>
 
 <h3>Adding two sparse matrices</h3>
 <p>Add row by row. Row i of the result = <b>merge</b> of row i of A and row i of B by column (like merging two sorted lists):
@@ -220,6 +241,11 @@ struct Node {
   <figcaption>p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7, one node per non-zero term, in decreasing order of exponent.</figcaption>
 </figure>
 
+<p><b>Bari's example</b> is <code>p(x) = 4x³ + 9x² + 6x + 7</code>: four terms, four nodes <code>(4,3) → (9,2) → (6,1) → (7,0)</code>.
+To evaluate a term we only need its coefficient and exponent (raise x to the exponent, multiply by the coefficient), so that is all a node stores.
+Until now our list nodes held one value; a node can have <b>any number of data members</b> as needed (coeff may also be <code>float</code>).
+Unlike the array version we need not store the number of terms: the number of nodes is the number of terms, with no spare nodes.
+His evaluation: x = 1 gives 4 + 9 + 6 + 7 = <b>26</b>; x = 2 gives 4·2³ + 9·2² + 6·2 + 7 = 32 + 36 + 12 + 7 = <b>87</b>.</p>
 <p>Why a list? We need not know the number of terms in advance, and missing powers (x³ here) take no space.
 Keeping terms sorted by <b>decreasing exponent</b> makes display natural and addition a simple merge.</p>
 
@@ -242,9 +268,16 @@ void create() {
 }
 </pre>
 
+<p>In the video, compiling this first gave two warnings: <code>malloc</code> used without <code>#include &lt;stdlib.h&gt;</code>, and
+<code>last</code> "may be used uninitialized". He fixed both by adding the header and writing <code>*last = NULL</code> (as above).
+His test run: 4 terms <code>2 3</code>, <code>2 2</code>, <code>2 1</code>, <code>2 0</code> displayed as 2x³ + 2x² + 2x¹ + 2x⁰.</p>
+
 <h3>Display and evaluate</h3>
 <p>Display walks the list printing <code>coeff x exp</code>. Evaluate for a given x: <code>sum += coeff * pow(x, exp)</code> for every node.
-That is <span class="cx">O(n)</span> nodes, each with a <code>pow</code> call.</p>
+That is <span class="cx">O(n)</span> nodes, each with a <code>pow</code> call.
+Bari makes <code>Eval</code> return <b>long</b> because the value can get big, prints it with <code>%ld</code>, and warns that <code>val</code> must start at 0.
+His check: with x = 1 the result is just the <b>sum of the coefficients</b>. For 3x⁵ + 2x⁴ + 2x³ + 2 he got 3 + 2 + 2 + 2 = 9.</p>
+<p>Adding two polynomials is a student exercise in the video ("similar to the array version, with minor changes"). The solution is below.</p>
 
 <h3>Adding two polynomials</h3>
 <p>Both lists are sorted by decreasing exponent. Walk <code>p</code> on the first and <code>q</code> on the second, building a third list:</p>
@@ -521,6 +554,16 @@ int main(void) {
   <p class="q">Displaying the full m×n matrix from the linked form costs…</p>
   <ol class="opts"><li>O(k) for k non-zeros</li><li data-correct>O(m·n)</li><li>O(m + n)</li><li>O(log n)</li></ol>
   <p class="why">Every one of the m·n cells is printed (zeros too). The walk over the lists adds only O(k), which is ≤ m·n.</p>
+</div>
+<div class="quiz">
+  <p class="q">Bari's polynomial 4x³ + 9x² + 6x + 7 is evaluated at x = 1 using the linked list. Result?</p>
+  <ol class="opts"><li>4</li><li>7</li><li data-correct>26</li><li>87</li></ol>
+  <p class="why">At x = 1 every power is 1, so the result is the sum of the coefficients: 4 + 9 + 6 + 7 = 26 (87 is the value at x = 2).</p>
+</div>
+<div class="quiz">
+  <p class="q">In Bari's display loop, row 0 has one node (col 4, val 8) in a 6-column matrix. What does row 0 print?</p>
+  <ol class="opts"><li>8 0 0 0 0 0</li><li data-correct>0 0 0 0 8 0</li><li>0 0 0 8 0 0</li><li>8</li></ol>
+  <p class="why">j = 0..3 do not match p-&gt;col, so 0s; j = 4 matches and prints 8 (p moves to NULL); j = 5 prints 0.</p>
 </div>
 <div class="quiz">
   <p class="q">On Linux, the course polynomial program fails to link with "undefined reference to pow". Fix?</p>
