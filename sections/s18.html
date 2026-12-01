@@ -174,6 +174,10 @@ every level is full, except maybe the last, and the last level is filled from th
 
 <p>A complete binary tree with n nodes always has height <span class="cx good">O(log n)</span>, exactly
 <code>⌊log₂ n⌋</code>. The tree can never become a long chain. That is why every heap operation is fast.</p>
+<p>Abdul Bari's way to see it: in a complete tree you cannot start a new level (or put a node under the right side)
+until every place before it, left to right, is filled. So the height never grows "unnecessarily".
+Heaps <i>can</i> be built with linked nodes, but in almost every algorithm they are kept in an <b>array</b>, and that is
+why the first condition (complete, no gaps) matters so much. He also calls a complete tree "almost complete".</p>
 
 <h3>Max heap and min heap</h3>
 <p>A <b>heap</b> is a complete binary tree in which every node has a value</p>
@@ -215,7 +219,8 @@ every level is full, except maybe the last, and the last level is filled from th
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>A heap is <b>not</b> sorted and it is <b>not</b> a search tree. In the max heap above, 15 (left side) is smaller than
   20 (right side) but 16 (right side) is also smaller than 30. Searching for a value in a heap takes
-  <span class="cx bad">O(n)</span>. Only the root is special.</p>
+  <span class="cx bad">O(n)</span>. Only the root is special. In the video: "Heap is not useful for searching purpose";
+its use (sorting, priority queue) comes later in this section.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -391,10 +396,21 @@ i=1  root, stop       → H[1] = 60</pre>
 <p><b>Time:</b> the number of moves is at most the height. Worst case <span class="cx good">O(log n)</span>.
 Best case <span class="cx good">O(1)</span> (the new value is smaller than its parent: no moves at all).</p>
 
+<div class="box info"><span class="box-title">🎬 The video's example: heap size vs array size</span>
+  <p>On the whiteboard Abdul Bari inserts <b>40</b> into a 7-element max heap with root 30 (array of size 10, index 0 unused).
+  40 goes to index 8, parent 8/2 = 4 holds 5 → 5 moves down, i = 4; parent 2 holds 20 → moves down, i = 2; parent 1 holds 30
+  → moves down, i = 1; root reached, so 40 is written at index 1. Heap size is now 8.</p>
+  <p>Then he inserts <b>35</b> at index 9 (right child of 20): 9/2 = 4 holds 20 → moves down; 4/2 = 2 holds 30 → moves down;
+  2/2 = 1 holds 40, 35 is <b>not</b> greater, stop: 35 is written at index 2. Now the <b>array size is 10 but the heap size is 9</b>.
+  Keep these two numbers apart: the array is just storage, the heap is <code>H[1..n]</code>.</p>
+</div>
+
 <!-- ============================================================ -->
 <h2 id="insert-code">3. Program to insert in a heap</h2>
 <p>The C version uses 1-based indexing: <code>H[0]</code> is not used. The new key is first written at <code>H[n+1]</code>,
-then <code>Insert</code> moves it up.</p>
+then <code>Insert</code> moves it up. (In the video, the parameter <code>n</code> is the <b>index of the element just stored</b>, so the loop
+starts at <code>i = n</code>; this program passes the old heap size, so it starts at <code>n + 1</code>. Same idea. The programs in
+sections 4 and 6 use his form.)</p>
 <pre class="code" data-file="insert.c">
 #include &lt;stdio.h&gt;
 
@@ -433,12 +449,15 @@ after : 60 50 20 30 10 8 16 15 </pre>
   <p>The loop condition <code>i &gt; 1 &amp;&amp; temp &gt; H[i/2]</code> has two stops: we reached the root, or the parent is already bigger.
   For a <b>min heap</b> just change <code>temp &gt; H[i/2]</code> to <code>temp &lt; H[i/2]</code>.</p>
 </div>
+<p><b>Time from the code:</b> the loop starts at <code>i = n</code> and divides <code>i</code> by 2 every round, so it can run at most
+<code>log₂ n</code> times: <span class="cx good">O(log n)</span>, the same answer as "the element climbs at most the height".</p>
 
 <!-- ============================================================ -->
 <h2 id="create">4. Creating a heap</h2>
-<p>Given an array like <code>10 20 15 30 40</code>, how do we make it a heap? Idea: the first element alone is already a heap.
+<p>Given an array like <code>10 20 30 25 5 40 35</code> (the video's example), how do we make it a heap? Idea: the first element alone is already a heap.
 Then "insert" the 2nd element into it, then the 3rd, and so on. We don't need a second array: the part
-<code>H[1..i-1]</code> is the heap, and <code>H[i]</code> is the next element waiting to be inserted.</p>
+<code>H[1..i-1]</code> is the heap, and <code>H[i]</code> is the next element waiting to be inserted. The heap grows on the
+left while the elements on the right wait their turn. Abdul Bari calls this <b>in-place heap creation</b>.</p>
 <pre class="code" data-file="create.c">
 #include &lt;stdio.h&gt;
 
@@ -457,8 +476,8 @@ void Print(int H[], int n) {
 }
 
 int main(void) {
-    int H[] = {0, 10, 20, 15, 30, 40};
-    int n = 5;
+    int H[] = {0, 10, 20, 30, 25, 5, 40, 35};
+    int n = 7;
     for (int i = 2; i &lt;= n; i++) {   /* H[1] alone is already a heap */
         int key = H[i];
         Insert(H, i);
@@ -469,12 +488,18 @@ int main(void) {
 }
 </pre>
 <pre class="output" data-open>insert 20 -&gt; 20 10 
-insert 15 -&gt; 20 10 15 
-insert 30 -&gt; 30 20 15 10 
-insert 40 -&gt; 40 30 15 10 20 </pre>
+insert 30 -&gt; 30 10 20 
+insert 25 -&gt; 30 25 20 10 
+insert  5 -&gt; 30 25 20 10 5 
+insert 40 -&gt; 40 25 30 10 5 20 
+insert 35 -&gt; 40 25 35 10 5 20 30 </pre>
+<p>Exactly his whiteboard steps: 20 swaps with 10; 30 (index 3) is compared with 3/2 = 1 and goes up; 25 (index 4) passes 10 but
+not 30; 5 stays where it is; 40 (index 6) climbs 6 → 3 → 1 to the root; 35 (index 7) passes 30 but not 40.
+Final heap: <code>40 25 35 10 5 20 30</code>.</p>
 
 <p><b>Time:</b> n inserts, each <span class="cx">O(log n)</span>, so creating a heap this way is
-<span class="cx">O(n log n)</span>. (Section 7 below shows the faster O(n) way.)</p>
+<span class="cx">O(n log n)</span>. (Section 7 below shows the faster O(n) way.) For a <b>min heap</b>, the video changes
+only one condition in <code>Insert</code>: <code>temp &lt; H[i/2]</code>.</p>
 
 <div class="box info"><span class="box-title">🔍 Not in the video: the course's C++ file</span>
   <p>The course's code file <i>CreateHeapUsingSTLVector</i> does the same with a <code>vector&lt;int&gt;</code>: <code>emplace_back(key)</code>
@@ -483,7 +508,9 @@ insert 40 -&gt; 40 30 15 10 20 </pre>
 
 <!-- ============================================================ -->
 <h2 id="delete">5. Deleting from a heap and heap sort</h2>
-<p>From a heap you can delete <mark>only the root</mark>, i.e. the maximum element (in a max heap). Steps:</p>
+<p>From a heap you can delete <mark>only the root</mark>, i.e. the maximum element (in a max heap). Abdul Bari's hint:
+this means a heap always gives you the <b>highest priority element</b> (that is where the priority queue in section 8 comes from).
+Why not just move a child up into the hole? Then the hole slides down and the tree is no longer complete. Steps:</p>
 <ol>
   <li>Take out the root: <code>x = H[1]</code>.</li>
   <li>Move the <b>last</b> element to the root: <code>H[1] = H[n]</code>, and the heap size becomes n-1. The tree is still complete.</li>
@@ -620,7 +647,12 @@ insert 40 -&gt; 40 30 15 10 20 </pre>
   <figcaption>Delete from 50 30 20 15 10 8 16. Why the bigger child? If 16 swapped with 20, then 20 would become the parent of 30. Wrong.</figcaption>
 </figure>
 
-<p><b>Time:</b> at most height swaps: <span class="cx good">O(log n)</span>. Each level costs 2 comparisons (child vs child, parent vs bigger child).</p>
+<p><b>Time:</b> at most height swaps: <span class="cx good">O(log n)</span>. Each level costs 2 comparisons (child vs child, parent vs bigger child).
+The loop stops when the element is not smaller than its bigger child, or when the left child index <code>2i</code> is outside the heap.</p>
+<div class="box tip"><span class="box-title">💡 The instructor's tip</span>
+  <p>"Trace this procedure by yourself once." Take 15–20 numbers, build a heap on paper, delete a few times with
+  <code>i</code> and <code>j = 2i</code>. After one trace you can write <code>Delete</code> from memory.</p>
+</div>
 
 <h3>The trick: deleted element goes into the free slot</h3>
 <p>After one delete, the heap is one cell shorter, so the last cell (index n) is free. Abdul Bari stores the deleted
@@ -630,7 +662,9 @@ values in <b>increasing order</b>. That is <mark>heap sort</mark>:</p>
   <li>Create a heap from the n elements: <span class="cx">O(n log n)</span></li>
   <li>Delete n times, each delete puts the max at the end: <span class="cx">O(n log n)</span></li>
 </ol>
-<p>Total <span class="cx">O(n log n)</span> in best, average and worst case, with <span class="cx good">O(1)</span> extra space.</p>
+<p>The video's count: n log n to create + n log n to delete = <b>2n log n</b>, which is <span class="cx">O(n log n)</span>.
+Total <span class="cx">O(n log n)</span> in best, average and worst case, with <span class="cx good">O(1)</span> extra space.
+In one line: <i>create a heap, then delete all elements, storing each deleted one in the freed space</i>.</p>
 
 <!-- ============================================================ -->
 <h2 id="heapsort-code">6. Let's code heap sort</h2>
@@ -702,6 +736,24 @@ sorted : 5 8 14 15 20 30 40 </pre>
     <li>Forgetting the check <code>j &lt; n-1</code> before reading <code>H[j+1]</code>: the right child may not exist (or may be the sorted tail!).</li>
     <li>Comparing the parent with the <b>left</b> child only. Always pick the bigger child first.</li>
     <li>Using <code>j &lt;= n</code> instead of <code>j &lt;= n-1</code>: after moving the last element up, the heap is only <code>H[1..n-1]</code>.</li>
+  </ul>
+</div>
+
+<div class="box info"><span class="box-title">🎬 How the video builds it (and two fixes)</span>
+  <ul>
+    <li>He starts with <code>int H[] = {0, 2, 5, 8, 9, 4, 10}</code> (index 0 unused, "ignorable"), calls <code>Insert(H, 2)</code>,
+      <code>Insert(H, 3)</code>… one by one with a breakpoint and watches the array: 5 replaces 2, then 8 reaches the root, then 9
+      reaches the root with 8 as left and 5 as right child, and 4 stays in place. Then he replaces the calls by the
+      <code>for (i = 2; i &lt;= n; i++)</code> loop. In VS Code: breakpoint on the <code>Insert</code> call, F5, watch <code>H</code>.</li>
+    <li>He then switches to the whiteboard values <code>10 20 30 25 5 40 35</code> and gets <code>40 25 35 10 5 20 30</code>
+      (same as section 4). (His first compile failed only because the parameter was named <code>H</code> but the body used <code>A</code>.)</li>
+    <li>His first <code>Delete</code> printed 40 but left 30 at the end: he forgot <code>H[n] = val;</code>. That one line is what
+      parks the deleted max in the free slot and turns delete into heap sort. Two deletes give <code>30 … 5 | 35 40</code>; then the loop
+      <code>for (i = n; i &gt; 1; i--) Delete(H, i);</code> sorts everything.</li>
+    <li>His loop is <code>while (j &lt; n-1)</code>. That skips a node whose only child is the last heap element
+      (<code>j == n-1</code>). Example: <code>2 3 1</code> builds the heap <code>3 2 1</code>, and his version ends with
+      <code>2 1 3</code>, not sorted. The program above uses <code>while (j &lt;= n-1)</code> and checks <code>j &lt; n-1</code> only before
+      reading the right child.</li>
   </ul>
 </div>
 
@@ -802,6 +854,14 @@ from <b>right to left</b>.</p>
     (compare with bigger child, swap, continue) exactly like in delete.</li>
   <li>When we reach node i, both its subtrees are already heaps. So after pushing it down, the subtree at i is a heap.</li>
 </ul>
+<p>Abdul Bari first compares the two procedures we already have: in <b>insert</b> the element is adjusted from <b>leaf towards root</b>
+(compare with the parent), in <b>delete</b> from <b>root towards leaf</b> (compare with the children). "Direction of adjustment is
+different", and heapify is creation done in the <b>delete direction</b>.</p>
+<p><b>The video's example</b>: <code>5 10 30 20 35 40 15</code>. Look at each element from the right as the root of its own subtree:
+15, 40, 35, 20 have nothing below them, so each is already a heap (no work). 30: children 40, 15 → 40 up, 30 down.
+10: children 20, 35 → 35 up, 10 down. 5: children 35, 40 → 40 up; then 5's children are 30, 15 → 30 up, 5 down.
+Result <code>40 35 30 20 10 5 15</code>, with only three elements adjusted. Creating the same array by insertion gives
+<code>40 30 35 5 20 10 15</code> after many more swaps. "The heaps are not the same. We are not bothered": both are valid max heaps.</p>
 
 <figure class="diagram">
 <svg viewBox="0 0 660 420" role="img" aria-label="Heapify builds a heap from the bottom up">
@@ -970,16 +1030,26 @@ int main(void) {
     int H[] = {0, 10, 20, 15, 12, 40, 25, 18};
     int n = 7;
     Heapify(H, n);
+
+    int V[] = {0, 5, 10, 30, 20, 35, 40, 15};   /* the video's example */
+    printf("video:\n");
+    Heapify(V, 7);
     return 0;
 }
 </pre>
 <pre class="output" data-open>i=3: 10 20 25 12 40 15 18 
 i=2: 10 40 25 12 20 15 18 
-i=1: 40 20 25 12 10 15 18 </pre>
+i=1: 40 20 25 12 10 15 18 
+video:
+i=3: 5 10 40 20 35 30 15 
+i=2: 5 35 40 20 10 30 15 
+i=1: 40 35 30 20 10 5 15 </pre>
 
 <h3>Why heapify is O(n)</h3>
 <p>About half the nodes are leaves: they do 0 work. A quarter are one level above: at most 1 swap each. An eighth: at most 2 swaps…
-Only the single root may go down log n levels. Total work = n/4·1 + n/8·2 + n/16·3 + … &lt; n. So heapify is
+Only the single root may go down log n levels. Total work = n/4·1 + n/8·2 + n/16·3 + … &lt; n.
+The video gives the short version: "half of the elements (the leaves) we are not processing". It is the fastest method for
+creating either a min heap or a max heap. So heapify is
 <span class="cx good">O(n)</span>. Insert-based creation is different: the many leaves are the ones that may climb all log n levels.</p>
 
 <div class="box tip"><span class="box-title">💡 Tip</span>
@@ -995,7 +1065,9 @@ Only the single root may go down log n levels. Total work = n/4·1 + n/8·2 + n/
 <!-- ============================================================ -->
 <h2 id="pq">8. Heap as a priority queue</h2>
 <p>In a priority queue every element has a priority, and deletion removes the element with the <b>highest priority</b>, not the oldest one.
-Abdul Bari takes two cases:</p>
+(The Queues section promised this topic for later; here it is.) In the video the <b>number itself is the priority</b>, e.g.
+<code>4 9 5 10 6 20 8</code>. Which is higher, the larger or the smaller number? "Whichever you like, but decide beforehand."
+Two cases:</p>
 <ul>
   <li><b>Smaller number = higher priority</b> (like OS process priority 1, 2, 3…) → use a <b>min heap</b>. Delete gives the smallest.</li>
   <li><b>Larger number = higher priority</b> → use a <b>max heap</b>. Delete gives the largest.</li>
@@ -1006,6 +1078,11 @@ Abdul Bari takes two cases:</p>
   <tr><td>Sorted array (by priority)</td><td><span class="cx bad">O(n)</span> (shift)</td><td><span class="cx good">O(1)</span></td></tr>
   <tr><td><b>Heap</b></td><td><span class="cx good">O(log n)</span></td><td><span class="cx good">O(log n)</span></td></tr>
 </table>
+<p>His reasoning, step by step: in a plain array, insert just writes at the end, <span class="cx good">O(1)</span>, but delete must find the max
+by checking all n elements and then shift up to n elements to close the gap, <span class="cx bad">O(n)</span>. Keeping the array sorted
+only moves the O(n) cost to insert. With a max heap (inserting 4, 9, 5, 10, 6, 20, 8: 9 climbs over 4, 10 climbs to the root,
+20 climbs to the root…) both are O(log n): "time is distributed now". That is why we have two kinds of heap: max heap when a larger
+number means higher priority, min heap when a smaller number does.</p>
 <p>The heap is the balanced choice: both operations are O(log n), and peek is O(1).</p>
 
 <p>In C++ you rarely write your own: <code>std::priority_queue</code> is a max heap by default; pass
@@ -1023,7 +1100,7 @@ int main() {
     // Min priority queue (smaller number = higher priority) - a min heap
     priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minq;
 
-    for (int x : {6, 8, 3, 10, 15, 2, 9}) {
+    for (int x : {4, 9, 5, 10, 6, 20, 8}) {   // the video's elements
         maxq.push(x);      // O(log n)
         minq.push(x);
     }
@@ -1046,8 +1123,8 @@ int main() {
     return 0;
 }
 </pre>
-<pre class="output" data-open>max-first: 15 10 9 8 6 3 2 
-min-first: 2 3 6 8 9 10 15 
+<pre class="output" data-open>max-first: 20 10 9 8 6 5 4 
+min-first: 4 5 6 8 9 10 20 
 1 keyboard
 2 disk
 3 print</pre>
