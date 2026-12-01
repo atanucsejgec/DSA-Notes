@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Strings · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="7" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 7 · Arrays &amp; Strings · Course folder "08 - Strings"</p>
+<h1>Strings</h1>
+<p class="lead">A string in C is just a <b>character array that ends with <code>'\0'</code></b>. Once you see that, every string
+problem becomes an array problem: scan until <code>'\0'</code>. This section builds the classic ones — length, case change,
+words and vowels, validation, reverse, compare, palindrome, duplicates (three ways, including bits), anagrams, and
+permutations with backtracking.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Character set, ASCII codes and the numbers worth remembering (A = 65, a = 97, '0' = 48, space = 32)</li>
+    <li>How strings are declared in C, the <code>'\0'</code> terminator, and <code>scanf</code> vs <code>fgets</code></li>
+    <li>Length, change case, count words and vowels, validate a string</li>
+    <li>Reverse, compare and palindrome check</li>
+    <li>Finding duplicates by comparing, by a hash table, and by <b>bitwise masking and merging</b></li>
+    <li>Anagram check with a hash table</li>
+    <li>All permutations of a string: <b>backtracking</b> (state-space tree) and <b>swapping</b></li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>In the videos Sir uses <code>gets()</code> to read a line. <b><code>gets</code> was removed from C11</b> and gcc 15 rejects or
+  warns about it. In VS Code use <code>fgets(s, sizeof s, stdin)</code> and strip the trailing <code>'\n'</code> (shown below).
+  The programs here use fixed strings so you can compare outputs directly. Compile with
+  <code>gcc main.c -o main &amp;&amp; ./main</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="ascii">1. Character set and ASCII codes</h2>
+<p>A computer only stores numbers. So every character gets a <b>code</b>. The set of characters a language supports is its
+<b>character set</b>. C and C++ use <b>ASCII</b> (American Standard Code for Information Interchange): codes 0–127, stored in
+<b>1 byte</b> (7 bits are enough).</p>
+<table>
+  <tr><th>Characters</th><th>Codes</th><th>Remember</th></tr>
+  <tr><td><code>'A'</code> … <code>'Z'</code></td><td>65 … 90</td><td>A = 65</td></tr>
+  <tr><td><code>'a'</code> … <code>'z'</code></td><td>97 … 122</td><td>a = 97, so <mark>lower − upper = 32</mark></td></tr>
+  <tr><td><code>'0'</code> … <code>'9'</code></td><td>48 … 57</td><td>digit value = <code>ch − '0'</code></td></tr>
+  <tr><td>space, Enter (<code>'\n'</code>), <code>'\0'</code></td><td>32, 10, 0</td><td><code>'\0'</code> is the NULL character</td></tr>
+</table>
+<p><b>Unicode</b> covers all languages of the world; ASCII is a subset of it. Unicode characters are written in hexadecimal and
+need 2 bytes (16 bits) in the classic UTF-16 form. Java and C# use Unicode for <code>char</code>; C/C++ <code>char</code> is 1 byte.</p>
+
+<pre class="code" data-file="ascii.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char temp = 'A';                 // single quotes for a character
+    printf("%c %d\n", temp, temp);   // same byte, printed two ways
+    printf("%c %d\n", 'a', 'a');
+    printf("%c %d\n", '0', '0');
+    printf("'a' - 'A' = %d\n", 'a' - 'A');
+    printf("digit '7' as number = %d\n", '7' - '0');
+    return 0;
+}
+</pre>
+<pre class="output" data-open>A 65
+a 97
+0 48
+'a' - 'A' = 32
+digit '7' as number = 7</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li><code>char c = "A";</code> — double quotes make a <i>string</i> (an address), not a character.</li>
+    <li><code>char c = 'AB';</code> — a character holds only one symbol (gcc gives a multi-character warning).</li>
+    <li><code>char c = A;</code> — without quotes, A is a variable name.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="cstrings">2. Strings in C</h2>
+<p>A character array can hold characters, but it is a <b>string</b> only when it ends with <code>'\0'</code>
+(called the string delimiter, end-of-string character, NULL character, or string terminator). The array <code>size</code> can be
+bigger than the string length — <code>'\0'</code> tells where the string really ends.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="char name[10] holding John followed by null">
+    <g font-size="15">
+      <text x="10" y="50" class="svg-muted mono">name</text>
+      <rect x="70" y="28" width="48" height="36" class="svg-mark"/><text x="88" y="52" class="svg-ink mono">J</text>
+      <rect x="118" y="28" width="48" height="36" class="svg-mark"/><text x="136" y="52" class="svg-ink mono">o</text>
+      <rect x="166" y="28" width="48" height="36" class="svg-mark"/><text x="184" y="52" class="svg-ink mono">h</text>
+      <rect x="214" y="28" width="48" height="36" class="svg-mark"/><text x="232" y="52" class="svg-ink mono">n</text>
+      <rect x="262" y="28" width="48" height="36" class="svg-box"/><text x="274" y="52" class="svg-ink mono">\0</text>
+      <rect x="310" y="28" width="48" height="36" class="svg-box"/><rect x="358" y="28" width="48" height="36" class="svg-box"/>
+      <rect x="406" y="28" width="48" height="36" class="svg-box"/><rect x="454" y="28" width="48" height="36" class="svg-box"/>
+      <rect x="502" y="28" width="48" height="36" class="svg-box"/>
+      <text x="88" y="88" class="svg-muted mono">0     1     2     3     4     5     6     7     8     9</text>
+      <text x="70" y="120" class="svg-muted mono">string length = 4 (stop at \0), array size = 10</text>
+    </g>
+  </svg>
+  <figcaption>Characters after <code>'\0'</code> are ignored by every string function.</figcaption>
+</figure>
+
+<pre class="code" data-lang="text">
+char x[5] = {'A','B','C','D','E'};      // char array, NOT a string (no '\0')
+char x[5] = {65, 66, 67, 68, 69};      // same thing using ASCII codes
+char x[5] = {'A','B'};                  // rest filled with 0 → "AB" is a string
+char name[10] = {'J','o','h','n','\0'}; // string
+char name[]   = "John";                 // compiler adds '\0' → size 5
+char *name    = "John";                 // pointer to a string literal (read-only memory)
+</pre>
+
+<h3>Reading strings</h3>
+<p><code>scanf("%s", name)</code> stops at the first space, so "Taj Mahal" gives only "Taj". To read a whole line Sir uses
+<code>gets(name)</code>; the safe modern replacement is <code>fgets</code>:</p>
+<pre class="code" data-file="readline.c">
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+int main(void) {
+    char name[50];
+    printf("Enter your name: ");
+    if (fgets(name, sizeof name, stdin)) {
+        name[strcspn(name, "\n")] = '\0';     // remove the Enter key
+        printf("Welcome %s\n", name);
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="Taj Mahal\n">Enter your name: <span class="in">Taj Mahal
+</span>Welcome Taj Mahal</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p><code>char *s = "John"; s[0] = 'j';</code> compiles but crashes (segmentation fault) — string literals are read-only.
+  Use <code>char s[] = "John";</code> when you want to change it. In C++ prefer <code>std::string</code> with
+  <code>getline(cin, s)</code>; it manages length and memory for you.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="length">3. Finding the length of a string</h2>
+<p>Start <code>i</code> at 0 and move until <code>S[i] == '\0'</code>. The final <code>i</code> is the length. The loop body is empty — all work is in the condition.
+Time <span class="cx">O(n)</span>. (This is what <code>strlen</code> does, so calling <code>strlen</code> in a loop condition makes the loop O(n²)!)</p>
+<pre class="code" data-file="length.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char *S = "welcome";
+    int i;
+    for (i = 0; S[i] != '\0'; i++) { }
+    printf("Length is %d\n", i);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Length is 7</pre>
+
+<!-- ============================================================ -->
+<h2 id="case">4. Changing case of a string</h2>
+<p>Upper and lower case letters differ by exactly 32 (<code>'a' − 'A'</code>). So:</p>
+<ul>
+  <li>To upper: if <code>'a' ≤ ch ≤ 'z'</code>, do <code>ch − 32</code>.</li>
+  <li>To lower: if <code>'A' ≤ ch ≤ 'Z'</code>, do <code>ch + 32</code>.</li>
+  <li><b>Toggle</b> case: check which range it is in and add or subtract 32. Anything else (digits, spaces) stays.</li>
+</ul>
+<pre class="code" data-file="case.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char A[] = "WELCOME";
+    for (int i = 0; A[i] != '\0'; i++) A[i] = A[i] + 32;      // all upper → lower
+    printf("%s\n", A);
+
+    char B[] = "wELcOmE 2 dsa";
+    for (int i = 0; B[i] != '\0'; i++) {
+        if (B[i] &gt;= 'A' &amp;&amp; B[i] &lt;= 'Z') B[i] += 32;
+        else if (B[i] &gt;= 'a' &amp;&amp; B[i] &lt;= 'z') B[i] -= 32;
+    }
+    printf("%s\n", B);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>welcome
+WelCoMe 2 DSA</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video: the 32 is one bit</span>
+  <p>32 = <code>0b100000</code> = bit 5. Uppercase letters have that bit 0, lowercase have it 1. So <code>ch ^ 32</code> toggles case,
+  <code>ch | 32</code> makes lower, <code>ch &amp; ~32</code> makes upper (only for letters!). Library: <code>toupper</code>, <code>tolower</code> in <code>&lt;ctype.h&gt;</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="words">5. Counting words and vowels</h2>
+<p><b>Vowels / consonants</b>: for each character, if it is one of <code>a e i o u A E I O U</code> it is a vowel; else if it is any other
+letter it is a consonant. Spaces and symbols are neither.</p>
+<p><b>Words</b>: words are separated by spaces, so <i>words = spaces + 1</i>. But a user may type several spaces together.
+Fix: count a space only when <mark>the current char is a space and the previous char is not a space</mark>.</p>
+<pre class="code" data-file="words.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char A[] = "How are   you doing";
+    int vcount = 0, ccount = 0, words = 1;
+
+    for (int i = 0; A[i] != '\0'; i++) {
+        char c = A[i];
+        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' ||
+            c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U')
+            vcount++;
+        else if ((c &gt;= 'a' &amp;&amp; c &lt;= 'z') || (c &gt;= 'A' &amp;&amp; c &lt;= 'Z'))
+            ccount++;
+    }
+    for (int i = 1; A[i] != '\0'; i++)
+        if (A[i] == ' ' &amp;&amp; A[i - 1] != ' ') words++;
+
+    printf("vowels=%d consonants=%d words=%d\n", vcount, ccount, words);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>vowels=7 consonants=7 words=4</pre>
+<div class="box warn"><span class="box-title">⚠️ Edge cases</span>
+  <p>Leading or trailing spaces still break the simple count. A robust rule: count positions where a non-space follows a space
+  (or the start). LeetCode 434 asks exactly this.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="validate">6. Validating a string</h2>
+<p>Example: a username or password must contain only letters and digits — no special characters. Scan every character; if
+any is not in <code>'A'..'Z'</code>, <code>'a'..'z'</code> or <code>'0'..'9'</code>, the string is <b>invalid</b>. Return early on the first bad char.</p>
+<pre class="code" data-file="validate.c">
+#include &lt;stdio.h&gt;
+
+int valid(const char *name) {
+    for (int i = 0; name[i] != '\0'; i++) {
+        char c = name[i];
+        if (!(c &gt;= 'A' &amp;&amp; c &lt;= 'Z') &amp;&amp; !(c &gt;= 'a' &amp;&amp; c &lt;= 'z') &amp;&amp; !(c &gt;= '0' &amp;&amp; c &lt;= '9'))
+            return 0;
+    }
+    return 1;
+}
+
+int main(void) {
+    const char *tests[] = {"Ani321", "Ani?321", "dsa_2026"};
+    for (int k = 0; k &lt; 3; k++)
+        printf("%-9s -&gt; %s\n", tests[k], valid(tests[k]) ? "valid" : "invalid");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Ani321    -&gt; valid
+Ani?321   -&gt; invalid
+dsa_2026  -&gt; invalid</pre>
+
+<!-- ============================================================ -->
+<h2 id="reverse">7. Reversing a string</h2>
+<p><b>Method 1</b>: copy into another array B from the back (<code>i</code> at the end of A, <code>j</code> at the start of B), then put
+<code>'\0'</code> at the end of B. <b>Method 2</b>: swap in place with <code>i</code> from the start and <code>j</code> from the end until they meet.
+Both are O(n); method 2 needs no extra space.</p>
+<pre class="code" data-file="reverse.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char A[] = "python";
+    char B[10];
+    int i, j;
+
+    for (i = 0; A[i] != '\0'; i++) { }       // i = length
+    i = i - 1;                               // last character
+    for (j = 0; i &gt;= 0; i--, j++) B[j] = A[i];
+    B[j] = '\0';
+    printf("Method 1: %s\n", B);
+
+    for (j = 0; A[j] != '\0'; j++) { }
+    j = j - 1;
+    for (i = 0; i &lt; j; i++, j--) { char t = A[i]; A[i] = A[j]; A[j] = t; }
+    printf("Method 2: %s\n", A);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Method 1: nohtyp
+Method 2: nohtyp</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Forgetting <code>B[j] = '\0'</code>. Then <code>printf("%s")</code> keeps printing garbage until it happens to find a zero byte.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="compare">8. Comparing strings and checking palindrome</h2>
+<p><b>Compare</b> (like <code>strcmp</code>): walk both with the same <code>i</code> while both have characters. Stop at the first
+mismatch. If both ended together → <b>equal</b>; otherwise the smaller character (by ASCII) decides which string comes first in
+dictionary order. Note: <code>'P' (80) &lt; 'p' (112)</code>, so comparison is case-sensitive; convert case first to ignore it.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Comparing Painter and Painting character by character">
+    <g font-size="15">
+      <text x="10" y="42" class="svg-muted mono">A</text><text x="10" y="92" class="svg-muted mono">B</text>
+      <g>
+        <rect x="40" y="20" width="40" height="32" class="svg-box"/><text x="54" y="42" class="svg-ink mono">P</text>
+        <rect x="80" y="20" width="40" height="32" class="svg-box"/><text x="94" y="42" class="svg-ink mono">a</text>
+        <rect x="120" y="20" width="40" height="32" class="svg-box"/><text x="134" y="42" class="svg-ink mono">i</text>
+        <rect x="160" y="20" width="40" height="32" class="svg-box"/><text x="174" y="42" class="svg-ink mono">n</text>
+        <rect x="200" y="20" width="40" height="32" class="svg-box"/><text x="214" y="42" class="svg-ink mono">t</text>
+        <rect x="240" y="20" width="40" height="32" class="svg-mark"/><text x="254" y="42" class="svg-ink mono">e</text>
+        <rect x="280" y="20" width="40" height="32" class="svg-box"/><text x="294" y="42" class="svg-ink mono">r</text>
+        <rect x="40" y="70" width="40" height="32" class="svg-box"/><text x="54" y="92" class="svg-ink mono">P</text>
+        <rect x="80" y="70" width="40" height="32" class="svg-box"/><text x="94" y="92" class="svg-ink mono">a</text>
+        <rect x="120" y="70" width="40" height="32" class="svg-box"/><text x="134" y="92" class="svg-ink mono">i</text>
+        <rect x="160" y="70" width="40" height="32" class="svg-box"/><text x="174" y="92" class="svg-ink mono">n</text>
+        <rect x="200" y="70" width="40" height="32" class="svg-box"/><text x="214" y="92" class="svg-ink mono">t</text>
+        <rect x="240" y="70" width="40" height="32" class="svg-mark"/><text x="254" y="92" class="svg-ink mono">i</text>
+        <rect x="280" y="70" width="40" height="32" class="svg-box"/><text x="294" y="92" class="svg-ink mono">n</text>
+        <rect x="320" y="70" width="40" height="32" class="svg-box"/><text x="334" y="92" class="svg-ink mono">g</text>
+      </g>
+      <text x="380" y="62" class="svg-muted mono">i = 5: 'e'(101) &lt; 'i'(105)</text>
+      <text x="380" y="84" class="svg-muted mono">→ "Painter" comes first</text>
+    </g>
+  </svg>
+  <figcaption>The first position where the strings differ decides the answer.</figcaption>
+</figure>
+
+<p><b>Palindrome</b>: a string that reads the same backwards — "madam", "nitin". Two ways: (1) reverse into B and compare A with
+B; (2) better: <code>i</code> from start, <code>j</code> from end, compare <code>A[i]</code> and <code>A[j]</code> while <code>i &lt; j</code> — no extra array.</p>
+<pre class="code" data-file="compare.c">
+#include &lt;stdio.h&gt;
+
+int compare(const char *A, const char *B) {          // like strcmp
+    int i;
+    for (i = 0; A[i] != '\0' &amp;&amp; B[i] != '\0'; i++)
+        if (A[i] != B[i]) break;
+    return A[i] - B[i];          // 0 equal, &lt; 0 A first, &gt; 0 B first
+}
+
+int isPalindrome(const char *A) {
+    int j = 0;
+    while (A[j] != '\0') j++;
+    for (int i = 0, k = j - 1; i &lt; k; i++, k--)
+        if (A[i] != A[k]) return 0;
+    return 1;
+}
+
+int main(void) {
+    int r = compare("Painter", "Painting");
+    printf("Painter vs Painting: %s\n", r == 0 ? "equal" : r &lt; 0 ? "smaller" : "greater");
+    r = compare("hello", "hello");
+    printf("hello vs hello    : %s\n", r == 0 ? "equal" : r &lt; 0 ? "smaller" : "greater");
+    r = compare("Painter", "painter");
+    printf("Painter vs painter: %s\n", r == 0 ? "equal" : r &lt; 0 ? "smaller" : "greater");
+
+    const char *w[] = {"madam", "nitin", "python"};
+    for (int k = 0; k &lt; 3; k++)
+        printf("%-6s palindrome? %s\n", w[k], isPalindrome(w[k]) ? "yes" : "no");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Painter vs Painting: smaller
+hello vs hello    : equal
+Painter vs painter: smaller
+madam  palindrome? yes
+nitin  palindrome? yes
+python palindrome? no</pre>
+
+<!-- ============================================================ -->
+<h2 id="duplicates">9. Finding duplicates in a string</h2>
+<p>Same three ideas as for arrays in the previous section:</p>
+<table>
+  <tr><th>Method</th><th>How</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Compare with every other char</td><td>for each i, count matches in i+1…n−1</td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td></tr>
+  <tr><td>Hash table (counting)</td><td><code>H[26]</code>, <code>H[ch − 97]++</code>, print where <code>H[k] &gt; 1</code></td><td><span class="cx good">O(n)</span></td><td>26 ints</td></tr>
+  <tr><td>Bits (next topic)</td><td>one 32-bit int as 26 flags</td><td><span class="cx good">O(n)</span></td><td>4 bytes</td></tr>
+</table>
+<p>For lowercase letters the hash index is <code>ch − 97</code> ('a' → 0, 'z' → 25). Hashing tells how many times each letter
+appears; bits only tell "seen / not seen".</p>
+<pre class="code" data-file="dup_hash.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char A[] = "finding";
+    int H[26] = {0};
+    for (int i = 0; A[i] != '\0'; i++)
+        H[A[i] - 97]++;
+    for (int i = 0; i &lt; 26; i++)
+        if (H[i] &gt; 1)
+            printf("%c appears %d times\n", i + 97, H[i]);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>i appears 2 times
+n appears 2 times</pre>
+
+<!-- ============================================================ -->
+<h2 id="bitwise">10. Duplicates using bitwise operations</h2>
+<p>We only need "has this letter appeared already?" — a yes/no per letter. 26 letters → 26 bits. A 4-byte <code>int</code> has
+32 bits, so one integer <code>H</code> can be the whole hash table. Sir first teaches three bit operations on 1 byte:</p>
+<table>
+  <tr><th>Operation</th><th>Code</th><th>Meaning</th></tr>
+  <tr><td><b>Left shift</b></td><td><code>x = 1 &lt;&lt; k</code></td><td>a 1 at bit k only (bit k = letter k)</td></tr>
+  <tr><td><b>Masking</b> (AND)</td><td><code>H &amp; x</code></td><td>non-zero if bit k in H is already ON → <b>check</b></td></tr>
+  <tr><td><b>Merging</b> (OR)</td><td><code>H = H | x</code></td><td>turn bit k ON → <b>set</b></td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="Bit masking and merging with one byte">
+    <g font-size="14">
+      <text x="10" y="30" class="svg-muted mono">bit:</text>
+      <text x="130" y="30" class="svg-muted mono">7    6    5    4    3    2    1    0</text>
+      <text x="10" y="62" class="svg-ink mono">H</text>
+      <g>
+        <rect x="120" y="42" width="36" height="28" class="svg-box"/><text x="133" y="62" class="svg-ink mono">0</text>
+        <rect x="156" y="42" width="36" height="28" class="svg-box"/><text x="169" y="62" class="svg-ink mono">0</text>
+        <rect x="192" y="42" width="36" height="28" class="svg-box"/><text x="205" y="62" class="svg-ink mono">0</text>
+        <rect x="228" y="42" width="36" height="28" class="svg-mark"/><text x="241" y="62" class="svg-ink mono">1</text>
+        <rect x="264" y="42" width="36" height="28" class="svg-box"/><text x="277" y="62" class="svg-ink mono">0</text>
+        <rect x="300" y="42" width="36" height="28" class="svg-box"/><text x="313" y="62" class="svg-ink mono">0</text>
+        <rect x="336" y="42" width="36" height="28" class="svg-mark"/><text x="349" y="62" class="svg-ink mono">1</text>
+        <rect x="372" y="42" width="36" height="28" class="svg-box"/><text x="385" y="62" class="svg-ink mono">0</text>
+      </g>
+      <text x="10" y="102" class="svg-ink mono">x=1&lt;&lt;4</text>
+      <g>
+        <rect x="120" y="82" width="36" height="28" class="svg-box"/><text x="133" y="102" class="svg-ink mono">0</text>
+        <rect x="156" y="82" width="36" height="28" class="svg-box"/><text x="169" y="102" class="svg-ink mono">0</text>
+        <rect x="192" y="82" width="36" height="28" class="svg-box"/><text x="205" y="102" class="svg-ink mono">0</text>
+        <rect x="228" y="82" width="36" height="28" class="svg-mark"/><text x="241" y="102" class="svg-ink mono">1</text>
+        <rect x="264" y="82" width="36" height="28" class="svg-box"/><text x="277" y="102" class="svg-ink mono">0</text>
+        <rect x="300" y="82" width="36" height="28" class="svg-box"/><text x="313" y="102" class="svg-ink mono">0</text>
+        <rect x="336" y="82" width="36" height="28" class="svg-box"/><text x="349" y="102" class="svg-ink mono">0</text>
+        <rect x="372" y="82" width="36" height="28" class="svg-box"/><text x="385" y="102" class="svg-ink mono">0</text>
+      </g>
+      <text x="430" y="62" class="svg-muted mono">H = 0b00010010</text>
+      <text x="430" y="102" class="svg-muted mono">letter 'e' (4)</text>
+      <text x="10" y="150" class="svg-ink mono">H &amp; x = 0b00010000 ≠ 0 → bit 4 already ON → 'e' is a DUPLICATE</text>
+      <text x="10" y="180" class="svg-ink mono">if it were 0:  H = H | x  → merge, bit 4 turns ON</text>
+    </g>
+  </svg>
+  <figcaption>AND checks (masking), OR sets (merging). Bit k stands for letter <code>'a' + k</code>.</figcaption>
+</figure>
+
+<pre class="code" data-file="dup_bits.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    char A[] = "finding";
+    int H = 0;                         // 32 bits, we use 26
+    for (int i = 0; A[i] != '\0'; i++) {
+        int x = 1 &lt;&lt; (A[i] - 97);      // bit for this letter
+        if ((x &amp; H) &gt; 0)               // masking: already seen?
+            printf("%c is duplicate\n", A[i]);
+        else
+            H = x | H;                 // merging: mark as seen
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>i is duplicate
+n is duplicate</pre>
+<p>Note: a letter appearing 3 times is reported twice (second and third time). Bits cannot count — use the hash table if you need counts.</p>
+
+<div class="viz" id="viz-bits">
+  <p class="viz-title">Bitwise duplicate finder: the 26-bit mask H</p>
+  <div class="viz-controls">
+    <label>string <input id="bt-str" value="finding" aria-label="Lowercase string" style="width:10rem"></label>
+    <button id="bt-step">Step</button><button id="bt-run">Run</button><button id="bt-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="bt-chars"></div>
+  <div class="viz-stage" id="bt-mask" style="margin-top:.5rem;gap:3px"></div>
+  <div class="viz-log" id="bt-log">Lowercase letters only. Press Step.</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="anagram">11. Checking if two strings are anagrams</h2>
+<p>Two strings are <b>anagrams</b> if they use the same letters the same number of times: "decimal" and "medical",
+"listen" and "silent". First, if the lengths differ, they are not anagrams.</p>
+<ul>
+  <li><b>Method 1</b>: for each letter of A, search it in B → <span class="cx bad">O(n²)</span>.</li>
+  <li><b>Method 2 (hash table)</b>: <code>H[26] = {0}</code>. For each letter of A do <code>H[ch−97]++</code>. For each letter of B do
+  <code>H[ch−97]--</code>; if any value goes <b>below 0</b>, B has a letter A did not have → not anagram. If all stay ≥ 0 (and lengths
+  are equal), they are anagrams. <span class="cx good">O(n)</span>.</li>
+</ul>
+<p>Sir's lesson title says "distinct letters": if every letter is distinct, you could also use the bit method (set bits for A,
+check bits for B). With repeated letters you need counting, so the hash table is the general answer.</p>
+<pre class="code" data-file="anagram.c">
+#include &lt;stdio.h&gt;
+
+int isAnagram(const char *A, const char *B) {
+    int H[26] = {0}, i;
+    for (i = 0; A[i] != '\0'; i++) H[A[i] - 97]++;
+    for (i = 0; B[i] != '\0'; i++) {
+        H[B[i] - 97]--;
+        if (H[B[i] - 97] &lt; 0) return 0;
+    }
+    for (int k = 0; k &lt; 26; k++)        // also catches B shorter than A
+        if (H[k] != 0) return 0;
+    return 1;
+}
+
+int main(void) {
+    printf("decimal / medical : %s\n", isAnagram("decimal", "medical") ? "anagram" : "not anagram");
+    printf("verbose / observe : %s\n", isAnagram("verbose", "observe") ? "anagram" : "not anagram");
+    printf("listen  / tinsel  : %s\n", isAnagram("listen", "tinsel") ? "anagram" : "not anagram");
+    printf("abcd    / abcc    : %s\n", isAnagram("abcd", "abcc") ? "anagram" : "not anagram");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>decimal / medical : anagram
+verbose / observe : anagram
+listen  / tinsel  : anagram
+abcd    / abcc    : not anagram</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>C++ one-liner: sort both strings and compare (<code>O(n log n)</code>). For Unicode / any characters use
+  <code>unordered_map&lt;char,int&gt;</code> or an array of 256. Grouping anagrams (LeetCode 49) uses the sorted string as a hash key.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="permutations">12. Permutations of a string</h2>
+<p>A string of n distinct characters has <b>n!</b> arrangements: "ABC" → ABC, ACB, BAC, BCA, CAB, CBA (3! = 6).
+Sir draws a <b>state-space tree</b>: at level k we choose the character for position k from those not used yet. Each leaf is one
+permutation. Exploring a branch, printing at the leaf, then going <b>back</b> to try the next choice is called <b>backtracking</b>.
+Recursion is the natural way to write it (brute force: it generates every possibility).</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 240" role="img" aria-label="State space tree of permutations of ABC">
+    <g font-size="14">
+      <path d="M320 30 L130 90 M320 30 L320 90 M320 30 L510 90
+               M130 90 L80 150 M130 90 L180 150 M320 90 L270 150 M320 90 L370 150 M510 90 L460 150 M510 90 L560 150
+               M80 150 L80 200 M180 150 L180 200 M270 150 L270 200 M370 150 L370 200 M460 150 L460 200 M560 150 L560 200" class="svg-line"/>
+      <circle cx="320" cy="30" r="13" class="svg-box"/>
+      <circle cx="130" cy="90" r="15" class="svg-box"/><text x="125" y="95" class="svg-ink mono">A</text>
+      <circle cx="320" cy="90" r="15" class="svg-box"/><text x="315" y="95" class="svg-ink mono">B</text>
+      <circle cx="510" cy="90" r="15" class="svg-box"/><text x="505" y="95" class="svg-ink mono">C</text>
+      <circle cx="80" cy="150" r="15" class="svg-box"/><text x="75" y="155" class="svg-ink mono">B</text>
+      <circle cx="180" cy="150" r="15" class="svg-box"/><text x="175" y="155" class="svg-ink mono">C</text>
+      <circle cx="270" cy="150" r="15" class="svg-box"/><text x="265" y="155" class="svg-ink mono">A</text>
+      <circle cx="370" cy="150" r="15" class="svg-box"/><text x="365" y="155" class="svg-ink mono">C</text>
+      <circle cx="460" cy="150" r="15" class="svg-box"/><text x="455" y="155" class="svg-ink mono">A</text>
+      <circle cx="560" cy="150" r="15" class="svg-box"/><text x="555" y="155" class="svg-ink mono">B</text>
+      <circle cx="80" cy="200" r="15" class="svg-mark"/><text x="75" y="205" class="svg-ink mono">C</text>
+      <circle cx="180" cy="200" r="15" class="svg-mark"/><text x="175" y="205" class="svg-ink mono">B</text>
+      <circle cx="270" cy="200" r="15" class="svg-mark"/><text x="265" y="205" class="svg-ink mono">C</text>
+      <circle cx="370" cy="200" r="15" class="svg-mark"/><text x="365" y="205" class="svg-ink mono">A</text>
+      <circle cx="460" cy="200" r="15" class="svg-mark"/><text x="455" y="205" class="svg-ink mono">B</text>
+      <circle cx="560" cy="200" r="15" class="svg-mark"/><text x="555" y="205" class="svg-ink mono">A</text>
+      <text x="58" y="234" class="svg-muted mono">ABC      ACB      BAC      BCA      CAB      CBA</text>
+      <text x="10" y="95" class="svg-muted mono">k=0</text><text x="10" y="155" class="svg-muted mono">k=1</text><text x="10" y="205" class="svg-muted mono">k=2</text>
+    </g>
+  </svg>
+  <figcaption>Each root-to-leaf path is one permutation. After a leaf, recursion returns (backtracks) and tries the next branch.</figcaption>
+</figure>
+
+<h3>Method 1: backtracking with a flag array</h3>
+<p>Keep <code>A[]</code> (flags: 0 = this character is free, 1 = used) and <code>Res[]</code> (the permutation being built).
+<code>perm(S, k)</code> fills position <code>k</code>:</p>
+<ol>
+  <li>If <code>S[k] == '\0'</code> (k = length): <code>Res[k] = '\0'</code>, print Res. (Leaf.)</li>
+  <li>Else for every i with <code>A[i] == 0</code>: <code>Res[k] = S[i]</code>, <code>A[i] = 1</code>, call <code>perm(S, k+1)</code>, then
+  <b><code>A[i] = 0</code></b> — undo, so the character is free again for the next branch. That undo <i>is</i> the backtracking.</li>
+</ol>
+<pre class="code" data-file="perm1.c">
+#include &lt;stdio.h&gt;
+
+void perm(const char S[], int k) {
+    static int A[10] = {0};      // used flags (static: shared by all calls)
+    static char Res[10];
+    if (S[k] == '\0') {
+        Res[k] = '\0';
+        printf("%s\n", Res);
+    } else {
+        for (int i = 0; S[i] != '\0'; i++) {
+            if (A[i] == 0) {
+                Res[k] = S[i];
+                A[i] = 1;
+                perm(S, k + 1);
+                A[i] = 0;          // backtrack
+            }
+        }
+    }
+}
+
+int main(void) {
+    perm("ABC", 0);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>ABC
+ACB
+BAC
+BCA
+CAB
+CBA</pre>
+
+<h3>Method 2: swapping</h3>
+<p><code>perm(S, l, h)</code>: for <code>i</code> from <code>l</code> to <code>h</code>, swap <code>S[l]</code> and <code>S[i]</code> (put each character at position l in
+turn), recurse on <code>l+1</code>, then <b>swap back</b> to restore. When <code>l == h</code>, print S. No extra arrays.</p>
+<pre class="code" data-file="perm2.c">
+#include &lt;stdio.h&gt;
+
+void swap(char *a, char *b) { char t = *a; *a = *b; *b = t; }
+
+void perm(char S[], int l, int h) {
+    if (l == h) {
+        printf("%s\n", S);
+        return;
+    }
+    for (int i = l; i &lt;= h; i++) {
+        swap(&amp;S[l], &amp;S[i]);
+        perm(S, l + 1, h);
+        swap(&amp;S[l], &amp;S[i]);       // swap back (backtrack)
+    }
+}
+
+int main(void) {
+    char S[] = "ABC";
+    perm(S, 0, 2);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>ABC
+ACB
+BAC
+BCA
+CBA
+CAB</pre>
+<p>Notice the order differs: the swap method gives ABC, ACB, BAC, BCA, <b>CBA, CAB</b> (not lexicographic).
+Time for both: n! permutations × O(n) to print each = <span class="cx bad">O(n · n!)</span>.</p>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li>C++ STL: sort the string, then <code>do { cout &lt;&lt; s &lt;&lt; '\n'; } while (next_permutation(s.begin(), s.end()));</code> —
+    lexicographic order, and duplicates like "AAB" are printed only once.</li>
+    <li>With repeated characters, both course methods print duplicate permutations. Fix: skip a choice if the same character was
+    already tried at this level (sort first, or use a <code>used</code> set per level). That is LeetCode 47.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Palindrome ignoring case and non-letters</h3>
+  <p>"A man, a plan, a canal: Panama" should be a palindrome. Skip anything that is not a letter or digit, compare case-insensitively.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+#include &lt;ctype.h&gt;
+#include &lt;string.h&gt;
+
+int isPal(const char *s) {
+    int i = 0, j = (int)strlen(s) - 1;
+    while (i &lt; j) {
+        if (!isalnum((unsigned char)s[i])) { i++; continue; }
+        if (!isalnum((unsigned char)s[j])) { j--; continue; }
+        if (tolower((unsigned char)s[i]) != tolower((unsigned char)s[j])) return 0;
+        i++; j--;
+    }
+    return 1;
+}
+
+int main(void) {
+    printf("%d\n", isPal("A man, a plan, a canal: Panama"));
+    printf("%d\n", isPal("race a car"));
+    return 0;
+}
+</pre>
+<pre class="output">1
+0</pre>
+  </details>
+</div>
+<div class="task">
+  <h3>2. First non-repeating character</h3>
+  <p>Return the index of the first character that appears exactly once (lowercase letters), or −1. Two passes with a count table.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+
+int firstUnique(const char *s) {
+    int H[26] = {0};
+    for (int i = 0; s[i]; i++) H[s[i] - 'a']++;
+    for (int i = 0; s[i]; i++) if (H[s[i] - 'a'] == 1) return i;
+    return -1;
+}
+
+int main(void) {
+    printf("%d %d %d\n", firstUnique("leetcode"), firstUnique("loveleetcode"), firstUnique("aabb"));
+    return 0;
+}
+</pre>
+<pre class="output">0 2 -1</pre>
+  </details>
+</div>
+<div class="task">
+  <h3>3. Reverse the words of a sentence (C++)</h3>
+  <p>"the sky is blue" → "blue is sky the". Hint: reverse the whole string, then reverse each word.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;algorithm&gt;
+using namespace std;
+
+int main() {
+    string s = "the sky is blue";
+    reverse(s.begin(), s.end());                 // "eulb si yks eht"
+    size_t start = 0;
+    for (size_t i = 0; i &lt;= s.size(); i++)
+        if (i == s.size() || s[i] == ' ') {
+            reverse(s.begin() + start, s.begin() + i);
+            start = i + 1;
+        }
+    cout &lt;&lt; s &lt;&lt; endl;
+}
+</pre>
+<pre class="output">blue is sky the</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/reverse-string/">LeetCode 344 · Reverse String</a></td><td class="diff-e">Easy</td><td>Two-pointer swap (method 2)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/valid-palindrome/">LeetCode 125 · Valid Palindrome</a></td><td class="diff-e">Easy</td><td>Practice 1</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/valid-anagram/">LeetCode 242 · Valid Anagram</a></td><td class="diff-e">Easy</td><td>Count table +/−</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/first-unique-character-in-a-string/">LeetCode 387 · First Unique Character</a></td><td class="diff-e">Easy</td><td>Practice 2</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/number-of-segments-in-a-string/">LeetCode 434 · Number of Segments in a String</a></td><td class="diff-e">Easy</td><td>Word count with multiple spaces</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/group-anagrams/">LeetCode 49 · Group Anagrams</a></td><td class="diff-m">Medium</td><td>Sorted string as a hash key</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/permutations/">LeetCode 46 · Permutations</a></td><td class="diff-m">Medium</td><td>Backtracking (flags or swap)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/permutations-ii/">LeetCode 47 · Permutations II</a></td><td class="diff-m">Medium</td><td>Skip repeated choice at a level</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">What is the length of the string in <code>char s[10] = "John";</code>?</p>
+  <ol class="opts"><li>10</li><li>5</li><li data-correct>4</li><li>6</li></ol>
+  <p class="why">Length counts characters before <code>'\0'</code>. The array size is 10, and "John" uses 5 bytes including <code>'\0'</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which expression converts a lowercase letter <code>c</code> to uppercase?</p>
+  <ol class="opts"><li><code>c + 32</code></li><li data-correct><code>c - 32</code></li><li><code>c - 'a'</code></li><li><code>c * 2</code></li></ol>
+  <p class="why">'a' = 97, 'A' = 65, so upper = lower − 32.</p>
+</div>
+<div class="quiz">
+  <p class="q">For counting words in "How are&nbsp;&nbsp;&nbsp;you", which condition counts a word boundary correctly?</p>
+  <ol class="opts"><li><code>A[i] == ' '</code></li><li data-correct><code>A[i] == ' ' &amp;&amp; A[i-1] != ' '</code></li><li><code>A[i] != ' '</code></li><li><code>A[i-1] == ' '</code></li></ol>
+  <p class="why">Only the first space of a group of spaces should count; then words = boundaries + 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">In the bitwise duplicate method, which operation checks if a letter's bit is already ON?</p>
+  <ol class="opts"><li>OR (merging)</li><li data-correct>AND (masking)</li><li>XOR</li><li>Right shift</li></ol>
+  <p class="why"><code>H &amp; x</code> is non-zero only if bit k is 1 in H. OR is used to set the bit.</p>
+</div>
+<div class="quiz">
+  <p class="q">What is <code>1 &lt;&lt; ('d' - 97)</code>?</p>
+  <ol class="opts"><li>3</li><li data-correct>8</li><li>4</li><li>16</li></ol>
+  <p class="why">'d' − 97 = 3, and 1 shifted left 3 times = 2³ = 8 (binary 1000).</p>
+</div>
+<div class="quiz">
+  <p class="q">While checking anagrams with a hash table, A is processed with ++ and B with −−. B is NOT an anagram when…</p>
+  <ol class="opts"><li>some H value becomes 1</li><li data-correct>some H value goes below 0</li><li>all values are 0</li><li>H[0] is 0</li></ol>
+  <p class="why">A negative count means B has more of that letter than A.</p>
+</div>
+<div class="quiz">
+  <p class="q">How many permutations does "ABCD" have, and what makes the flag-array method "backtracking"?</p>
+  <ol class="opts"><li>16; the static arrays</li><li>24; printing at leaves</li><li data-correct>24; resetting <code>A[i] = 0</code> after the recursive call</li><li>12; the for loop</li></ol>
+  <p class="why">4! = 24. Undoing the choice after returning lets the next branch reuse the character — that is going back.</p>
+</div>
+<div class="quiz">
+  <p class="q">Why is <code>gets()</code> not used in modern C?</p>
+  <ol class="opts"><li>It is slower than scanf</li><li data-correct>It cannot limit input size, so it can overflow the buffer; removed in C11</li><li>It does not read spaces</li><li>It only works in C++</li></ol>
+  <p class="why">Use <code>fgets(buf, size, stdin)</code> which stops at size−1 characters.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Task</th><th>Key idea</th><th>Time</th></tr>
+    <tr><td>ASCII</td><td>A=65, a=97, '0'=48, space=32, '\0'=0; lower − upper = 32</td><td>—</td></tr>
+    <tr><td>String</td><td>char array ending with <code>'\0'</code>; <code>char s[] = "..."</code> adds it</td><td>—</td></tr>
+    <tr><td>Length</td><td>move i until <code>S[i] == '\0'</code></td><td>O(n)</td></tr>
+    <tr><td>Change / toggle case</td><td>±32 inside the letter ranges</td><td>O(n)</td></tr>
+    <tr><td>Vowels / words</td><td>check set; space with non-space before it</td><td>O(n)</td></tr>
+    <tr><td>Validate</td><td>reject any char outside A–Z, a–z, 0–9</td><td>O(n)</td></tr>
+    <tr><td>Reverse</td><td>copy backwards (+<code>'\0'</code>) or swap i, j</td><td>O(n)</td></tr>
+    <tr><td>Compare</td><td>first mismatch decides; ASCII order</td><td>O(n)</td></tr>
+    <tr><td>Palindrome</td><td>i from start, j from end</td><td>O(n)</td></tr>
+    <tr><td>Duplicates</td><td>nested O(n²); <code>H[26]</code> counts; bits <code>x=1&lt;&lt;k</code>, <code>H&amp;x</code> check, <code>H|=x</code> set</td><td>O(n)</td></tr>
+    <tr><td>Anagram</td><td><code>H[26]</code>: ++ for A, −− for B, any &lt; 0 → no</td><td>O(n)</td></tr>
+    <tr><td>Permutations</td><td>backtracking with flags, or swap–recurse–swap back</td><td>O(n · n!)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const strIn = document.getElementById('bt-str');
+  const chars = document.getElementById('bt-chars'), mask = document.getElementById('bt-mask'), log = document.getElementById('bt-log');
+  let S = '', i = 0, H = 0, dups = [], timer = null, last = -1, lastDup = false;
+  function reset() {
+    if (timer) { clearInterval(timer); timer = null; }
+    S = (strIn.value || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 20);
+    i = 0; H = 0; dups = []; last = -1; lastDup = false;
+    draw(); log.textContent = 'H = 0 (all 26 bits off). Press Step.';
+  }
+  function draw() {
+    chars.innerHTML = S.split('').map((c, k) =>
+      '<div class="cell' + (k === i - 1 ? (lastDup ? ' hl' : ' ok') : k >= i ? '' : ' dim') + '">' + c + '</div>').join('');
+    let m = '';
+    for (let b = 25; b >= 0; b--) {
+      const on = (H >> b) & 1;
+      m += '<div style="display:flex;flex-direction:column;align-items:center">' +
+        '<div class="cell' + (b === last ? (lastDup ? ' hl' : ' ok') : on ? ' ok' : ' dim') + '" style="min-width:1.6rem;height:1.8rem;font-size:13px">' + on + '</div>' +
+        '<small class="mono" style="opacity:.75">' + String.fromCharCode(97 + b) + '</small></div>';
+    }
+    mask.innerHTML = m;
+  }
+  function step() {
+    if (i >= S.length) {
+      log.textContent = 'Done. Duplicates reported: ' + (dups.length ? dups.join(', ') : 'none') + '.';
+      last = -1; return false;
+    }
+    const c = S[i], k = c.charCodeAt(0) - 97, x = 1 << k;
+    const bin = (v) => v.toString(2).padStart(26, '0').replace(/^0+(?=.)/, '');
+    if (H & x) {
+      lastDup = true; dups.push(c);
+      log.textContent = `i=${i} '${c}': x = 1<<${k} = ${bin(x)}; H & x ≠ 0 → bit ${k} already ON → '${c}' is a duplicate`;
+    } else {
+      lastDup = false; H |= x;
+      log.textContent = `i=${i} '${c}': x = 1<<${k} = ${bin(x)}; H & x = 0 → new letter, H = H | x = ${bin(H)}`;
+    }
+    last = k; i++; draw();
+    return true;
+  }
+  document.getElementById('bt-step').onclick = () => { if (i === 0 && S !== strIn.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 20)) reset(); step(); };
+  document.getElementById('bt-run').onclick = () => {
+    reset();
+    timer = setInterval(() => { if (!step()) { clearInterval(timer); timer = null; } }, 800);
+  };
+  document.getElementById('bt-reset').onclick = reset;
+  strIn.onchange = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

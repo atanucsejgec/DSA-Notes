@@ -1,0 +1,1589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Array ADT · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="6" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 6 · Arrays &amp; Strings · Course folder "07 - Array ADT"</p>
+<h1>Array ADT</h1>
+<p class="lead">An array by itself is only memory. An <b>Array ADT</b> (Abstract Data Type) is that memory <i>plus</i> the
+operations on it: display, append, insert, delete, search, get/set, max/min, reverse, merge, union… In this section
+you build all of them in C, then turn them into a C++ template class, then solve the classic "student challenges".</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The <code>struct Array { int *A; int size; int length; }</code> representation and why both <code>size</code> and <code>length</code> are needed</li>
+    <li>Append, Insert, Delete with best/worst-case time</li>
+    <li>Linear search and two ways to improve it: <b>transposition</b> and <b>move-to-front</b></li>
+    <li>Binary search (iterative and recursive), its tree, and the <b>average case</b> analysis</li>
+    <li>Get, Set, Max, Min, Sum, Avg, Reverse, Shift, Rotate, isSorted, insert in sorted array, negatives on left</li>
+    <li>Merging two sorted arrays, and Union / Intersection / Difference</li>
+    <li>A menu-driven program and the full C++ <code>template&lt;class T&gt; class Array</code></li>
+    <li>Student challenges: missing elements, duplicates, pair with sum K, max and min in one scan</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>Sir codes in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
+  run with <code>gcc main.c -o main &amp;&amp; ./main</code> (C) or <code>g++ main.cpp -o main &amp;&amp; ./main</code> (C++)
+  in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). In the video the array is first created with <code>scanf</code>;
+  the programs below fill it with fixed values so you can run them and compare the output directly.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="adt">1. Array ADT: data + operations</h2>
+<p>An ADT has two parts: <b>representation of data</b> and <b>operations on data</b>. C/C++ already give us arrays,
+so the representation is easy. We need three things:</p>
+<ol>
+  <li><b>Array space</b> (<code>A</code>) — on the stack (fixed size) or in the heap (size chosen at run time).</li>
+  <li><b>size</b> — how many elements the array <i>can</i> hold (capacity).</li>
+  <li><b>length</b> — how many elements are <i>present</i> right now.</li>
+</ol>
+<p><mark>size is capacity, length is the number of filled places.</mark> Elements are always kept from index 0 up to
+<code>length-1</code> with no gaps.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="struct Array with pointer A to heap array of size 10, length 5">
+    <rect x="20" y="20" width="150" height="120" rx="8" class="svg-box"/>
+    <text x="35" y="45" class="svg-ink mono">struct Array</text>
+    <text x="35" y="75" class="svg-ink mono">A   ●</text>
+    <text x="35" y="100" class="svg-ink mono">size   10</text>
+    <text x="35" y="125" class="svg-ink mono">length  5</text>
+    <path d="M85 70 C 150 70, 190 60, 230 60" class="svg-line"/>
+    <text x="225" y="40" class="svg-muted mono">heap</text>
+    <g font-size="15">
+      <rect x="230" y="45" width="38" height="34" class="svg-mark"/><text x="243" y="67" class="svg-ink mono">8</text>
+      <rect x="268" y="45" width="38" height="34" class="svg-mark"/><text x="281" y="67" class="svg-ink mono">3</text>
+      <rect x="306" y="45" width="38" height="34" class="svg-mark"/><text x="319" y="67" class="svg-ink mono">7</text>
+      <rect x="344" y="45" width="38" height="34" class="svg-mark"/><text x="353" y="67" class="svg-ink mono">12</text>
+      <rect x="382" y="45" width="38" height="34" class="svg-mark"/><text x="395" y="67" class="svg-ink mono">6</text>
+      <rect x="420" y="45" width="38" height="34" class="svg-box"/>
+      <rect x="458" y="45" width="38" height="34" class="svg-box"/>
+      <rect x="496" y="45" width="38" height="34" class="svg-box"/>
+      <rect x="534" y="45" width="38" height="34" class="svg-box"/>
+      <rect x="572" y="45" width="38" height="34" class="svg-box"/>
+    </g>
+    <text x="236" y="100" class="svg-muted mono">0    1    2    3    4    5    6    7    8    9</text>
+    <path d="M230 120 H458" class="svg-line"/><text x="290" y="145" class="svg-muted mono">length = 5</text>
+    <path d="M230 160 H610" class="svg-line"/><text x="480" y="145" class="svg-muted mono">size = 10</text>
+  </svg>
+  <figcaption>The structure holds a pointer to the heap array, its capacity and its current length.</figcaption>
+</figure>
+
+<p>Sir first writes it with a heap array (size read from the user), then for the later demos uses a fixed array
+inside the struct to keep code short: <code>struct Array { int A[20]; int size; int length; };</code>.
+Both are shown here.</p>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Array {
+    int *A;      // pointer to heap array
+    int size;    // capacity
+    int length;  // number of elements present
+};
+
+void Display(struct Array arr) {
+    printf("Elements are: ");
+    for (int i = 0; i &lt; arr.length; i++)
+        printf("%d ", arr.A[i]);
+    printf("\n");
+}
+
+int main(void) {
+    struct Array arr;
+    arr.size = 10;                               // in the video: scanf("%d", &amp;arr.size);
+    arr.A = (int *)malloc(arr.size * sizeof(int));
+    arr.length = 0;
+
+    int input[] = {8, 3, 7, 12, 6};              // in the video: read n and n elements
+    int n = 5;
+    for (int i = 0; i &lt; n; i++)
+        arr.A[i] = input[i];
+    arr.length = n;
+
+    Display(arr);
+    printf("size=%d length=%d\n", arr.size, arr.length);
+    free(arr.A);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Elements are: 8 3 7 12 6 
+size=10 length=5</pre>
+
+<div class="box tip"><span class="box-title">💡 Call by value or address?</span>
+  <p><code>Display</code> only reads, so it takes the struct <b>by value</b>. Any function that changes the array
+  (append, insert, delete, reverse…) takes <code>struct Array *arr</code> (<b>by address</b>) and uses <code>arr-&gt;</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="insert">2. Append and Insert</h2>
+<p><b>Append(x)</b> adds at index <code>length</code> (the first free place): <code>A[length++] = x</code>. If there is space, it is
+<span class="cx good">O(1)</span>.</p>
+<p><b>Insert(index, x)</b> must make a gap first. Start from the last element and shift every element from
+<code>length-1</code> down to <code>index</code> one place right, then put <code>x</code> in the gap.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Insert 15 at index 2: elements shift right">
+    <g font-size="15">
+      <rect x="40" y="20" width="44" height="34" class="svg-box"/><text x="55" y="42" class="svg-ink mono">8</text>
+      <rect x="84" y="20" width="44" height="34" class="svg-box"/><text x="99" y="42" class="svg-ink mono">3</text>
+      <rect x="128" y="20" width="44" height="34" class="svg-mark"/><text x="143" y="42" class="svg-ink mono">7</text>
+      <rect x="172" y="20" width="44" height="34" class="svg-mark"/><text x="183" y="42" class="svg-ink mono">12</text>
+      <rect x="216" y="20" width="44" height="34" class="svg-mark"/><text x="231" y="42" class="svg-ink mono">6</text>
+      <rect x="260" y="20" width="44" height="34" class="svg-box"/>
+      <path d="M238 54 q22 22 44 0" class="svg-line"/><path d="M194 54 q22 22 44 0" class="svg-line"/><path d="M150 54 q22 22 44 0" class="svg-line"/>
+      <text x="320" y="42" class="svg-muted mono">shift from the END: i = length-1 … index</text>
+      <rect x="40" y="100" width="44" height="34" class="svg-box"/><text x="55" y="122" class="svg-ink mono">8</text>
+      <rect x="84" y="100" width="44" height="34" class="svg-box"/><text x="99" y="122" class="svg-ink mono">3</text>
+      <rect x="128" y="100" width="44" height="34" class="svg-mark"/><text x="139" y="122" class="svg-ink mono">15</text>
+      <rect x="172" y="100" width="44" height="34" class="svg-box"/><text x="187" y="122" class="svg-ink mono">7</text>
+      <rect x="216" y="100" width="44" height="34" class="svg-box"/><text x="227" y="122" class="svg-ink mono">12</text>
+      <rect x="260" y="100" width="44" height="34" class="svg-box"/><text x="275" y="122" class="svg-ink mono">6</text>
+      <text x="320" y="122" class="svg-muted mono">Insert(2, 15) → length 6</text>
+    </g>
+  </svg>
+  <figcaption>Shifting must start from the right end, otherwise you overwrite values you still need.</figcaption>
+</figure>
+
+<pre class="code" data-file="insert.c">
+#include &lt;stdio.h&gt;
+
+struct Array {
+    int A[10];
+    int size;
+    int length;
+};
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+
+void Append(struct Array *arr, int x) {
+    if (arr-&gt;length &lt; arr-&gt;size)
+        arr-&gt;A[arr-&gt;length++] = x;
+}
+
+void Insert(struct Array *arr, int index, int x) {
+    if (index &gt;= 0 &amp;&amp; index &lt;= arr-&gt;length &amp;&amp; arr-&gt;length &lt; arr-&gt;size) {
+        for (int i = arr-&gt;length; i &gt; index; i--)
+            arr-&gt;A[i] = arr-&gt;A[i - 1];   // shift right
+        arr-&gt;A[index] = x;
+        arr-&gt;length++;
+    }
+}
+
+int main(void) {
+    struct Array arr = {{8, 3, 7, 12, 6}, 10, 5};
+    Append(&amp;arr, 9);
+    Display(arr);
+    Insert(&amp;arr, 2, 15);
+    Display(arr);
+    Insert(&amp;arr, 0, 1);       // worst case: shift everything
+    Display(arr);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>8 3 7 12 6 9 
+8 3 15 7 12 6 9 
+1 8 3 15 7 12 6 9 </pre>
+
+<table>
+  <tr><th>Operation</th><th>Best case</th><th>Worst case</th></tr>
+  <tr><td>Append</td><td><span class="cx good">O(1)</span></td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td>Insert(index, x)</td><td><span class="cx good">O(1)</span> at index = length (0 shifts)</td><td><span class="cx bad">O(n)</span> at index 0 (n shifts)</td></tr>
+</table>
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Allowing <code>index &gt; length</code> — that would leave a gap. Valid insert positions are <code>0 … length</code>.</li>
+    <li>Forgetting the <code>length &lt; size</code> check — writes past the array (undefined behaviour).</li>
+    <li>Shifting left-to-right: <code>A[i+1]=A[i]</code> for i from index upward copies the same value everywhere.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="delete">3. Delete</h2>
+<p><b>Delete(index)</b>: save <code>x = A[index]</code>, then shift every element <i>after</i> it one place left, and
+reduce <code>length</code>. <mark>Never leave a blank in the middle</mark> — the ADT promises elements are contiguous.</p>
+<pre class="code" data-file="delete.c">
+#include &lt;stdio.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+
+int Delete(struct Array *arr, int index) {
+    if (index &gt;= 0 &amp;&amp; index &lt; arr-&gt;length) {
+        int x = arr-&gt;A[index];
+        for (int i = index; i &lt; arr-&gt;length - 1; i++)
+            arr-&gt;A[i] = arr-&gt;A[i + 1];      // shift left
+        arr-&gt;length--;
+        return x;
+    }
+    return -1;   // invalid index
+}
+
+int main(void) {
+    struct Array arr = {{8, 3, 7, 12, 6, 9}, 10, 6};
+    printf("deleted %d\n", Delete(&amp;arr, 2));
+    Display(arr);
+    printf("deleted %d\n", Delete(&amp;arr, 4));   // last element: no shifting
+    Display(arr);
+    printf("deleted %d\n", Delete(&amp;arr, 9));   // invalid
+    return 0;
+}
+</pre>
+<pre class="output" data-open>deleted 7
+8 3 12 6 9 
+deleted 9
+8 3 12 6 
+deleted -1</pre>
+<p>Best case (delete last) = 1 deletion + 0 shifts → <span class="cx good">O(1)</span>. Worst case (delete A[0]) = n−1 shifts → <span class="cx bad">O(n)</span>.
+Sir counts "deletion 1, shifting n" to explain why we write min = 1, max = n.</p>
+
+<!-- ============================================================ -->
+<h2 id="linear">4. Linear search and improving it</h2>
+<p>Linear search checks <code>A[0], A[1], …</code> one by one until the key is found (<b>successful search</b>) or the array
+ends (<b>unsuccessful search</b>). The course assumes elements are <b>unique</b> (keys). Return the index, or −1.</p>
+<ul>
+  <li>Best case: key at index 0 → <span class="cx good">O(1)</span></li>
+  <li>Worst case: key at the end or absent → <span class="cx bad">O(n)</span></li>
+  <li>Average (successful): (1+2+…+n)/n = (n+1)/2 → O(n)</li>
+</ul>
+
+<h3>Improvement 1: Transposition</h3>
+<p>If a key is searched once, it will probably be searched again. After finding it at index <code>i</code>, <b>swap it with
+<code>A[i-1]</code></b>. Each search moves the key one step closer to the front. Slow and fair: a key searched often slowly
+drifts forward.</p>
+<h3>Improvement 2: Move to front (move to head)</h3>
+<p>After finding the key, <b>swap it with <code>A[0]</code></b>. The next search for the same key costs only 1 comparison.
+Fast, but one unlucky search can push a popular key from the front to the back.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Transposition swaps with previous; move to front swaps with first">
+    <g font-size="15">
+      <text x="10" y="40" class="svg-muted mono">Transposition</text>
+      <rect x="150" y="18" width="40" height="32" class="svg-box"/><text x="164" y="40" class="svg-ink mono">8</text>
+      <rect x="190" y="18" width="40" height="32" class="svg-box"/><text x="204" y="40" class="svg-ink mono">9</text>
+      <rect x="230" y="18" width="40" height="32" class="svg-box"/><text x="240" y="40" class="svg-ink mono">10</text>
+      <rect x="270" y="18" width="40" height="32" class="svg-box"/><text x="284" y="40" class="svg-ink mono">4</text>
+      <rect x="310" y="18" width="40" height="32" class="svg-mark"/><text x="320" y="40" class="svg-ink mono">15</text>
+      <path d="M330 50 q-20 25 -40 0" class="svg-line"/>
+      <text x="380" y="40" class="svg-muted mono">key 15 ↔ previous</text>
+      <text x="10" y="120" class="svg-muted mono">Move to front</text>
+      <rect x="150" y="98" width="40" height="32" class="svg-box"/><text x="164" y="120" class="svg-ink mono">8</text>
+      <rect x="190" y="98" width="40" height="32" class="svg-box"/><text x="204" y="120" class="svg-ink mono">9</text>
+      <rect x="230" y="98" width="40" height="32" class="svg-box"/><text x="240" y="120" class="svg-ink mono">10</text>
+      <rect x="270" y="98" width="40" height="32" class="svg-box"/><text x="284" y="120" class="svg-ink mono">4</text>
+      <rect x="310" y="98" width="40" height="32" class="svg-mark"/><text x="320" y="120" class="svg-ink mono">15</text>
+      <path d="M330 130 Q250 165 170 130" class="svg-line"/>
+      <text x="380" y="120" class="svg-muted mono">key 15 ↔ A[0]</text>
+    </g>
+  </svg>
+  <figcaption>Both improvements need a swap, so the function takes the array by address.</figcaption>
+</figure>
+
+<pre class="code" data-file="linear.c">
+#include &lt;stdio.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+void swap(int *x, int *y) { int t = *x; *x = *y; *y = t; }
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+
+int LinearSearch(struct Array arr, int key) {
+    for (int i = 0; i &lt; arr.length; i++)
+        if (key == arr.A[i]) return i;
+    return -1;
+}
+
+int LinearTransposition(struct Array *arr, int key) {
+    for (int i = 0; i &lt; arr-&gt;length; i++)
+        if (key == arr-&gt;A[i]) {
+            if (i &gt; 0) { swap(&amp;arr-&gt;A[i], &amp;arr-&gt;A[i - 1]); return i - 1; }
+            return i;
+        }
+    return -1;
+}
+
+int LinearMoveToFront(struct Array *arr, int key) {
+    for (int i = 0; i &lt; arr-&gt;length; i++)
+        if (key == arr-&gt;A[i]) { swap(&amp;arr-&gt;A[i], &amp;arr-&gt;A[0]); return 0; }
+    return -1;
+}
+
+int main(void) {
+    struct Array arr = {{8, 9, 10, 4, 15, 6}, 10, 6};
+    printf("LinearSearch(4)  = %d\n", LinearSearch(arr, 4));
+    printf("LinearSearch(99) = %d\n", LinearSearch(arr, 99));
+
+    printf("Transposition(15) -&gt; now at %d : ", LinearTransposition(&amp;arr, 15));
+    Display(arr);
+    printf("Transposition(15) -&gt; now at %d : ", LinearTransposition(&amp;arr, 15));
+    Display(arr);
+    printf("MoveToFront(15)   -&gt; now at %d : ", LinearMoveToFront(&amp;arr, 15));
+    Display(arr);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>LinearSearch(4)  = 3
+LinearSearch(99) = -1
+Transposition(15) -&gt; now at 3 : 8 9 10 15 4 6 
+Transposition(15) -&gt; now at 2 : 8 9 15 10 4 6 
+MoveToFront(15)   -&gt; now at 0 : 15 9 8 10 4 6 </pre>
+
+<!-- ============================================================ -->
+<h2 id="binary">5. Binary search (iterative and recursive)</h2>
+<p><mark>Binary search works only on a sorted array.</mark> Keep two indices <code>l</code> (low) and <code>h</code> (high).
+Find <code>mid = (l + h) / 2</code> (floor). If <code>key == A[mid]</code> → found. If <code>key &lt; A[mid]</code> → search the left half
+(<code>h = mid − 1</code>). Else search the right half (<code>l = mid + 1</code>). If <code>l &gt; h</code> → not found.</p>
+
+<p>Sir's example (15 elements):</p>
+<pre class="code" data-lang="text">
+index:  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14
+A    :  4  8 10 15 18 21 24 27 29 33 34 37 39 41 43
+
+Search key = 18
+ l   h   mid  A[mid]
+ 0  14    7     27    18 &lt; 27 → h = 6
+ 0   6    3     15    18 &gt; 15 → l = 4
+ 4   6    5     21    18 &lt; 21 → h = 4
+ 4   4    4     18    found at 4 (4 comparisons)
+
+Search key = 25 (unsuccessful)
+ 0  14    7     27    25 &lt; 27 → h = 6
+ 0   6    3     15    25 &gt; 15 → l = 4
+ 4   6    5     21    25 &gt; 21 → l = 6
+ 6   6    6     24    25 &gt; 24 → l = 7
+ l = 7 &gt; h = 6 → stop, not found (4 comparisons)
+</pre>
+
+<div class="viz" id="viz-bs">
+  <p class="viz-title">Binary search: watch l, mid, h move</p>
+  <div class="viz-controls">
+    <label>key <input id="bs-key" value="18" aria-label="Key"></label>
+    <button id="bs-step">Step</button><button id="bs-run">Run</button><button id="bs-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="bs-stage" style="align-items:flex-start"></div>
+  <div class="viz-log" id="bs-log">Press Step or Run.</div>
+</div>
+
+<pre class="code" data-file="binary.c">
+#include &lt;stdio.h&gt;
+
+struct Array { int A[20]; int size; int length; };
+
+int BinarySearch(struct Array arr, int key) {     // iterative
+    int l = 0, h = arr.length - 1;
+    while (l &lt;= h) {
+        int mid = (l + h) / 2;
+        if (key == arr.A[mid]) return mid;
+        else if (key &lt; arr.A[mid]) h = mid - 1;
+        else l = mid + 1;
+    }
+    return -1;
+}
+
+int RBinSearch(int a[], int l, int h, int key) {   // recursive (tail recursion)
+    if (l &lt;= h) {
+        int mid = (l + h) / 2;
+        if (key == a[mid]) return mid;
+        else if (key &lt; a[mid]) return RBinSearch(a, l, mid - 1, key);
+        else return RBinSearch(a, mid + 1, h, key);
+    }
+    return -1;
+}
+
+int main(void) {
+    struct Array arr = {{4, 8, 10, 15, 18, 21, 24, 27, 29, 33, 34, 37, 39, 41, 43}, 20, 15};
+    printf("Iterative: 18 at %d, 43 at %d, 25 at %d\n",
+           BinarySearch(arr, 18), BinarySearch(arr, 43), BinarySearch(arr, 25));
+    printf("Recursive: 18 at %d, 4 at %d, 50 at %d\n",
+           RBinSearch(arr.A, 0, arr.length - 1, 18),
+           RBinSearch(arr.A, 0, arr.length - 1, 4),
+           RBinSearch(arr.A, 0, arr.length - 1, 50));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Iterative: 18 at 4, 43 at 14, 25 at -1
+Recursive: 18 at 4, 4 at 0, 50 at -1</pre>
+
+<div class="box tip"><span class="box-title">💡 Iterative or recursive?</span>
+  <p>The recursive version is <b>tail recursive</b> (the call is the last statement). Sir's advice: prefer the loop —
+  same time, but no stack frames, so space is O(1) instead of O(log n).</p>
+</div>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><code>(l + h) / 2</code> can overflow when l and h are near <code>INT_MAX</code>. Interview-safe form: <code>mid = l + (h - l) / 2</code>.</li>
+    <li>STL: <code>std::binary_search(v.begin(), v.end(), key)</code> (bool), <code>std::lower_bound</code> (first ≥ key), <code>std::upper_bound</code> (first &gt; key).</li>
+    <li>Interviews love variants: first/last occurrence, search in rotated sorted array, search the answer space ("binary search on answer").</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="analysis">6. Analysis of binary search (incl. average case)</h2>
+<p>Draw every possible path of the search as a tree: the root is the first <code>mid</code> (index 7), its children are the
+mids of the two halves (3 and 11), and so on. The tree is a <b>balanced binary search tree</b>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Binary search tree of mids for 15 elements">
+    <g font-size="13">
+      <path d="M320 35 L160 85 M320 35 L480 85 M160 85 L80 135 M160 85 L240 135 M480 85 L400 135 M480 85 L560 135
+               M80 135 L40 185 M80 135 L120 185 M240 135 L200 185 M240 135 L280 185 M400 135 L360 185 M400 135 L440 185 M560 135 L520 185 M560 135 L600 185" class="svg-line"/>
+      <circle cx="320" cy="35" r="16" class="svg-mark"/><text x="316" y="40" class="svg-ink mono">7</text>
+      <circle cx="160" cy="85" r="16" class="svg-box"/><text x="156" y="90" class="svg-ink mono">3</text>
+      <circle cx="480" cy="85" r="16" class="svg-box"/><text x="472" y="90" class="svg-ink mono">11</text>
+      <circle cx="80" cy="135" r="16" class="svg-box"/><text x="76" y="140" class="svg-ink mono">1</text>
+      <circle cx="240" cy="135" r="16" class="svg-box"/><text x="236" y="140" class="svg-ink mono">5</text>
+      <circle cx="400" cy="135" r="16" class="svg-box"/><text x="396" y="140" class="svg-ink mono">9</text>
+      <circle cx="560" cy="135" r="16" class="svg-box"/><text x="552" y="140" class="svg-ink mono">13</text>
+      <circle cx="40" cy="185" r="14" class="svg-box"/><text x="36" y="190" class="svg-ink mono">0</text>
+      <circle cx="120" cy="185" r="14" class="svg-box"/><text x="116" y="190" class="svg-ink mono">2</text>
+      <circle cx="200" cy="185" r="14" class="svg-box"/><text x="196" y="190" class="svg-ink mono">4</text>
+      <circle cx="280" cy="185" r="14" class="svg-box"/><text x="276" y="190" class="svg-ink mono">6</text>
+      <circle cx="360" cy="185" r="14" class="svg-box"/><text x="356" y="190" class="svg-ink mono">8</text>
+      <circle cx="440" cy="185" r="14" class="svg-box"/><text x="432" y="190" class="svg-ink mono">10</text>
+      <circle cx="520" cy="185" r="14" class="svg-box"/><text x="512" y="190" class="svg-ink mono">12</text>
+      <circle cx="600" cy="185" r="14" class="svg-box"/><text x="592" y="190" class="svg-ink mono">14</text>
+      <text x="10" y="40" class="svg-muted mono">1 cmp</text><text x="10" y="90" class="svg-muted mono">2 cmp</text>
+      <text x="10" y="222" class="svg-muted mono">level 4: 8 nodes need 4 comparisons; height = ⌈log₂(n+1)⌉ = 4</text>
+    </g>
+  </svg>
+  <figcaption>Nodes are indices. A successful search ends at a node; an unsuccessful one falls off below a leaf.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Best case</b>: key at the first mid → 1 comparison → <span class="cx good">O(1)</span>.</li>
+  <li><b>Worst case</b>: key at a leaf, or absent → height of tree = <code>⌈log₂(n+1)⌉</code> → <span class="cx good">O(log n)</span>.</li>
+  <li><b>Unsuccessful search</b>: always ends at one of the <b>n+1 external nodes</b> (the gaps between and around elements), so it always takes about log n comparisons — <b>Θ(log n)</b>.</li>
+</ul>
+
+<h3>Average case</h3>
+<p>Count how many comparisons each element needs: 1 node needs 1, 2 nodes need 2, 4 nodes need 3, 8 nodes need 4. In general
+<code>2<sup>i−1</sup></code> nodes need <code>i</code> comparisons.</p>
+<pre class="code" data-lang="text">
+Total for 15 elements = 1·1 + 2·2 + 4·3 + 8·4 = 1 + 4 + 12 + 32 = 49
+Average = 49 / 15 ≈ 3.27   (worst = 4)
+
+In general   Σ i · 2^(i-1)  for i = 1..log n   ≈  n log n
+Average      ≈ (n log n) / n = log n          →  O(log n)
+</pre>
+<p>Sir also gives it with <b>internal path length I</b> (sum of depths of internal nodes) and <b>external path length E</b>
+(sum of depths of the n+1 external nodes). For any binary tree <code>E = I + 2n</code>.</p>
+<ul>
+  <li>Average successful search A<sub>s</sub>(n) = 1 + I/n</li>
+  <li>Average unsuccessful search A<sub>u</sub>(n) = E/(n+1)</li>
+  <li>Since E ≈ (n+1) log n, both are <b>O(log n)</b>.</li>
+</ul>
+
+<table>
+  <tr><th></th><th>Linear search</th><th>Binary search</th></tr>
+  <tr><td>Needs sorted?</td><td>No</td><td>Yes</td></tr>
+  <tr><td>Best</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Average / Worst</td><td>O(n)</td><td>O(log n)</td></tr>
+  <tr><td>n = 1,000,000 worst</td><td>1,000,000 comparisons</td><td>20 comparisons</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="getset">7. Get, Set, Max, Min, Sum, Avg</h2>
+<table>
+  <tr><th>Function</th><th>What it does</th><th>Time</th></tr>
+  <tr><td><code>Get(index)</code></td><td>return <code>A[index]</code> after checking 0 ≤ index &lt; length</td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td><code>Set(index, x)</code></td><td>replace <code>A[index] = x</code> (overwrite, no shifting)</td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td><code>Max()</code> / <code>Min()</code></td><td>start with <code>A[0]</code>, compare with every element</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td><code>Sum()</code></td><td>add all (loop or recursion: <code>Sum(A,n) = Sum(A,n-1) + A[n]</code>)</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td><code>Avg()</code></td><td><code>Sum / length</code> as float</td><td><span class="cx">O(n)</span></td></tr>
+</table>
+<pre class="code" data-file="getset.c">
+#include &lt;stdio.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+int Get(struct Array arr, int index) {
+    if (index &gt;= 0 &amp;&amp; index &lt; arr.length) return arr.A[index];
+    return -1;
+}
+void Set(struct Array *arr, int index, int x) {
+    if (index &gt;= 0 &amp;&amp; index &lt; arr-&gt;length) arr-&gt;A[index] = x;
+}
+int Max(struct Array arr) {
+    int max = arr.A[0];
+    for (int i = 1; i &lt; arr.length; i++)
+        if (arr.A[i] &gt; max) max = arr.A[i];
+    return max;
+}
+int Min(struct Array arr) {
+    int min = arr.A[0];
+    for (int i = 1; i &lt; arr.length; i++)
+        if (arr.A[i] &lt; min) min = arr.A[i];
+    return min;
+}
+int Sum(struct Array arr) {
+    int s = 0;
+    for (int i = 0; i &lt; arr.length; i++) s += arr.A[i];
+    return s;
+}
+int RSum(int a[], int n) {            // recursive: sum of a[0..n]
+    if (n &lt; 0) return 0;
+    return RSum(a, n - 1) + a[n];
+}
+float Avg(struct Array arr) { return (float)Sum(arr) / arr.length; }
+
+int main(void) {
+    struct Array arr = {{8, 3, 9, 15, 6, 10, 7, 2, 12, 4}, 10, 10};
+    printf("Get(3)=%d\n", Get(arr, 3));
+    Set(&amp;arr, 3, 1);
+    printf("after Set(3,1): Get(3)=%d\n", Get(arr, 3));
+    printf("Max=%d Min=%d\n", Max(arr), Min(arr));
+    printf("Sum=%d RSum=%d Avg=%.1f\n", Sum(arr), RSum(arr.A, arr.length - 1), Avg(arr));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Get(3)=15
+after Set(3,1): Get(3)=1
+Max=12 Min=1
+Sum=62 RSum=62 Avg=6.2</pre>
+
+<!-- ============================================================ -->
+<h2 id="reverse">8. Reverse, Shift and Rotate</h2>
+<h3>Reverse — method 1: auxiliary array</h3>
+<p>Copy <code>A</code> into <code>B</code> backwards (<code>i</code> from end, <code>j</code> from start), then copy <code>B</code> back. 2n steps, O(n) extra space.</p>
+<h3>Reverse — method 2: swap in place</h3>
+<p>Take <code>i = 0</code>, <code>j = length−1</code>; swap <code>A[i]</code> and <code>A[j]</code>, move <code>i++</code>, <code>j--</code> while <code>i &lt; j</code>.
+n/2 swaps, O(1) extra space.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="Reverse by swapping ends">
+    <g font-size="15">
+      <rect x="120" y="30" width="44" height="34" class="svg-mark"/><text x="135" y="52" class="svg-ink mono">8</text>
+      <rect x="164" y="30" width="44" height="34" class="svg-box"/><text x="179" y="52" class="svg-ink mono">3</text>
+      <rect x="208" y="30" width="44" height="34" class="svg-box"/><text x="223" y="52" class="svg-ink mono">9</text>
+      <rect x="252" y="30" width="44" height="34" class="svg-box"/><text x="263" y="52" class="svg-ink mono">15</text>
+      <rect x="296" y="30" width="44" height="34" class="svg-box"/><text x="311" y="52" class="svg-ink mono">6</text>
+      <rect x="340" y="30" width="44" height="34" class="svg-mark"/><text x="351" y="52" class="svg-ink mono">10</text>
+      <path d="M142 30 Q252 -10 362 30" class="svg-line"/>
+      <text x="136" y="90" class="svg-muted mono">i →</text><text x="346" y="90" class="svg-muted mono">← j</text>
+      <text x="420" y="52" class="svg-muted mono">swap, i++, j--</text>
+    </g>
+  </svg>
+  <figcaption>Two pointers meet in the middle after n/2 swaps.</figcaption>
+</figure>
+
+<h3>Left shift and left rotate</h3>
+<p><b>Left shift</b>: every element moves one place left, the first is lost, a 0 enters at the end. <b>Left rotate</b>: same, but the
+first element goes to the end (circular). Sir's example: LED display boards that scroll text — that is rotation.
+Right shift / right rotate are the mirror image.</p>
+
+<pre class="code" data-file="reverse.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+void Reverse(struct Array *arr) {            // method 1: auxiliary array
+    int *B = (int *)malloc(arr-&gt;length * sizeof(int));
+    for (int i = arr-&gt;length - 1, j = 0; i &gt;= 0; i--, j++) B[j] = arr-&gt;A[i];
+    for (int i = 0; i &lt; arr-&gt;length; i++) arr-&gt;A[i] = B[i];
+    free(B);
+}
+void Reverse2(struct Array *arr) {           // method 2: swap in place
+    for (int i = 0, j = arr-&gt;length - 1; i &lt; j; i++, j--) {
+        int t = arr-&gt;A[i]; arr-&gt;A[i] = arr-&gt;A[j]; arr-&gt;A[j] = t;
+    }
+}
+void LeftShift(struct Array *arr) {
+    for (int i = 0; i &lt; arr-&gt;length - 1; i++) arr-&gt;A[i] = arr-&gt;A[i + 1];
+    arr-&gt;A[arr-&gt;length - 1] = 0;
+}
+void LeftRotate(struct Array *arr) {
+    int first = arr-&gt;A[0];
+    for (int i = 0; i &lt; arr-&gt;length - 1; i++) arr-&gt;A[i] = arr-&gt;A[i + 1];
+    arr-&gt;A[arr-&gt;length - 1] = first;
+}
+void RightRotate(struct Array *arr) {
+    int last = arr-&gt;A[arr-&gt;length - 1];
+    for (int i = arr-&gt;length - 1; i &gt; 0; i--) arr-&gt;A[i] = arr-&gt;A[i - 1];
+    arr-&gt;A[0] = last;
+}
+
+int main(void) {
+    struct Array arr = {{8, 3, 9, 15, 6, 10}, 10, 6};
+    Reverse(&amp;arr);     printf("Reverse    : "); Display(arr);
+    Reverse2(&amp;arr);    printf("Reverse2   : "); Display(arr);
+    LeftRotate(&amp;arr);  printf("LeftRotate : "); Display(arr);
+    RightRotate(&amp;arr); printf("RightRotate: "); Display(arr);
+    LeftShift(&amp;arr);   printf("LeftShift  : "); Display(arr);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Reverse    : 10 6 15 9 3 8 
+Reverse2   : 8 3 9 15 6 10 
+LeftRotate : 3 9 15 6 10 8 
+RightRotate: 8 3 9 15 6 10 
+LeftShift  : 3 9 15 6 10 0 </pre>
+<div class="box info"><span class="box-title">🔍 Not in the video: rotate by k in O(n)</span>
+  <p>The course quiz asks this: <code>reverse(1,k); reverse(k+1,n); reverse(1,n)</code> <b>rotates left by k</b>.
+  This "reversal algorithm" rotates in O(n) time and O(1) space. STL: <code>std::reverse</code>, <code>std::rotate(v.begin(), v.begin()+k, v.end())</code>.
+  LeetCode 189 asks for exactly this (right rotate).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sorted">9. Is the array sorted? Insert in sorted, negatives on left</h2>
+<h3>Insert x in a sorted array</h3>
+<p>Start from the last element. While <code>A[i] &gt; x</code>, shift it right and go left. Then put <code>x</code> at <code>i+1</code>.
+No search first, no separate shifting — <b>both happen in one loop</b>. O(n) worst, O(1) best.</p>
+<h3>isSorted</h3>
+<p>For every i, check <code>A[i] &gt; A[i+1]</code>. The first violation → not sorted. Worst O(n), best O(1) (fail at the first pair).</p>
+<h3>Negatives on the left side</h3>
+<p>Two indices: <code>i</code> from the left looks for a <b>positive</b>, <code>j</code> from the right looks for a <b>negative</b>; if
+<code>i &lt; j</code> swap them. This is the partition idea of QuickSort. One pass → O(n). (Order inside each side is not kept.)</p>
+
+<pre class="code" data-file="sorted.c">
+#include &lt;stdio.h&gt;
+
+struct Array { int A[12]; int size; int length; };
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+void InsertSort(struct Array *arr, int x) {
+    if (arr-&gt;length == arr-&gt;size) return;
+    int i = arr-&gt;length - 1;
+    while (i &gt;= 0 &amp;&amp; arr-&gt;A[i] &gt; x) {
+        arr-&gt;A[i + 1] = arr-&gt;A[i];
+        i--;
+    }
+    arr-&gt;A[i + 1] = x;
+    arr-&gt;length++;
+}
+int isSorted(struct Array arr) {
+    for (int i = 0; i &lt; arr.length - 1; i++)
+        if (arr.A[i] &gt; arr.A[i + 1]) return 0;
+    return 1;
+}
+void Rearrange(struct Array *arr) {          // negatives on the left
+    int i = 0, j = arr-&gt;length - 1;
+    while (i &lt; j) {
+        while (arr-&gt;A[i] &lt; 0) i++;
+        while (arr-&gt;A[j] &gt;= 0) j--;
+        if (i &lt; j) { int t = arr-&gt;A[i]; arr-&gt;A[i] = arr-&gt;A[j]; arr-&gt;A[j] = t; }
+    }
+}
+
+int main(void) {
+    struct Array s = {{4, 8, 13, 16, 20, 25, 28, 33}, 12, 8};
+    InsertSort(&amp;s, 18);
+    printf("insert 18 : "); Display(s);
+    printf("isSorted  : %d\n", isSorted(s));
+
+    struct Array m = {{-6, 3, -8, 10, 5, -7, -9, 12, -4, 2}, 12, 10};
+    printf("isSorted  : %d\n", isSorted(m));
+    Rearrange(&amp;m);
+    printf("rearranged: "); Display(m);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 18 : 4 8 13 16 18 20 25 28 33 
+isSorted  : 1
+isSorted  : 0
+rearranged: -6 -4 -8 -9 -7 5 10 12 3 2 </pre>
+<div class="box warn"><span class="box-title">⚠️ Careful</span>
+  <p>In <code>Rearrange</code>, the inner loops can run past the ends if the array is all-negative or all-positive.
+  Sir's version is the same as above; for safety in real code add <code>i &lt; j</code> (or bounds) to the inner <code>while</code>s.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="merge">10. Merging two sorted arrays</h2>
+<p>Merging is a <b>binary operation</b> (needs two arrays). Use three indices: <code>i</code> on A, <code>j</code> on B, <code>k</code> on C.
+Copy the smaller of <code>A[i]</code>, <code>B[j]</code> into <code>C[k]</code> and move that index. When one array finishes, copy the rest of the
+other. Time = <b>Θ(m + n)</b>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Merging A and B into C with indices i j k">
+    <g font-size="14">
+      <text x="10" y="35" class="svg-muted mono">A</text>
+      <rect x="40" y="15" width="38" height="30" class="svg-box"/><text x="54" y="35" class="svg-ink mono">3</text>
+      <rect x="78" y="15" width="38" height="30" class="svg-box"/><text x="92" y="35" class="svg-ink mono">8</text>
+      <rect x="116" y="15" width="38" height="30" class="svg-mark"/><text x="126" y="35" class="svg-ink mono">16</text>
+      <rect x="154" y="15" width="38" height="30" class="svg-box"/><text x="164" y="35" class="svg-ink mono">20</text>
+      <rect x="192" y="15" width="38" height="30" class="svg-box"/><text x="202" y="35" class="svg-ink mono">25</text>
+      <text x="126" y="62" class="svg-muted mono">i</text>
+      <text x="330" y="35" class="svg-muted mono">B</text>
+      <rect x="360" y="15" width="38" height="30" class="svg-box"/><text x="374" y="35" class="svg-ink mono">4</text>
+      <rect x="398" y="15" width="38" height="30" class="svg-mark"/><text x="408" y="35" class="svg-ink mono">10</text>
+      <rect x="436" y="15" width="38" height="30" class="svg-box"/><text x="446" y="35" class="svg-ink mono">12</text>
+      <rect x="474" y="15" width="38" height="30" class="svg-box"/><text x="484" y="35" class="svg-ink mono">22</text>
+      <rect x="512" y="15" width="38" height="30" class="svg-box"/><text x="522" y="35" class="svg-ink mono">23</text>
+      <text x="410" y="62" class="svg-muted mono">j</text>
+      <text x="10" y="115" class="svg-muted mono">C</text>
+      <rect x="40" y="95" width="38" height="30" class="svg-box"/><text x="54" y="115" class="svg-ink mono">3</text>
+      <rect x="78" y="95" width="38" height="30" class="svg-box"/><text x="92" y="115" class="svg-ink mono">4</text>
+      <rect x="116" y="95" width="38" height="30" class="svg-box"/><text x="130" y="115" class="svg-ink mono">8</text>
+      <rect x="154" y="95" width="38" height="30" class="svg-mark"/><text x="164" y="115" class="svg-ink mono">10</text>
+      <rect x="192" y="95" width="38" height="30" class="svg-box"/><rect x="230" y="95" width="38" height="30" class="svg-box"/>
+      <rect x="268" y="95" width="38" height="30" class="svg-box"/><rect x="306" y="95" width="38" height="30" class="svg-box"/>
+      <rect x="344" y="95" width="38" height="30" class="svg-box"/><rect x="382" y="95" width="38" height="30" class="svg-box"/>
+      <text x="166" y="145" class="svg-muted mono">k</text>
+      <text x="300" y="160" class="svg-muted mono">16 vs 10 → 10 is smaller, C[k++] = B[j++]</text>
+    </g>
+  </svg>
+  <figcaption>Each step copies one element, so m+n steps in total.</figcaption>
+</figure>
+
+<pre class="code" data-file="merge.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+struct Array *Merge(struct Array *arr1, struct Array *arr2) {
+    int i = 0, j = 0, k = 0;
+    struct Array *arr3 = (struct Array *)malloc(sizeof(struct Array));
+    while (i &lt; arr1-&gt;length &amp;&amp; j &lt; arr2-&gt;length) {
+        if (arr1-&gt;A[i] &lt; arr2-&gt;A[j]) arr3-&gt;A[k++] = arr1-&gt;A[i++];
+        else                         arr3-&gt;A[k++] = arr2-&gt;A[j++];
+    }
+    for (; i &lt; arr1-&gt;length; i++) arr3-&gt;A[k++] = arr1-&gt;A[i];
+    for (; j &lt; arr2-&gt;length; j++) arr3-&gt;A[k++] = arr2-&gt;A[j];
+    arr3-&gt;length = arr1-&gt;length + arr2-&gt;length;
+    arr3-&gt;size = 10;
+    return arr3;
+}
+
+int main(void) {
+    struct Array arr1 = {{2, 9, 21, 28, 35}, 10, 5};
+    struct Array arr2 = {{2, 3, 16, 18, 28}, 10, 5};
+    struct Array *arr3 = Merge(&amp;arr1, &amp;arr2);
+    Display(*arr3);
+    free(arr3);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2 2 3 9 16 18 21 28 28 35 </pre>
+
+<!-- ============================================================ -->
+<h2 id="sets">11. Set operations: Union, Intersection, Difference</h2>
+<p>Sets have no duplicates. Two cases, and the sorted case is much faster:</p>
+<table>
+  <tr><th>Operation</th><th>Unsorted arrays (copy A, then for each B search A)</th><th>Sorted arrays (merge-style)</th></tr>
+  <tr><td>Union A ∪ B</td><td>copy A (m) + for each of n elements search A (m) → m + m·n = <span class="cx bad">O(n²)</span></td><td>merge, equal → copy once, i++ j++ → <span class="cx good">Θ(m+n)</span></td></tr>
+  <tr><td>Intersection A ∩ B</td><td>for each of A search B → <span class="cx bad">O(n²)</span></td><td>copy only when equal → <span class="cx good">Θ(m+n)</span></td></tr>
+  <tr><td>Difference A − B</td><td>copy A's elements not found in B → <span class="cx bad">O(n²)</span></td><td>copy A[i] when A[i] &lt; B[j]; skip equal → <span class="cx good">Θ(m+n)</span></td></tr>
+</table>
+<p>Set membership is just search (linear or binary).</p>
+
+<pre class="code" data-file="sets.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Array { int A[10]; int size; int length; };
+
+void Display(struct Array arr) {
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+struct Array *Union(struct Array *a, struct Array *b) {
+    int i = 0, j = 0, k = 0;
+    struct Array *c = (struct Array *)malloc(sizeof(struct Array));
+    while (i &lt; a-&gt;length &amp;&amp; j &lt; b-&gt;length) {
+        if (a-&gt;A[i] &lt; b-&gt;A[j])      c-&gt;A[k++] = a-&gt;A[i++];
+        else if (b-&gt;A[j] &lt; a-&gt;A[i]) c-&gt;A[k++] = b-&gt;A[j++];
+        else { c-&gt;A[k++] = a-&gt;A[i++]; j++; }       // equal: copy once
+    }
+    for (; i &lt; a-&gt;length; i++) c-&gt;A[k++] = a-&gt;A[i];
+    for (; j &lt; b-&gt;length; j++) c-&gt;A[k++] = b-&gt;A[j];
+    c-&gt;length = k; c-&gt;size = 10;
+    return c;
+}
+struct Array *Intersection(struct Array *a, struct Array *b) {
+    int i = 0, j = 0, k = 0;
+    struct Array *c = (struct Array *)malloc(sizeof(struct Array));
+    while (i &lt; a-&gt;length &amp;&amp; j &lt; b-&gt;length) {
+        if (a-&gt;A[i] &lt; b-&gt;A[j])      i++;
+        else if (b-&gt;A[j] &lt; a-&gt;A[i]) j++;
+        else { c-&gt;A[k++] = a-&gt;A[i++]; j++; }
+    }
+    c-&gt;length = k; c-&gt;size = 10;
+    return c;
+}
+struct Array *Difference(struct Array *a, struct Array *b) {   // a - b
+    int i = 0, j = 0, k = 0;
+    struct Array *c = (struct Array *)malloc(sizeof(struct Array));
+    while (i &lt; a-&gt;length &amp;&amp; j &lt; b-&gt;length) {
+        if (a-&gt;A[i] &lt; b-&gt;A[j])      c-&gt;A[k++] = a-&gt;A[i++];
+        else if (b-&gt;A[j] &lt; a-&gt;A[i]) j++;
+        else { i++; j++; }
+    }
+    for (; i &lt; a-&gt;length; i++) c-&gt;A[k++] = a-&gt;A[i];
+    c-&gt;length = k; c-&gt;size = 10;
+    return c;
+}
+
+int main(void) {
+    struct Array a = {{3, 4, 5, 6, 10}, 10, 5};
+    struct Array b = {{2, 4, 5, 7, 12}, 10, 5};
+    struct Array *u = Union(&amp;a, &amp;b), *in = Intersection(&amp;a, &amp;b), *d = Difference(&amp;a, &amp;b);
+    printf("Union        : "); Display(*u);
+    printf("Intersection : "); Display(*in);
+    printf("Difference   : "); Display(*d);
+    free(u); free(in); free(d);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Union        : 2 3 4 5 6 7 10 12 
+Intersection : 4 5 
+Difference   : 3 6 10 </pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>STL has these for sorted ranges: <code>std::set_union</code>, <code>std::set_intersection</code>, <code>std::set_difference</code>
+  (all O(m+n)). For unsorted data, put one array in an <code>unordered_set</code> → O(m+n) average.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="menu">12. Menu-driven program</h2>
+<p>Sir combines everything into one program: read the size, then loop on a menu with <code>switch</code> until the user
+chooses Exit. The structure (only a few cases shown — add the rest the same way):</p>
+<pre class="code" data-file="menu.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Array { int *A; int size; int length; };
+
+void Display(struct Array arr) {
+    printf("Elements are: ");
+    for (int i = 0; i &lt; arr.length; i++) printf("%d ", arr.A[i]);
+    printf("\n");
+}
+void Insert(struct Array *arr, int index, int x) {
+    if (index &gt;= 0 &amp;&amp; index &lt;= arr-&gt;length &amp;&amp; arr-&gt;length &lt; arr-&gt;size) {
+        for (int i = arr-&gt;length; i &gt; index; i--) arr-&gt;A[i] = arr-&gt;A[i - 1];
+        arr-&gt;A[index] = x;
+        arr-&gt;length++;
+    }
+}
+int Delete(struct Array *arr, int index) {
+    if (index &lt; 0 || index &gt;= arr-&gt;length) return -1;
+    int x = arr-&gt;A[index];
+    for (int i = index; i &lt; arr-&gt;length - 1; i++) arr-&gt;A[i] = arr-&gt;A[i + 1];
+    arr-&gt;length--;
+    return x;
+}
+int LinearSearch(struct Array arr, int key) {
+    for (int i = 0; i &lt; arr.length; i++) if (arr.A[i] == key) return i;
+    return -1;
+}
+
+int main(void) {
+    struct Array arr;
+    int ch, x, index;
+    printf("Enter size of array: ");
+    scanf("%d", &amp;arr.size);
+    arr.A = (int *)malloc(arr.size * sizeof(int));
+    arr.length = 0;
+    do {
+        printf("\nMenu\n1. Insert\n2. Delete\n3. Search\n4. Display\n5. Exit\nEnter your choice: ");
+        if (scanf("%d", &amp;ch) != 1) break;
+        switch (ch) {
+        case 1: printf("Enter element and index: ");
+                scanf("%d %d", &amp;x, &amp;index);
+                Insert(&amp;arr, index, x); break;
+        case 2: printf("Enter index: ");
+                scanf("%d", &amp;index);
+                printf("Deleted element is %d\n", Delete(&amp;arr, index)); break;
+        case 3: printf("Enter element to search: ");
+                scanf("%d", &amp;x);
+                printf("Element index %d\n", LinearSearch(arr, x)); break;
+        case 4: Display(arr);
+        }
+    } while (ch &lt; 5);
+    free(arr.A);
+    return 0;
+}
+</pre>
+<pre class="output" data-nocheck>Enter size of array: <span class="in">5</span>
+
+Menu
+1. Insert
+2. Delete
+3. Search
+4. Display
+5. Exit
+Enter your choice: <span class="in">1</span>
+Enter element and index: <span class="in">10 0</span>
+  … (insert 20 at 1, 15 at 1) …
+Enter your choice: <span class="in">4</span>
+Elements are: 10 15 20
+Enter your choice: <span class="in">2</span>
+Enter index: <span class="in">0</span>
+Deleted element is 10
+Enter your choice: <span class="in">3</span>
+Enter element to search: <span class="in">20</span>
+Element index 1
+Enter your choice: <span class="in">5</span></pre>
+
+<!-- ============================================================ -->
+<h2 id="cpp">13. Converting to a C++ class (template)</h2>
+<p>In C, data (struct) and functions are separate, and every function needs the struct passed in. In C++ we put both
+in a <b>class</b>:</p>
+<ul>
+  <li>Data members <code>A</code>, <code>size</code>, <code>length</code> become <b>private</b>.</li>
+  <li>Functions become <b>public member functions</b>, so the <code>struct Array *arr</code> parameter disappears (<code>arr-&gt;A</code> becomes just <code>A</code>).</li>
+  <li><code>malloc</code> becomes <code>new</code> in a <b>constructor</b>; <code>free</code> becomes <code>delete []A</code> in the <b>destructor</b>.</li>
+  <li>Functions returning a new array (Merge, Union…) return <code>Array*</code>; the other array is passed as a parameter (<code>arr1-&gt;Merge(arr2)</code>).</li>
+  <li><code>template&lt;class T&gt;</code> makes it work for <code>int</code>, <code>float</code>, <code>char</code>… Each function defined outside the class needs <code>template&lt;class T&gt;</code> and <code>Array&lt;T&gt;::</code>.</li>
+</ul>
+<pre class="code" data-file="array.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+template &lt;class T&gt;
+class Array {
+private:
+    T *A;
+    int size;
+    int length;
+    void swap(T *x, T *y) { T t = *x; *x = *y; *y = t; }
+public:
+    Array() { size = 10; A = new T[10]; length = 0; }
+    Array(int sz) { size = sz; length = 0; A = new T[size]; }
+    ~Array() { delete[] A; }
+
+    void Display();
+    void Append(T x);
+    void Insert(int index, T x);
+    T Delete(int index);
+    int LinearSearch(T key);
+    int BinarySearch(T key);
+    T Max();
+    void Reverse();
+    Array&lt;T&gt; *Merge(Array&lt;T&gt; &amp;b);
+};
+
+template &lt;class T&gt; void Array&lt;T&gt;::Display() {
+    for (int i = 0; i &lt; length; i++) cout &lt;&lt; A[i] &lt;&lt; " ";
+    cout &lt;&lt; endl;
+}
+template &lt;class T&gt; void Array&lt;T&gt;::Append(T x) {
+    if (length &lt; size) A[length++] = x;
+}
+template &lt;class T&gt; void Array&lt;T&gt;::Insert(int index, T x) {
+    if (index &gt;= 0 &amp;&amp; index &lt;= length &amp;&amp; length &lt; size) {
+        for (int i = length - 1; i &gt;= index; i--) A[i + 1] = A[i];
+        A[index] = x;
+        length++;
+    }
+}
+template &lt;class T&gt; T Array&lt;T&gt;::Delete(int index) {
+    T x = 0;
+    if (index &gt;= 0 &amp;&amp; index &lt; length) {
+        x = A[index];
+        for (int i = index; i &lt; length - 1; i++) A[i] = A[i + 1];
+        length--;
+    }
+    return x;
+}
+template &lt;class T&gt; int Array&lt;T&gt;::LinearSearch(T key) {
+    for (int i = 0; i &lt; length; i++) if (A[i] == key) return i;
+    return -1;
+}
+template &lt;class T&gt; int Array&lt;T&gt;::BinarySearch(T key) {
+    int l = 0, h = length - 1;
+    while (l &lt;= h) {
+        int mid = (l + h) / 2;
+        if (key == A[mid]) return mid;
+        else if (key &lt; A[mid]) h = mid - 1;
+        else l = mid + 1;
+    }
+    return -1;
+}
+template &lt;class T&gt; T Array&lt;T&gt;::Max() {
+    T m = A[0];
+    for (int i = 1; i &lt; length; i++) if (A[i] &gt; m) m = A[i];
+    return m;
+}
+template &lt;class T&gt; void Array&lt;T&gt;::Reverse() {
+    for (int i = 0, j = length - 1; i &lt; j; i++, j--) swap(&amp;A[i], &amp;A[j]);
+}
+template &lt;class T&gt; Array&lt;T&gt; *Array&lt;T&gt;::Merge(Array&lt;T&gt; &amp;b) {
+    Array&lt;T&gt; *c = new Array&lt;T&gt;(length + b.length);
+    int i = 0, j = 0;
+    while (i &lt; length &amp;&amp; j &lt; b.length)
+        c-&gt;A[c-&gt;length++] = (A[i] &lt; b.A[j]) ? A[i++] : b.A[j++];
+    while (i &lt; length)   c-&gt;A[c-&gt;length++] = A[i++];
+    while (j &lt; b.length) c-&gt;A[c-&gt;length++] = b.A[j++];
+    return c;
+}
+
+int main() {
+    Array&lt;int&gt; arr(10);
+    for (int x : {5, 9, 14, 20}) arr.Append(x);
+    arr.Insert(2, 12);
+    arr.Display();
+    cout &lt;&lt; "Deleted " &lt;&lt; arr.Delete(0) &lt;&lt; endl;
+    arr.Display();
+    cout &lt;&lt; "BinarySearch(14) = " &lt;&lt; arr.BinarySearch(14) &lt;&lt; endl;
+    cout &lt;&lt; "Max = " &lt;&lt; arr.Max() &lt;&lt; endl;
+
+    Array&lt;int&gt; other(5);
+    for (int x : {1, 10, 13}) other.Append(x);
+    Array&lt;int&gt; *m = arr.Merge(other);
+    cout &lt;&lt; "Merged: "; m-&gt;Display();
+    delete m;
+
+    Array&lt;float&gt; f(5);           // same class, different type
+    f.Append(2.5f); f.Append(1.25f); f.Reverse();
+    f.Display();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>5 9 12 14 20 
+Deleted 5
+9 12 14 20 
+BinarySearch(14) = 2
+Max = 20
+Merged: 1 9 10 12 13 14 20 
+1.25 2.5 </pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistakes in the C++ version</span>
+  <ul>
+    <li>Forgetting <code>template&lt;class T&gt;</code> before each outside definition → compile error.</li>
+    <li>Passing an <code>Array</code> <b>by value</b>: the default copy shares the pointer, and both destructors <code>delete[]</code> it (double free). Pass by reference or pointer, or write a copy constructor.</li>
+    <li>Keeping <code>T x = 0</code> in <code>Delete</code> works for numbers but not for e.g. <code>string</code>; <code>T x{}</code> is more general.</li>
+  </ul>
+</div>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>This class is a tiny <code>std::vector</code>. In real C++ use <code>vector&lt;int&gt; v;</code> with <code>push_back</code> (append),
+  <code>insert(v.begin()+i, x)</code>, <code>erase(v.begin()+i)</code>, <code>find</code>, <code>*max_element</code>, <code>reverse</code>, <code>std::merge</code>.
+  Vector also grows itself (doubles capacity) — amortised O(1) append.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="missing">14. Student challenge: missing elements</h2>
+<h3>Single missing element in 1…n (sorted)</h3>
+<p><b>Method 1 (sum)</b>: expected sum <code>n(n+1)/2</code> minus actual sum = missing number. O(n).</p>
+<p><b>Method 2 (index difference)</b>: works even if the sequence does not start at 1. For sorted
+<code>6 7 8 9 10 11 13 14 15 16 17</code>, <code>diff = A[0] − 0 = 6</code>. Walk the array: when <code>A[i] − i ≠ diff</code>,
+the missing number is <code>i + diff</code>.</p>
+<h3>Multiple missing elements (sorted)</h3>
+<p>Same idea, but when <code>A[i] − i ≠ diff</code>, print all missing values <code>i + diff</code> while <code>diff &lt; A[i] − i</code>
+(increment diff each time). Still O(n).</p>
+<h3>Missing elements in an unsorted array — hashing (bitset)</h3>
+<p>Make an array <code>H</code> of size <code>max+1</code> filled with 0. For each element set <code>H[A[i]] = 1</code>. Then scan
+<code>H</code> from <code>low</code> to <code>high</code>: every 0 is a missing number. O(n) time, but extra space of size max.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Hash table marking present elements">
+    <g font-size="13">
+      <text x="10" y="30" class="svg-muted mono">A: 3 7 4 9 12 6 1 11 2 10</text>
+      <text x="10" y="70" class="svg-muted mono">H</text>
+      <g>
+        <rect x="40"  y="50" width="40" height="30" class="svg-box"/><text x="56" y="70" class="svg-ink mono">0</text>
+        <rect x="80"  y="50" width="40" height="30" class="svg-box"/><text x="96" y="70" class="svg-ink mono">1</text>
+        <rect x="120" y="50" width="40" height="30" class="svg-box"/><text x="136" y="70" class="svg-ink mono">1</text>
+        <rect x="160" y="50" width="40" height="30" class="svg-box"/><text x="176" y="70" class="svg-ink mono">1</text>
+        <rect x="200" y="50" width="40" height="30" class="svg-box"/><text x="216" y="70" class="svg-ink mono">1</text>
+        <rect x="240" y="50" width="40" height="30" class="svg-mark"/><text x="256" y="70" class="svg-ink mono">0</text>
+        <rect x="280" y="50" width="40" height="30" class="svg-box"/><text x="296" y="70" class="svg-ink mono">1</text>
+        <rect x="320" y="50" width="40" height="30" class="svg-box"/><text x="336" y="70" class="svg-ink mono">1</text>
+        <rect x="360" y="50" width="40" height="30" class="svg-mark"/><text x="376" y="70" class="svg-ink mono">0</text>
+        <rect x="400" y="50" width="40" height="30" class="svg-box"/><text x="416" y="70" class="svg-ink mono">1</text>
+        <rect x="440" y="50" width="40" height="30" class="svg-box"/><text x="456" y="70" class="svg-ink mono">1</text>
+        <rect x="480" y="50" width="40" height="30" class="svg-box"/><text x="496" y="70" class="svg-ink mono">1</text>
+        <rect x="520" y="50" width="40" height="30" class="svg-box"/><text x="536" y="70" class="svg-ink mono">1</text>
+      </g>
+      <text x="56" y="100" class="svg-muted mono">0   1   2   3   4   5   6   7   8   9  10  11  12</text>
+      <text x="10" y="130" class="svg-muted mono">scan 1..12 → zeros at 5 and 8 are missing</text>
+    </g>
+  </svg>
+  <figcaption>The value is used as an index: that is the simplest form of hashing.</figcaption>
+</figure>
+
+<pre class="code" data-file="missing.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    // 1) single missing in 1..n, sum method
+    int a[] = {1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12};
+    int n = 12, sum = 0;
+    for (int i = 0; i &lt; 11; i++) sum += a[i];
+    printf("Sum method      : missing %d\n", n * (n + 1) / 2 - sum);
+
+    // 2) single missing, index-difference method
+    int b[] = {6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17};
+    int diff = b[0] - 0;
+    for (int i = 0; i &lt; 11; i++)
+        if (b[i] - i != diff) { printf("Index method    : missing %d\n", i + diff); break; }
+
+    // 3) multiple missing, sorted
+    int c[] = {6, 7, 8, 9, 11, 12, 15, 16, 17, 18, 19};
+    diff = c[0] - 0;
+    printf("Multiple missing:");
+    for (int i = 0; i &lt; 11; i++)
+        if (c[i] - i != diff) {
+            while (diff &lt; c[i] - i) { printf(" %d", i + diff); diff++; }
+        }
+    printf("\n");
+
+    // 4) unsorted, using a hash table (bitset)
+    int d[] = {3, 7, 4, 9, 12, 6, 1, 11, 2, 10};
+    int low = 1, high = 12, H[13] = {0};
+    for (int i = 0; i &lt; 10; i++) H[d[i]] = 1;
+    printf("Hashing missing :");
+    for (int i = low; i &lt;= high; i++) if (H[i] == 0) printf(" %d", i);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Sum method      : missing 7
+Index method    : missing 12
+Multiple missing: 10 13 14
+Hashing missing : 5 8</pre>
+
+<!-- ============================================================ -->
+<h2 id="duplicates">15. Student challenge: duplicates</h2>
+<h3>Sorted array — find duplicates</h3>
+<p>Keep <code>lastDuplicate = 0</code>. If <code>A[i] == A[i+1]</code> and <code>A[i] != lastDuplicate</code>, print it and set
+<code>lastDuplicate</code>. This prints each duplicate once even if it appears 3+ times. O(n).</p>
+<h3>Sorted array — count duplicates</h3>
+<p>When <code>A[i] == A[i+1]</code>, set <code>j = i+1</code> and move <code>j</code> while <code>A[j] == A[i]</code>. Count = <code>j − i</code>;
+then <code>i = j − 1</code>. Still O(n) (i and j together move n steps).</p>
+<h3>Sorted or unsorted — hashing</h3>
+<p>Count array <code>H[0..max]</code>: <code>H[A[i]]++</code>. Every <code>H[x] &gt; 1</code> is a duplicate that appears <code>H[x]</code> times. O(n) time, O(max) space.</p>
+<h3>Unsorted array — without extra space</h3>
+<p>For each <code>i</code>, count matches in <code>i+1…n−1</code>; mark the found copies as <code>−1</code> so they are not counted again. O(n²).</p>
+
+<pre class="code" data-file="duplicates.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[] = {3, 6, 8, 8, 10, 12, 15, 15, 15, 20};
+    int n = 10;
+
+    printf("Sorted, print once:");
+    int last = 0;
+    for (int i = 0; i &lt; n - 1; i++)
+        if (A[i] == A[i + 1] &amp;&amp; A[i] != last) { printf(" %d", A[i]); last = A[i]; }
+    printf("\n");
+
+    printf("Sorted, counting  :");
+    for (int i = 0; i &lt; n - 1; i++)
+        if (A[i] == A[i + 1]) {
+            int j = i + 1;
+            while (j &lt; n &amp;&amp; A[j] == A[i]) j++;
+            printf(" %d x%d", A[i], j - i);
+            i = j - 1;
+        }
+    printf("\n");
+
+    printf("Hashing           :");
+    int H[21] = {0};
+    for (int i = 0; i &lt; n; i++) H[A[i]]++;
+    for (int x = 0; x &lt;= 20; x++) if (H[x] &gt; 1) printf(" %d x%d", x, H[x]);
+    printf("\n");
+
+    int B[] = {8, 3, 6, 4, 6, 5, 6, 8, 2, 7};
+    printf("Unsorted, O(n^2)  :");
+    for (int i = 0; i &lt; n - 1; i++) {
+        int count = 1;
+        if (B[i] == -1) continue;
+        for (int j = i + 1; j &lt; n; j++)
+            if (B[i] == B[j]) { count++; B[j] = -1; }
+        if (count &gt; 1) printf(" %d x%d", B[i], count);
+    }
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Sorted, print once: 8 15
+Sorted, counting  : 8 x2 15 x3
+Hashing           : 8 x2 15 x3
+Unsorted, O(n^2)  : 8 x2 6 x3</pre>
+
+<!-- ============================================================ -->
+<h2 id="pairsum">16. Student challenge: pair with sum K</h2>
+<h3>Unsorted — brute force O(n²)</h3>
+<p>For each <code>i</code>, check every <code>j &gt; i</code> for <code>A[i] + A[j] == K</code>.</p>
+<h3>Unsorted — hashing O(n)</h3>
+<p>Scan once. For each <code>A[i]</code>, if <code>H[K − A[i]]</code> is already set, we found a pair. Then set <code>H[A[i]] = 1</code>.
+(Assumes non-negative values smaller than the table size.)</p>
+<h3>Sorted — two pointers O(n)</h3>
+<p><code>i = 0</code>, <code>j = n−1</code>. If <code>A[i] + A[j] == K</code> → print, i++, j--. If the sum is bigger than K → j-- (need smaller).
+If smaller → i++ (need bigger). Stop when <code>i ≥ j</code>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="Two pointers on sorted array for pair sum">
+    <g font-size="14">
+      <rect x="60" y="25" width="44" height="32" class="svg-mark"/><text x="75" y="46" class="svg-ink mono">1</text>
+      <rect x="104" y="25" width="44" height="32" class="svg-box"/><text x="119" y="46" class="svg-ink mono">3</text>
+      <rect x="148" y="25" width="44" height="32" class="svg-box"/><text x="163" y="46" class="svg-ink mono">4</text>
+      <rect x="192" y="25" width="44" height="32" class="svg-box"/><text x="207" y="46" class="svg-ink mono">5</text>
+      <rect x="236" y="25" width="44" height="32" class="svg-box"/><text x="251" y="46" class="svg-ink mono">6</text>
+      <rect x="280" y="25" width="44" height="32" class="svg-box"/><text x="295" y="46" class="svg-ink mono">8</text>
+      <rect x="324" y="25" width="44" height="32" class="svg-box"/><text x="339" y="46" class="svg-ink mono">9</text>
+      <rect x="368" y="25" width="44" height="32" class="svg-mark"/><text x="379" y="46" class="svg-ink mono">10</text>
+      <text x="76" y="80" class="svg-muted mono">i</text><text x="384" y="80" class="svg-muted mono">j</text>
+      <text x="430" y="46" class="svg-muted mono">K = 10: 1+10 = 11 > K → j--</text>
+    </g>
+  </svg>
+  <figcaption>Because the array is sorted, one comparison tells which pointer to move.</figcaption>
+</figure>
+
+<pre class="code" data-file="pairsum.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[] = {6, 3, 8, 10, 16, 7, 5, 2, 9, 14};
+    int n = 10, K = 10;
+
+    printf("Brute force:");
+    for (int i = 0; i &lt; n - 1; i++)
+        for (int j = i + 1; j &lt; n; j++)
+            if (A[i] + A[j] == K) printf(" (%d,%d)", A[i], A[j]);
+    printf("\n");
+
+    printf("Hashing    :");
+    int H[17] = {0};                       // max element is 16
+    for (int i = 0; i &lt; n; i++) {
+        int need = K - A[i];
+        if (need &gt;= 0 &amp;&amp; need &lt;= 16 &amp;&amp; H[need]) printf(" (%d,%d)", need, A[i]);
+        H[A[i]]++;
+    }
+    printf("\n");
+
+    int S[] = {1, 3, 4, 5, 6, 8, 9, 10, 12, 14};
+    printf("Two pointer:");
+    int i = 0, j = n - 1;
+    while (i &lt; j) {
+        if (S[i] + S[j] == K) { printf(" (%d,%d)", S[i], S[j]); i++; j--; }
+        else if (S[i] + S[j] &lt; K) i++;
+        else j--;
+    }
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Brute force: (3,7) (8,2)
+Hashing    : (3,7) (8,2)
+Two pointer: (1,9) (4,6)</pre>
+
+<!-- ============================================================ -->
+<h2 id="maxmin">17. Student challenge: max and min in a single scan</h2>
+<p>Set <code>min = max = A[0]</code>. For each next element: if it is smaller than min, update min; <b>else if</b> it is bigger
+than max, update max. The <code>else</code> saves a comparison when the first test succeeds.</p>
+<ul>
+  <li>Best case (array strictly decreasing): every element hits the first test → n−1 comparisons.</li>
+  <li>Worst case (array increasing): both tests every time → 2(n−1) comparisons.</li>
+  <li>Either way <span class="cx good">O(n)</span> with one scan.</li>
+</ul>
+<pre class="code" data-file="maxmin.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[] = {5, 8, 3, 9, 6, 2, 10, 7, -1, 4};
+    int n = 10, min = A[0], max = A[0], cmp = 0;
+    for (int i = 1; i &lt; n; i++) {
+        cmp++;
+        if (A[i] &lt; min) min = A[i];
+        else { cmp++; if (A[i] &gt; max) max = A[i]; }
+    }
+    printf("min=%d max=%d comparisons=%d\n", min, max, cmp);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>min=-1 max=10 comparisons=15</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Processing elements <b>in pairs</b> (compare the pair first, then smaller with min and larger with max) needs only
+  about <b>3n/2</b> comparisons — a classic interview follow-up. STL: <code>auto [mn, mx] = std::minmax_element(v.begin(), v.end());</code>
+  which uses exactly this trick.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Remove duplicates from a sorted array in place</h3>
+  <p>Given a sorted array, keep only one copy of each value at the front and return the new length. O(n), O(1) extra.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+int removeDup(int A[], int n) {
+    if (n == 0) return 0;
+    int k = 1;                       // A[0..k-1] is the answer so far
+    for (int i = 1; i &lt; n; i++)
+        if (A[i] != A[k - 1]) A[k++] = A[i];
+    return k;
+}
+
+int main(void) {
+    int A[] = {2, 2, 3, 5, 5, 5, 8, 9, 9};
+    int k = removeDup(A, 9);
+    for (int i = 0; i &lt; k; i++) printf("%d ", A[i]);
+    printf("(length %d)\n", k);
+    return 0;
+}
+</pre>
+<pre class="output">2 3 5 8 9 (length 5)</pre>
+  </details>
+</div>
+<div class="task">
+  <h3>2. Rotate right by k using three reversals</h3>
+  <p>Rotate <code>1 2 3 4 5 6 7</code> right by 3 in O(n) time and O(1) space.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+
+void rev(int A[], int i, int j) {
+    for (; i &lt; j; i++, j--) { int t = A[i]; A[i] = A[j]; A[j] = t; }
+}
+
+int main(void) {
+    int A[] = {1, 2, 3, 4, 5, 6, 7}, n = 7, k = 3;
+    k %= n;
+    rev(A, 0, n - 1);      // 7 6 5 4 3 2 1
+    rev(A, 0, k - 1);      // 5 6 7 | 4 3 2 1
+    rev(A, k, n - 1);      // 5 6 7 1 2 3 4
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output">5 6 7 1 2 3 4 </pre>
+  </details>
+</div>
+<div class="task">
+  <h3>3. First occurrence with binary search</h3>
+  <p>In a sorted array with repeats, return the first index of key (or −1). Hint: on a match, record it and keep searching left.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int firstOcc(const int A[], int n, int key) {
+    int l = 0, h = n - 1, ans = -1;
+    while (l &lt;= h) {
+        int mid = l + (h - l) / 2;
+        if (A[mid] == key) { ans = mid; h = mid - 1; }   // keep going left
+        else if (A[mid] &lt; key) l = mid + 1;
+        else h = mid - 1;
+    }
+    return ans;
+}
+
+int main() {
+    int A[] = {2, 4, 4, 4, 7, 9, 9, 12};
+    cout &lt;&lt; firstOcc(A, 8, 4) &lt;&lt; " " &lt;&lt; firstOcc(A, 8, 9) &lt;&lt; " " &lt;&lt; firstOcc(A, 8, 5) &lt;&lt; endl;
+}
+</pre>
+<pre class="output">1 5 -1</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/binary-search/">LeetCode 704 · Binary Search</a></td><td class="diff-e">Easy</td><td>Exactly section 5</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/two-sum/">LeetCode 1 · Two Sum</a></td><td class="diff-e">Easy</td><td>Pair with sum K, hashing (return indices)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">LeetCode 167 · Two Sum II</a></td><td class="diff-m">Medium</td><td>Two pointers on sorted array</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/missing-number/">LeetCode 268 · Missing Number</a></td><td class="diff-e">Easy</td><td>Sum formula or XOR</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/find-all-numbers-disappeared-in-an-array/">LeetCode 448 · Find All Numbers Disappeared</a></td><td class="diff-e">Easy</td><td>Multiple missing; mark by negating</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/merge-sorted-array/">LeetCode 88 · Merge Sorted Array</a></td><td class="diff-e">Easy</td><td>Merge from the back</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/rotate-array/">LeetCode 189 · Rotate Array</a></td><td class="diff-m">Medium</td><td>Three reversals</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/find-the-duplicate-number/">LeetCode 287 · Find the Duplicate Number</a></td><td class="diff-m">Medium</td><td>Hashing first; then O(1) space</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Array s[1..n] and reverse(s,i,j) reverses positions i..j. What does <code>reverse(s,1,k); reverse(s,k+1,n); reverse(s,1,n);</code> do? (course quiz)</p>
+  <ol class="opts">
+    <li data-correct>Rotates s left by k positions</li>
+    <li>Leaves s unchanged</li>
+    <li>Reverses all elements of s</li>
+    <li>None of the above</li>
+  </ol>
+  <p class="why">Try 1 2 3 4 5 with k=2: 2 1 | 5 4 3 → reverse all → 3 4 5 1 2, which is a left rotation by 2.</p>
+</div>
+<div class="quiz">
+  <p class="q">A program reads 500 scores in the range 0..100 and prints the frequency of each score above 50. Best way to store the frequencies? (course quiz)</p>
+  <ol class="opts">
+    <li data-correct>An array of 50 numbers</li>
+    <li>An array of 100 numbers</li>
+    <li>An array of 500 numbers</li>
+    <li>A dynamically allocated array of 550 numbers</li>
+  </ol>
+  <p class="why">Only scores 51..100 are counted — 50 different values — so a count array of 50 (index = score − 51) is enough. This is the hashing idea.</p>
+</div>
+<div class="quiz">
+  <p class="q">Sorted array a, find two numbers with difference s &gt; 0: <code>i=0; j=1; while (j&lt;n) { if (E) j++; else if (a[j]-a[i]==s) break; else i++; }</code>. What is E? (course quiz)</p>
+  <ol class="opts">
+    <li>a[j]-a[i] &gt; s</li>
+    <li data-correct>a[j]-a[i] &lt; s</li>
+    <li>a[i]-a[j] &lt; s</li>
+    <li>a[i]-a[j] &gt; s</li>
+  </ol>
+  <p class="why">If the difference is too small, move j right to make it bigger. If it is too big, move i right to make it smaller.</p>
+</div>
+<div class="quiz">
+  <p class="q">Time to find any element that is neither the maximum nor the minimum? (course quiz)</p>
+  <ol class="opts">
+    <li data-correct>O(1)</li>
+    <li>O(n)</li>
+    <li>O(n²)</li>
+    <li>O(log n)</li>
+  </ol>
+  <p class="why">Take any 3 distinct elements; the middle one of those three is neither max nor min of the whole array. Constant work.</p>
+</div>
+<div class="quiz">
+  <p class="q">Time to find the second largest element in an array? (course quiz)</p>
+  <ol class="opts">
+    <li data-correct>O(n)</li>
+    <li>O(n log n)</li>
+    <li>O(n²)</li>
+    <li>O(n² log n)</li>
+  </ol>
+  <p class="why">One scan keeping <code>first</code> and <code>second</code> is enough.</p>
+</div>
+<div class="quiz">
+  <p class="q">Valid indices for Insert(index, x) when the array has length elements?</p>
+  <ol class="opts">
+    <li>0 … length−1</li>
+    <li data-correct>0 … length</li>
+    <li>0 … size</li>
+    <li>1 … length</li>
+  </ol>
+  <p class="why">Inserting at <code>length</code> is the same as append. Anything beyond would leave a gap.</p>
+</div>
+<div class="quiz">
+  <p class="q">For 15 sorted elements, the maximum number of comparisons binary search can make is…</p>
+  <ol class="opts">
+    <li>3</li>
+    <li data-correct>4</li>
+    <li>7</li>
+    <li>15</li>
+  </ol>
+  <p class="why">Height of the tree = ⌈log₂(15+1)⌉ = 4.</p>
+</div>
+<div class="quiz">
+  <p class="q">Merging two sorted arrays of sizes m and n takes…</p>
+  <ol class="opts">
+    <li>Θ(m·n)</li>
+    <li data-correct>Θ(m+n)</li>
+    <li>Θ(log(m+n))</li>
+    <li>Θ((m+n) log(m+n))</li>
+  </ol>
+  <p class="why">Each step copies one element into C, and there are m+n elements.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Operation</th><th>Idea</th><th>Time</th></tr>
+    <tr><td>Display</td><td>loop 0..length−1</td><td>O(n)</td></tr>
+    <tr><td>Append</td><td><code>A[length++] = x</code></td><td>O(1)</td></tr>
+    <tr><td>Insert(i, x)</td><td>shift right from end to i</td><td>O(1) best, O(n) worst</td></tr>
+    <tr><td>Delete(i)</td><td>shift left from i+1</td><td>O(1) best, O(n) worst</td></tr>
+    <tr><td>Linear search</td><td>check each; transposition / move-to-front</td><td>O(n)</td></tr>
+    <tr><td>Binary search</td><td>sorted, l/mid/h</td><td>O(log n); avg O(log n); unsuccessful Θ(log n)</td></tr>
+    <tr><td>Get / Set</td><td>direct index</td><td>O(1)</td></tr>
+    <tr><td>Max / Min / Sum / Avg</td><td>one scan</td><td>O(n)</td></tr>
+    <tr><td>Reverse</td><td>aux array (2n) or swap ends (n/2)</td><td>O(n)</td></tr>
+    <tr><td>Shift / Rotate</td><td>move each one place; rotate keeps the lost one</td><td>O(n)</td></tr>
+    <tr><td>Insert in sorted</td><td>shift while A[i] &gt; x</td><td>O(n)</td></tr>
+    <tr><td>isSorted</td><td>any A[i] &gt; A[i+1] → no</td><td>O(n)</td></tr>
+    <tr><td>Negatives left</td><td>i finds +ve, j finds −ve, swap</td><td>O(n)</td></tr>
+    <tr><td>Merge</td><td>i, j, k; copy smaller; copy rest</td><td>Θ(m+n)</td></tr>
+    <tr><td>Union / ∩ / −</td><td>unsorted: search each</td><td>O(n²) unsorted, Θ(m+n) sorted</td></tr>
+    <tr><td>Missing element(s)</td><td>sum formula; A[i]−i ≠ diff; hash table</td><td>O(n)</td></tr>
+    <tr><td>Duplicates</td><td>sorted scan; hash count; unsorted nested</td><td>O(n), O(n), O(n²)</td></tr>
+    <tr><td>Pair sum K</td><td>nested / hash / two pointers (sorted)</td><td>O(n²) / O(n) / O(n)</td></tr>
+    <tr><td>Max &amp; min</td><td>single scan with else-if</td><td>n−1 … 2(n−1) comparisons</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const A = [4, 8, 10, 15, 18, 21, 24, 27, 29, 33, 34, 37, 39, 41, 43];
+  const stage = document.getElementById('bs-stage'), log = document.getElementById('bs-log');
+  const keyIn = document.getElementById('bs-key');
+  let st, timer = null;
+  function reset() {
+    if (timer) { clearInterval(timer); timer = null; }
+    st = { l: 0, h: A.length - 1, mid: -1, done: false, found: -1, cmp: 0 };
+    draw(); log.textContent = 'l = 0, h = ' + st.h + '. Press Step or Run.';
+  }
+  function draw() {
+    stage.innerHTML = A.map((v, i) => {
+      let c = 'cell';
+      if (i === st.found) c += ' ok';
+      else if (i === st.mid) c += ' hl';
+      else if (i < st.l || i > st.h) c += ' dim';
+      const tags = [];
+      if (i === st.l && !st.done) tags.push('l');
+      if (i === st.mid) tags.push('mid');
+      if (i === st.h && !st.done) tags.push('h');
+      return '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">' +
+        '<div class="' + c + '">' + v + '</div>' +
+        '<small class="mono" style="opacity:.7">' + i + '</small>' +
+        '<small class="mono" style="font-weight:700;min-height:1.2em">' + tags.join(' ') + '</small></div>';
+    }).join('');
+  }
+  function step() {
+    if (st.done) return false;
+    const key = Number(keyIn.value);
+    if (st.l > st.h) {
+      st.done = true; st.mid = -1; draw();
+      log.textContent = 'l = ' + st.l + ' > h = ' + st.h + ' → ' + key + ' not found after ' + st.cmp + ' comparisons.';
+      return false;
+    }
+    st.mid = Math.floor((st.l + st.h) / 2); st.cmp++;
+    const m = st.mid, v = A[m];
+    let msg = 'l=' + st.l + ' h=' + st.h + ' mid=⌊(' + st.l + '+' + st.h + ')/2⌋=' + m + ', A[mid]=' + v + ': ';
+    if (key === v) { st.found = m; st.done = true; msg += 'equal → found at index ' + m + ' (' + st.cmp + ' comparisons)'; }
+    else if (key < v) { msg += key + ' < ' + v + ' → h = mid−1 = ' + (m - 1); }
+    else { msg += key + ' > ' + v + ' → l = mid+1 = ' + (m + 1); }
+    draw(); log.textContent = msg;
+    if (!st.done) { if (key < v) st.h = m - 1; else st.l = m + 1; }
+    return !st.done;
+  }
+  document.getElementById('bs-step').onclick = () => { if (st.done) reset(); step(); };
+  document.getElementById('bs-run').onclick = () => {
+    reset();
+    timer = setInterval(() => { if (!step()) { clearInterval(timer); timer = null; step(); } }, 900);
+  };
+  document.getElementById('bs-reset').onclick = reset;
+  keyIn.onchange = reset;
+  reset();
+})();
+</script>
+</body>
+</html>
