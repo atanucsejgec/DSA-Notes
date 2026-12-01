@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Introduction: memory, ADT, complexity · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="3" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 3 · Foundations · Course folder "04 - Introduction"</p>
+<h1>Introduction: memory, ADT, complexity</h1>
+<p class="lead">Where a program's data lives (stack or heap), the difference between physical and logical data
+structures, what an Abstract Data Type is, and how to find the time and space complexity of code just by
+looking at it. These ideas are used on every page after this one.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>How main memory is divided: code section, stack, heap</li>
+    <li>Static (stack) vs dynamic (heap) allocation, activation records, memory leaks</li>
+    <li>Physical data structures (array, linked list) vs logical ones (stack, queue, tree, graph, hash table)</li>
+    <li>ADT: data representation + operations, with the List example</li>
+    <li>Time and space complexity: O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ)</li>
+    <li>Finding the complexity of loops from code (Mr. Bari's examples, traced)</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="memory">1. Main memory: code, stack, heap</h2>
+<p>Main memory is a long row of <b>bytes</b>, each with an <b>address</b> (0, 1, 2, …). Mr. Bari's teaching model:
+memory is split into <b>segments</b> (he uses 64 KB segments), and a running program gets three areas:</p>
+<ul>
+  <li><b>Code section</b>: the machine code of the program.</li>
+  <li><b>Stack</b>: the variables of functions (locals and parameters). Managed automatically.</li>
+  <li><b>Heap</b>: memory the program asks for at run time (<code>malloc</code> / <code>new</code>). Managed by you.</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 240" role="img" aria-label="Main memory divided into code section, stack and heap">
+    <rect x="40" y="20" width="220" height="200" rx="6" class="svg-box"/>
+    <rect x="40" y="20" width="220" height="50" class="svg-box"/><text x="105" y="50" class="svg-ink mono">Heap</text>
+    <rect x="40" y="70" width="220" height="80" class="svg-mark"/><text x="105" y="108" class="svg-ink mono">Stack</text>
+    <text x="70" y="128" class="svg-muted mono">frames of functions</text>
+    <rect x="40" y="150" width="220" height="70" class="svg-box"/><text x="80" y="188" class="svg-ink mono">Code section</text>
+    <text x="300" y="50" class="svg-muted mono">← malloc/new; reached ONLY by pointers</text>
+    <text x="300" y="100" class="svg-muted mono">← locals, parameters; size fixed</text>
+    <text x="300" y="118" class="svg-muted mono">   at compile time; auto freed</text>
+    <text x="300" y="188" class="svg-muted mono">← your compiled program (machine code)</text>
+  </svg>
+  <figcaption>Mr. Bari's picture of a program in memory. (Real OSes add more areas: globals/static data, etc.)</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="stack">2. Stack memory (static allocation)</h2>
+<p>For <code>int a; float b;</code> in <code>main</code>, the compiler knows at <b>compile time</b> how many bytes are
+needed (4 + 4 in our model). That block of memory for one function call is its <b>activation record</b> (stack frame).
+<mark>Memory whose size is decided at compile time is called static allocation.</mark></p>
+<p>When <code>main</code> calls <code>fun1</code> and <code>fun1</code> calls <code>fun2</code>, frames are pushed on top
+of each other. When <code>fun2</code> ends, its frame is removed first. Last in, first out, exactly like a stack of
+plates, which is why this area is called <b>the stack</b>.</p>
+
+<pre class="code" data-file="frames.c">
+#include &lt;stdio.h&gt;
+
+void fun2(int i) {
+    int a = i * 2;
+    printf("  fun2 frame: i=%d a=%d\n", i, a);
+}
+
+void fun1(int x) {
+    int y = x + 1;
+    printf(" fun1 frame: x=%d y=%d -&gt; calling fun2\n", x, y);
+    fun2(y);
+    printf(" back in fun1 (fun2's frame is gone)\n");
+}
+
+int main(void) {
+    int a = 10;
+    float b = 2.5f;
+    printf("main frame: a=%d b=%.1f -&gt; calling fun1\n", a, b);
+    fun1(a);
+    printf("back in main\n");
+    return 0;
+}
+</pre>
+<pre class="output">main frame: a=10 b=2.5 -&gt; calling fun1
+ fun1 frame: x=10 y=11 -&gt; calling fun2
+  fun2 frame: i=11 a=22
+ back in fun1 (fun2's frame is gone)
+back in main</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="Three stack frames main, fun1, fun2 stacked, fun2 on top">
+    <rect x="60" y="130" width="230" height="45" class="svg-box"/><text x="72" y="158" class="svg-ink mono">main: a=10 b=2.5</text>
+    <rect x="60" y="85" width="230" height="45" class="svg-box"/><text x="72" y="113" class="svg-ink mono">fun1: x=10 y=11</text>
+    <rect x="60" y="40" width="230" height="45" class="svg-mark"/><text x="72" y="68" class="svg-ink mono">fun2: i=11 a=22</text>
+    <text x="60" y="28" class="svg-muted mono">top of stack</text>
+    <text x="330" y="68" class="svg-muted mono">popped first when fun2 returns</text>
+    <text x="330" y="158" class="svg-muted mono">popped last, when main returns</text>
+  </svg>
+  <figcaption>Activation records at the deepest point. Two <code>a</code>s live happily in different frames.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="heap">3. Heap memory (dynamic allocation)</h2>
+<p><b>Heap</b> means "a loose pile": it is not organised like the stack. A program cannot touch heap memory by name;
+it gets an <b>address</b> and keeps it in a pointer (which itself is on the stack).
+<mark>Heap memory is not freed automatically. You must free it, otherwise it is a memory leak.</mark></p>
+
+<pre class="code" data-file="heap.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int *p;                 // p is on the stack (8 bytes)
+    p = new int[5];         // 5 ints (20 bytes) in the heap
+    for (int i = 0; i &lt; 5; i++) p[i] = i * i;
+    for (int i = 0; i &lt; 5; i++) cout &lt;&lt; p[i] &lt;&lt; " ";
+    cout &lt;&lt; "\n";
+    delete[] p;             // give the heap block back
+    p = nullptr;            // avoid a dangling pointer
+    cout &lt;&lt; "freed\n";
+    return 0;
+}
+</pre>
+<pre class="output">0 1 4 9 16
+freed</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Pointer p in stack frame of main pointing to array of 5 ints in heap">
+    <text x="20" y="20" class="svg-muted mono">Stack</text>
+    <rect x="20" y="30" width="180" height="70" rx="6" class="svg-box"/><text x="30" y="48" class="svg-muted mono">main</text>
+    <rect x="40" y="58" width="100" height="32" class="svg-mark"/><text x="52" y="80" class="svg-ink mono">p = 500</text>
+    <text x="290" y="20" class="svg-muted mono">Heap</text>
+    <rect x="290" y="45" width="60" height="40" class="svg-box"/><text x="315" y="70" class="svg-ink mono">0</text>
+    <rect x="350" y="45" width="60" height="40" class="svg-box"/><text x="375" y="70" class="svg-ink mono">1</text>
+    <rect x="410" y="45" width="60" height="40" class="svg-box"/><text x="435" y="70" class="svg-ink mono">4</text>
+    <rect x="470" y="45" width="60" height="40" class="svg-box"/><text x="495" y="70" class="svg-ink mono">9</text>
+    <rect x="530" y="45" width="60" height="40" class="svg-box"/><text x="550" y="70" class="svg-ink mono">16</text>
+    <text x="290" y="105" class="svg-muted mono">addr 500</text>
+    <path d="M140 74 H288" class="svg-line"/><path d="M280 69 L288 74 L280 79" class="svg-line"/>
+    <text x="20" y="140" class="svg-muted mono">delete[] p frees the heap block; p itself dies when main's frame is popped</text>
+  </svg>
+  <figcaption>The pointer is on the stack; the data it points to is in the heap.</figcaption>
+</figure>
+
+<table>
+  <tr><th></th><th>Stack</th><th>Heap</th></tr>
+  <tr><td>Size decided</td><td>Compile time (static)</td><td>Run time (dynamic)</td></tr>
+  <tr><td>Accessed by</td><td>Variable name</td><td>Pointer only</td></tr>
+  <tr><td>Freed</td><td>Automatically when the function returns</td><td>By you: <code>free</code> / <code>delete</code></td></tr>
+  <tr><td>Size limit</td><td>Small (about 8 MB on Linux: <code>ulimit -s</code>)</td><td>Large (most of RAM)</td></tr>
+  <tr><td>Typical bug</td><td>Stack overflow (deep recursion, huge local array)</td><td>Leak, dangling pointer, double free</td></tr>
+</table>
+
+<div class="viz" id="viz-mem">
+  <p class="viz-title">Try it: stack frames and heap while a program runs</p>
+  <div class="viz-controls"><button id="mem-step">Next line</button><button id="mem-reset">Reset</button></div>
+  <div class="viz-stage" id="mem-stage"></div>
+  <div class="viz-log" id="mem-log"></div>
+</div>
+
+<div class="box warn"><span class="box-title">⚠️ Memory leak</span>
+  <p>If you do <code>p = new int[5]; p = new int[10];</code> the first 20 bytes are still allocated but no pointer
+  holds their address: they are lost until the program ends. In a long-running program (a server) leaks add up.
+  Rule: every <code>new</code>/<code>malloc</code> needs exactly one <code>delete</code>/<code>free</code>.</p>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>In modern C++ you rarely write <code>new</code>/<code>delete</code> by hand: <code>std::vector&lt;int&gt; v(5);</code> keeps
+  its elements on the heap and frees them in its destructor (RAII), and <code>std::unique_ptr</code> does the same for
+  one object. In this course you write them by hand to understand what those classes do. Interview classic:
+  "Why does a recursive function with no base case crash?" → each call pushes a frame until the stack overflows.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="physical-logical">4. Physical vs logical data structures</h2>
+<p><b>Physical</b> data structures decide <b>how memory is laid out</b>:</p>
+<ul>
+  <li><b>Array</b>: contiguous, <b>fixed size</b>. Can be on the stack or in the heap. Use when you know the maximum count.</li>
+  <li><b>Linked list</b>: nodes scattered in the heap, each holding the address of the next. <b>Variable size</b>; grows and shrinks. Always in the heap.</li>
+</ul>
+<p><b>Logical</b> data structures are <b>rules (disciplines) for inserting and deleting data</b>. They are built
+<b>using</b> an array or a linked list:</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 210" role="img" aria-label="Logical structures stack queue trees graphs hash table built on arrays or linked lists">
+    <rect x="20" y="20" width="600" height="80" rx="8" class="svg-box"/>
+    <text x="30" y="40" class="svg-muted mono">Logical (how data is used)</text>
+    <text x="40" y="75" class="svg-ink mono">Stack(LIFO) Queue(FIFO) Trees Graphs Hash table</text>
+    <rect x="20" y="130" width="290" height="60" rx="8" class="svg-mark"/>
+    <text x="40" y="165" class="svg-ink mono">Array (fixed, contiguous)</text>
+    <rect x="330" y="130" width="290" height="60" rx="8" class="svg-mark"/>
+    <text x="345" y="165" class="svg-ink mono">Linked list (variable, heap)</text>
+    <path d="M165 100 V130" class="svg-line"/><path d="M475 100 V130" class="svg-line"/>
+    <text x="180" y="122" class="svg-muted mono">implemented using either physical structure</text>
+  </svg>
+  <figcaption>Every logical data structure in this course is coded twice: once over an array, once over a linked list.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Logical DS</th><th>Discipline</th><th>Shape</th></tr>
+  <tr><td>Stack</td><td>LIFO: last in, first out</td><td>Linear</td></tr>
+  <tr><td>Queue</td><td>FIFO: first in, first out</td><td>Linear</td></tr>
+  <tr><td>Trees</td><td>Hierarchy</td><td>Non-linear</td></tr>
+  <tr><td>Graphs</td><td>Any connections</td><td>Non-linear</td></tr>
+  <tr><td>Hash table</td><td>Store at a computed position</td><td>Tabular</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="adt">5. ADT: Abstract Data Type</h2>
+<p>A <b>data type</b> has two parts: (1) <b>representation</b> of data, (2) <b>operations</b> on it. Example: <code>int</code>
+is stored in 4 bytes with 1 sign bit and 31 value bits (two's complement); operations are <code>+ - * / %</code>, <code>++</code>, etc.
+You use <code>int</code> without knowing how it is stored inside: that is <b>abstraction</b>.</p>
+<p><mark>An ADT defines the data and the operations, hiding how they are implemented.</mark> In C++ an ADT becomes a
+<b>class</b>: private data, public functions. Mr. Bari's example is the <b>List</b> ADT: elements like 8, 3, 9, 4, 6, 10, 12.</p>
+
+<div class="box tip"><span class="box-title">📋 List ADT</span>
+  <p><b>Data:</b> space for storing elements, capacity (size), length (number of elements). Represent it with an array or a linked list.</p>
+  <p><b>Operations:</b> <code>add(x)</code> / <code>append(x)</code>, <code>add(index, x)</code> / <code>insert</code>,
+  <code>remove(index)</code>, <code>set(index, x)</code> / <code>replace</code>, <code>get(index)</code>,
+  <code>search(key)</code> / <code>contains</code>, <code>sort()</code>, <code>reverse()</code>, <code>merge</code>, <code>split</code>, <code>display</code>.</p>
+  <p>Section 6 (Array ADT) implements every one of these.</p>
+</div>
+
+<pre class="code" data-file="listadt.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class List {                 // the ADT: users see only the public operations
+private:
+    int *A;                  // representation: array in the heap
+    int size;                // capacity
+    int length;              // number of elements
+public:
+    List(int sz) { size = sz; length = 0; A = new int[size]; }
+    ~List() { delete[] A; }
+    void add(int x) { if (length &lt; size) A[length++] = x; }
+    int get(int index) { return (index &gt;= 0 &amp;&amp; index &lt; length) ? A[index] : -1; }
+    int search(int key) {
+        for (int i = 0; i &lt; length; i++) if (A[i] == key) return i;
+        return -1;
+    }
+    void display() { for (int i = 0; i &lt; length; i++) cout &lt;&lt; A[i] &lt;&lt; " "; cout &lt;&lt; "\n"; }
+};
+
+int main() {
+    List l(10);
+    int vals[] = {8, 3, 9, 4, 6, 10, 12};
+    for (int v : vals) l.add(v);
+    l.display();
+    cout &lt;&lt; "get(2) = " &lt;&lt; l.get(2) &lt;&lt; ", search(6) at index " &lt;&lt; l.search(6) &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">8 3 9 4 6 10 12
+get(2) = 9, search(6) at index 4</pre>
+
+<!-- ============================================================ -->
+<h2 id="complexity">6. Time and space complexity</h2>
+<p>Time complexity tells <b>how the work grows</b> as the input size <code>n</code> grows. We do not measure seconds;
+we count basic steps and keep only the biggest term, written with big-O. Mr. Bari's way: look at <b>what the procedure
+does to the data</b>.</p>
+
+<table>
+  <tr><th>Work pattern</th><th>Example</th><th>Time</th></tr>
+  <tr><td>A fixed number of steps</td><td>Read <code>A[i]</code>, swap two values</td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td>Halve the data each step</td><td>Binary search, going down a balanced tree</td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td>Visit every element once</td><td>Sum of a list, linear search</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td>For every element, halving work</td><td>Merge sort, heap sort</td><td><span class="cx">O(n log n)</span></td></tr>
+  <tr><td>For every element, visit all elements</td><td>Comparing every pair, bubble sort, n×n matrix</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td>Each call makes two calls</td><td>Naive Fibonacci, all subsets</td><td><span class="cx bad">O(2ⁿ)</span></td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 260" role="img" aria-label="Growth curves of 1, log n, n, n log n, n squared and 2 to the n">
+    <path d="M50 230 H620" class="svg-line"/><path d="M50 230 V15" class="svg-line"/>
+    <text x="600" y="250" class="svg-muted mono">n</text><text x="10" y="25" class="svg-muted mono">time</text>
+    <path d="M50 220 H600" class="svg-line"/><text x="560" y="215" class="svg-ink mono">1</text>
+    <path d="M50 225 C120 190 300 180 600 172" class="svg-line"/><text x="545" y="166" class="svg-ink mono">log n</text>
+    <path d="M50 230 L600 110" class="svg-line"/><text x="565" y="105" class="svg-ink mono">n</text>
+    <path d="M50 230 C250 180 450 110 600 55" class="svg-line"/><text x="480" y="65" class="svg-ink mono">n log n</text>
+    <path d="M50 230 C220 220 300 120 350 20" class="svg-line"/><text x="355" y="35" class="svg-ink mono">n²</text>
+    <path d="M50 230 C150 228 200 200 230 20" class="svg-line"/><text x="238" y="30" class="svg-ink mono">2ⁿ</text>
+  </svg>
+  <figcaption>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ. Lower curves stay fast as n grows.</figcaption>
+</figure>
+
+<p><b>Space complexity</b> counts the <b>extra memory</b> as n grows. A list of n elements needs <span class="cx">O(n)</span>
+space; an n×n matrix needs <span class="cx bad">O(n²)</span>. A loop that only uses a few variables needs
+<span class="cx good">O(1)</span> extra space.</p>
+
+<table>
+  <tr><th>n</th><th>log₂ n</th><th>n log₂ n</th><th>n²</th><th>2ⁿ</th></tr>
+  <tr><td>10</td><td>≈3</td><td>≈33</td><td>100</td><td>1024</td></tr>
+  <tr><td>1 000</td><td>≈10</td><td>≈10 000</td><td>1 000 000</td><td>too big</td></tr>
+  <tr><td>1 000 000</td><td>≈20</td><td>≈2×10⁷</td><td>10¹² (hours)</td><td>impossible</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="from-code">7. Time complexity from code</h2>
+<p>Mr. Bari's method: assume each statement takes <b>1 unit</b>, count how many times each line runs, write the total
+<code>f(n)</code>, keep the highest power. Example, swap:</p>
+<pre data-lang="shell" class="code">
+void swap(int *x, int *y) {
+    int t = *x;     // 1
+    *x = *y;        // 1
+    *y = t;         // 1
+}                   // f(n) = 3  -> O(1)
+</pre>
+<p>Sum of an array (the <code>for</code> condition is checked n+1 times, the body runs n times):</p>
+<pre data-lang="shell" class="code">
+int sum(int A[], int n) {
+    int s = 0;                      // 1
+    for (int i = 0; i &lt; n; i++)     // n + 1
+        s = s + A[i];               // n
+    return s;                       // 1
+}                                   // f(n) = 2n + 3  -> O(n)
+</pre>
+<p>Matrix addition of two n×n matrices: the inner body runs n×n times, f(n) = 2n² + 2n + 1 → <span class="cx bad">O(n²)</span>;
+matrix multiplication has three nested loops → <span class="cx bad">O(n³)</span>.</p>
+
+<h3>Loop patterns (from the course's examples)</h3>
+<table>
+  <tr><th>Code</th><th>How many times the body runs</th><th>Time</th></tr>
+  <tr><td><code>for(i=0;i&lt;n;i++)</code></td><td>n</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td><code>for(i=n;i&gt;0;i--)</code></td><td>n</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td><code>for(i=0;i&lt;n;i=i+2)</code></td><td>n/2</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td>two nested loops 0..n</td><td>n²</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td><code>for(i=0;i&lt;n;i++) for(j=0;j&lt;i;j++)</code></td><td>0+1+…+(n−1) = n(n−1)/2</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td><code>p=0; for(i=1;p&lt;=n;i++) p=p+i;</code></td><td>stops when k(k+1)/2 &gt; n, k ≈ √(2n)</td><td><span class="cx">O(√n)</span></td></tr>
+  <tr><td><code>for(i=1;i&lt;n;i=i*2)</code></td><td>2ᵏ ≥ n → k = log₂ n</td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td><code>for(i=n;i&gt;=1;i=i/2)</code></td><td>log₂ n (+1)</td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td><code>for(i=0;i*i&lt;n;i++)</code></td><td>i² ≥ n → i = √n</td><td><span class="cx">O(√n)</span></td></tr>
+  <tr><td>two loops one after the other (0..n each)</td><td>2n</td><td><span class="cx">O(n)</span></td></tr>
+  <tr><td><code>for(i=0;i&lt;n;i++) for(j=1;j&lt;n;j=j*2)</code></td><td>n log n</td><td><span class="cx">O(n log n)</span></td></tr>
+  <tr><td><code>p=0; for(i=1;i&lt;n;i=i*2) p++;  for(j=1;j&lt;p;j=j*2) …</code></td><td>p = log n, second loop log p</td><td><span class="cx good">O(log log n)</span></td></tr>
+</table>
+
+<p>Trace for <code>i = i*2</code> with n = 100: i takes 1, 2, 4, 8, 16, 32, 64 → 7 iterations, and ⌈log₂ 100⌉ = 7.
+Let's check all the patterns by counting for real:</p>
+
+<pre class="code" data-file="count.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int n = 100;
+    long c;
+
+    c = 0; for (int i = 0; i &lt; n; i++) c++;
+    printf("i++            : %ld\n", c);
+
+    c = 0; for (int i = 0; i &lt; n; i += 2) c++;
+    printf("i += 2         : %ld\n", c);
+
+    c = 0; for (int i = 0; i &lt; n; i++) for (int j = 0; j &lt; n; j++) c++;
+    printf("nested n x n   : %ld\n", c);
+
+    c = 0; for (int i = 0; i &lt; n; i++) for (int j = 0; j &lt; i; j++) c++;
+    printf("j &lt; i          : %ld  (n(n-1)/2 = %d)\n", c, n * (n - 1) / 2);
+
+    c = 0; for (int i = 1, p = 0; p &lt;= n; i++) { p += i; c++; }
+    printf("p += i         : %ld  (about sqrt(2n))\n", c);
+
+    c = 0; for (int i = 1; i &lt; n; i *= 2) c++;
+    printf("i *= 2         : %ld  (log2 100 = 6.64)\n", c);
+
+    c = 0; for (int i = n; i &gt;= 1; i /= 2) c++;
+    printf("i /= 2         : %ld\n", c);
+
+    c = 0; for (int i = 0; i * i &lt; n; i++) c++;
+    printf("i*i &lt; n        : %ld  (sqrt 100 = 10)\n", c);
+
+    c = 0; for (int i = 0; i &lt; n; i++) for (int j = 1; j &lt; n; j *= 2) c++;
+    printf("n * log n      : %ld\n", c);
+    return 0;
+}
+</pre>
+<pre class="output">i++            : 100
+i += 2         : 50
+nested n x n   : 10000
+j &lt; i          : 4950  (n(n-1)/2 = 4950)
+p += i         : 14  (about sqrt(2n))
+i *= 2         : 7  (log2 100 = 6.64)
+i /= 2         : 7
+i*i &lt; n        : 10  (sqrt 100 = 10)
+n * log n      : 700</pre>
+
+<div class="viz" id="viz-loop">
+  <p class="viz-title">Try it: count loop iterations as n grows</p>
+  <div class="viz-controls">
+    <select id="lp-kind" aria-label="Loop">
+      <option value="lin">for (i=0; i&lt;n; i++)</option>
+      <option value="log">for (i=1; i&lt;n; i=i*2)</option>
+      <option value="sqrt">for (i=0; i*i&lt;n; i++)</option>
+      <option value="tri">for i&lt;n: for j&lt;i</option>
+      <option value="sq">for i&lt;n: for j&lt;n</option>
+    </select>
+    <input id="lp-n" type="number" value="16" min="1" max="64" aria-label="n">
+    <button id="lp-go">Run</button>
+  </div>
+  <div class="viz-stage" id="lp-stage"></div>
+  <div class="viz-log" id="lp-log"></div>
+</div>
+
+<h3>While loops and if</h3>
+<p>A <code>while</code> loop is analysed the same way: find how the variable changes and when it stops.
+<code>a = 1; while (a &lt; b) { a = a * 2; }</code> → <span class="cx good">O(log b)</span>.
+Mr. Bari's GCD-by-subtraction example <code>while (m != n) { if (m &gt; n) m = m - n; else n = n - m; }</code> takes at most
+about n steps (e.g. m = 16, n = 2 → 8 steps) → <span class="cx">O(n)</span>. If an <code>if</code> decides between
+"loop" and "no loop", there is a <b>best case</b> and a <b>worst case</b>; say both.</p>
+
+<pre class="code" data-file="whileloops.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int a = 1, b = 1000, steps = 0;
+    while (a &lt; b) { a = a * 2; steps++; }
+    printf("doubling to 1000: %d steps\n", steps);
+
+    int m = 16, n = 2;
+    steps = 0;
+    while (m != n) {
+        if (m &gt; n) m = m - n; else n = n - m;
+        steps++;
+    }
+    printf("gcd = %d after %d subtractions\n", m, steps);
+    return 0;
+}
+</pre>
+<pre class="output">doubling to 1000: 10 steps
+gcd = 2 after 7 subtractions</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>"Two loops → O(n²)". Only if they are <b>nested</b>. Two separate loops are O(n) + O(n) = O(n).</li>
+    <li>Counting the step size: <code>i += 2</code> or <code>i += 100</code> is still O(n). Only <b>multiplying/dividing</b> gives log n.</li>
+    <li>Forgetting hidden loops: <code>strlen(s)</code> inside a loop condition is O(n) per check, making the loop O(n²).</li>
+  </ul>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Big-O is an <b>upper bound</b>, Ω (omega) a lower bound, Θ (theta) a tight bound; Section 4 of the course
+  (asymptotic notations) covers them. Interview rule of thumb: a judge does about 10⁸ simple steps per second, so for
+  n = 10⁵ an O(n²) solution (10¹⁰) is too slow but O(n log n) (≈1.7×10⁶) is fine. Recursion also uses
+  <b>stack space</b>: recursion depth n means O(n) space even without arrays.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Find the time complexity</h3>
+  <p>For each, give the Big-O: (a) <code>for(i=1;i&lt;=n;i++) for(j=1;j&lt;=n;j=j*2)</code>;
+  (b) <code>for(i=n/2;i&lt;=n;i++) for(j=1;j&lt;=n;j++)</code>; (c) <code>for(i=1;i&lt;n;i=i*3)</code>;
+  (d) <code>i=n; while(i&gt;1) i=i/2;</code> followed by <code>for(j=0;j&lt;n;j++)</code>.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>(a) n × log n → O(n log n). (b) (n/2 + 1) × n → O(n²). (c) log₃ n → O(log n) (base doesn't matter).
+  (d) log n + n → O(n).</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Stack or heap?</h3>
+  <p>Write a program that creates a 2×3 matrix where the row pointers are on the stack and the rows are in the heap,
+  fills it with i×3+j, prints it and frees it.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *A[2];                                  /* 2 pointers on the stack */
+    for (int i = 0; i &lt; 2; i++)
+        A[i] = (int *)malloc(3 * sizeof(int));  /* each row in the heap */
+    for (int i = 0; i &lt; 2; i++)
+        for (int j = 0; j &lt; 3; j++)
+            A[i][j] = i * 3 + j;
+    for (int i = 0; i &lt; 2; i++) {
+        for (int j = 0; j &lt; 3; j++) printf("%d ", A[i][j]);
+        printf("\n");
+    }
+    for (int i = 0; i &lt; 2; i++) free(A[i]);
+    return 0;
+}
+</pre>
+<pre class="output">0 1 2
+3 4 5</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Count it yourself</h3>
+  <p>Predict, then check by code, how many times <code>c++</code> runs for n = 64:
+  <code>for(i=1;i&lt;n;i=i*2) for(j=0;j&lt;i;j++) c++;</code>. What is the Big-O?</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>i = 1, 2, 4, 8, 16, 32 → 1+2+4+8+16+32 = 63 ≈ n. The geometric sum is less than 2n, so it is
+  <span class="cx">O(n)</span>, not O(n log n).</p>
+<pre class="code" data-file="practice3.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int n = 64, c = 0;
+    for (int i = 1; i &lt; n; i = i * 2)
+        for (int j = 0; j &lt; i; j++)
+            c++;
+    printf("%d\n", c);
+    return 0;
+}
+</pre>
+<pre class="output">63</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<p>Problems where the right complexity is the whole point:</p>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/two-sum/">LeetCode 1 · Two Sum</a></td><td class="diff-e">Easy</td><td>O(n²) pairs → O(n) with a hash map</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sqrtx/">LeetCode 69 · Sqrt(x)</a></td><td class="diff-e">Easy</td><td>O(√x) loop vs O(log x) binary search</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/power-of-two/">LeetCode 231 · Power of Two</a></td><td class="diff-e">Easy</td><td>Divide by 2: O(log n); or bit trick O(1)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/count-primes/">LeetCode 204 · Count Primes</a></td><td class="diff-m">Medium</td><td>Check up to √n, or sieve O(n log log n)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/powx-n/">LeetCode 50 · Pow(x, n)</a></td><td class="diff-m">Medium</td><td>O(n) multiply → O(log n) by squaring</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/maximum-subarray/">LeetCode 53 · Maximum Subarray</a></td><td class="diff-m">Medium</td><td>O(n²) all subarrays → O(n) Kadane</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Where is the memory for <code>int x;</code> declared inside a function?</p>
+  <ol class="opts"><li>Heap</li><li data-correct>Stack, in that function's activation record</li><li>Code section</li><li>Disk</li></ol>
+  <p class="why">Local variables are part of the function's stack frame; their size is known at compile time.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>int *p = new int[5];</code> inside main. Where are p and the 5 ints?</p>
+  <ol class="opts"><li>Both in heap</li><li>Both in stack</li><li data-correct>p in stack, ints in heap</li><li>p in heap, ints in stack</li></ol>
+  <p class="why">p is a local variable (stack); <code>new</code> allocates the array in the heap and returns its address.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which is a <b>physical</b> data structure?</p>
+  <ol class="opts"><li>Stack</li><li>Queue</li><li data-correct>Linked list</li><li>Binary tree</li></ol>
+  <p class="why">Arrays and linked lists define memory layout; stack, queue, tree are logical, built on them.</p>
+</div>
+<div class="quiz">
+  <p class="q">An ADT is …</p>
+  <ol class="opts"><li>A C library</li><li data-correct>Data representation + operations, with implementation hidden</li><li>Any array</li><li>A kind of pointer</li></ol>
+  <p class="why">Abstract = users see the operations, not how they are implemented. In C++ it becomes a class.</p>
+</div>
+<div class="quiz">
+  <p class="q">Time complexity of <code>for(i=1;i&lt;n;i=i*2)</code>?</p>
+  <ol class="opts"><li>O(n)</li><li>O(n/2)</li><li data-correct>O(log n)</li><li>O(√n)</li></ol>
+  <p class="why">After k steps i = 2ᵏ; it stops when 2ᵏ ≥ n, i.e. k = log₂ n.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>for(i=0;i&lt;n;i++) for(j=0;j&lt;i;j++) stmt;</code> — stmt runs …</p>
+  <ol class="opts"><li>n times</li><li data-correct>n(n−1)/2 times → O(n²)</li><li>n log n times</li><li>2n times</li></ol>
+  <p class="why">0 + 1 + 2 + … + (n−1) = n(n−1)/2; the highest power is n².</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>p=0; for(i=1; p&lt;=n; i++) p = p + i;</code> is …</p>
+  <ol class="opts"><li>O(n)</li><li>O(log n)</li><li data-correct>O(√n)</li><li>O(n²)</li></ol>
+  <p class="why">After k steps p = k(k+1)/2 ≈ k²/2; it stops when k²/2 &gt; n, so k ≈ √(2n).</p>
+</div>
+<div class="quiz">
+  <p class="q">What is the space complexity of storing an n×n matrix?</p>
+  <ol class="opts"><li>O(n)</li><li data-correct>O(n²)</li><li>O(1)</li><li>O(log n)</li></ol>
+  <p class="why">n rows × n columns = n² elements.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Idea</th><th>Remember</th></tr>
+    <tr><td>Memory areas</td><td>Code · Stack (locals, frames, auto) · Heap (<code>new</code>/<code>malloc</code>, via pointer, free it)</td></tr>
+    <tr><td>Static vs dynamic</td><td>Size known at compile time (stack) vs run time (heap)</td></tr>
+    <tr><td>Physical DS</td><td>Array (fixed, contiguous), Linked list (variable, heap)</td></tr>
+    <tr><td>Logical DS</td><td>Stack LIFO, Queue FIFO, Trees, Graphs, Hash table</td></tr>
+    <tr><td>ADT</td><td>Representation + operations, hidden implementation (class)</td></tr>
+    <tr><td><code>i++</code> / <code>i+=k</code></td><td><span class="cx">O(n)</span></td></tr>
+    <tr><td><code>i*=2</code> / <code>i/=2</code></td><td><span class="cx good">O(log n)</span></td></tr>
+    <tr><td><code>i*i&lt;n</code>, <code>p+=i</code></td><td><span class="cx">O(√n)</span></td></tr>
+    <tr><td>Nested n×n, or j&lt;i</td><td><span class="cx bad">O(n²)</span></td></tr>
+    <tr><td>Loop × halving loop</td><td><span class="cx">O(n log n)</span></td></tr>
+    <tr><td>Order</td><td>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  // ---- stack & heap stepper ----
+  const prog = [
+    ['int main() {', [{ f: 'main', v: {} }], [], 'main is called: its activation record is pushed.'],
+    ['  int a = 10;', [{ f: 'main', v: { a: 10 } }], [], 'a lives in main\'s frame (stack).'],
+    ['  int *p = new int[3];', [{ f: 'main', v: { a: 10, p: '→H1' } }], [{ id: 'H1', v: '? ? ?' }], 'new: 3 ints in the heap; p (stack) holds the address.'],
+    ['  fun(a);', [{ f: 'main', v: { a: 10, p: '→H1' } }, { f: 'fun', v: { x: 10 } }], [{ id: 'H1', v: '? ? ?' }], 'fun(a): new frame on top with parameter x = 10 (a copy).'],
+    ['    int y = x * 2;   // in fun', [{ f: 'main', v: { a: 10, p: '→H1' } }, { f: 'fun', v: { x: 10, y: 20 } }], [{ id: 'H1', v: '? ? ?' }], 'y is a local of fun.'],
+    ['  } // fun returns', [{ f: 'main', v: { a: 10, p: '→H1' } }], [{ id: 'H1', v: '? ? ?' }], 'fun\'s frame is popped automatically: x and y are gone.'],
+    ['  p[0]=1; p[1]=2; p[2]=3;', [{ f: 'main', v: { a: 10, p: '→H1' } }], [{ id: 'H1', v: '1 2 3' }], 'Heap data is written through the pointer.'],
+    ['  delete[] p;', [{ f: 'main', v: { a: 10, p: '(dangling)' } }], [], 'Heap block freed by YOU. p still holds the old address: set p = nullptr.'],
+    ['} // main returns', [], [], 'main\'s frame popped. Program ends.']
+  ];
+  const ms = document.getElementById('mem-stage'), ml = document.getElementById('mem-log');
+  let k = 0;
+  function drawMem() {
+    const [line, stack, heap, msg] = prog[k];
+    const st = stack.slice().reverse().map((fr, i) => `<div style="margin:3px 0"><span class="cell${i === 0 ? ' hl' : ''}">${fr.f}</span> ` +
+      Object.entries(fr.v).map(([n, v]) => `<span class="cell">${n} = ${v}</span>`).join(' ') + '</div>').join('') || '<span class="cell dim">empty</span>';
+    const hp = heap.map((h) => `<span class="cell ok">${h.id}: [${h.v}]</span>`).join(' ') || '<span class="cell dim">nothing allocated</span>';
+    ms.innerHTML = `<p><code>${line.replace(/</g, '&lt;')}</code></p><p><b>Stack</b> (top first):</p>${st}<p><b>Heap:</b> ${hp}</p>`;
+    ml.textContent = `step ${k + 1}/${prog.length}: ${msg}`;
+  }
+  document.getElementById('mem-step').onclick = () => { if (k < prog.length - 1) { k++; drawMem(); } };
+  document.getElementById('mem-reset').onclick = () => { k = 0; drawMem(); };
+  drawMem();
+
+  // ---- loop counter ----
+  const ls = document.getElementById('lp-stage'), ll = document.getElementById('lp-log');
+  const sleep = (t) => new Promise((r) => setTimeout(r, t));
+  let running = false;
+  document.getElementById('lp-go').onclick = async () => {
+    if (running) return;
+    running = true;
+    const kind = document.getElementById('lp-kind').value;
+    const n = Math.max(1, Math.min(64, Number(document.getElementById('lp-n').value) || 1));
+    const its = [];
+    if (kind === 'lin') for (let i = 0; i < n; i++) its.push(`i=${i}`);
+    if (kind === 'log') for (let i = 1; i < n; i *= 2) its.push(`i=${i}`);
+    if (kind === 'sqrt') for (let i = 0; i * i < n; i++) its.push(`i=${i}`);
+    if (kind === 'tri') for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) its.push(`${i},${j}`);
+    if (kind === 'sq') for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) its.push(`${i},${j}`);
+    const big = { lin: 'O(n)', log: 'O(log n)', sqrt: 'O(√n)', tri: 'O(n²)', sq: 'O(n²)' }[kind];
+    const delay = its.length > 60 ? 15 : 120;
+    ls.innerHTML = '';
+    for (let t = 0; t < its.length; t++) {
+      const d = document.createElement('div');
+      d.className = 'cell hl';
+      d.textContent = its[t];
+      ls.appendChild(d);
+      if (t > 0) ls.children[t - 1].className = 'cell';
+      ll.textContent = `n = ${n}: iteration ${t + 1}`;
+      await sleep(delay);
+    }
+    if (ls.lastChild) ls.lastChild.className = 'cell ok';
+    ll.textContent = `n = ${n}: body ran ${its.length} times → ${big}. Try doubling n and compare.`;
+    running = false;
+  };
+})();
+</script>
+</body>
+</html>

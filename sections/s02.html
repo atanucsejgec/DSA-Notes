@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. VS Code setup for C &amp; C++ · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="2" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 2 · Foundations · Course folder "03 - Required Setup for Programming"</p>
+<h1>VS Code setup for C &amp; C++</h1>
+<p class="lead">The videos set up an online compiler, CodeBlocks, Dev-C++, Visual Studio and Xcode, and show how to
+debug in each. You use only <b>VS Code on Linux</b>. This page gives you the same abilities there: write, compile,
+run, and <b>debug step by step</b> with breakpoints, watches and the call stack.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Install the compiler (<code>gcc</code>/<code>g++</code>) and debugger (<code>gdb</code>) on Linux</li>
+    <li>The VS Code extensions you need and a clean folder layout for the course</li>
+    <li>Compile and run from the terminal with good flags: <code>-Wall -Wextra -g</code></li>
+    <li>A working <code>.vscode/tasks.json</code> (build) and <code>launch.json</code> (debug with gdb)</li>
+    <li>Breakpoints, step over / into / out, Variables, Watch, Call Stack: the debugger tour the videos do in Dev-C++/CodeBlocks/Visual Studio</li>
+    <li>How to read compiler errors, and catching memory bugs with sanitizers</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <table>
+    <tr><th>Video lesson</th><th>What it teaches</th><th>Your VS Code equivalent (on this page)</th></tr>
+    <tr><td>001 Online C and C++ compiler</td><td>Run code in a browser, no install</td><td><a href="#online">§1</a> still handy on a phone; main tool is local</td></tr>
+    <tr><td>002 Setup CodeBlocks and Settings</td><td>Install IDE, enable C++11/14 flag</td><td><a href="#install">§2</a>–<a href="#compile">§4</a>: g++ with <code>-std=c++17</code></td></tr>
+    <tr><td>003 Setup Dev-C++ and Settings</td><td>Install IDE, compiler options, "-g" for debug info</td><td><a href="#compile">§4</a> flags, <a href="#tasks">§5</a> tasks.json</td></tr>
+    <tr><td>004 Debugging using Dev-C++</td><td>Breakpoint, Next line, Add watch</td><td><a href="#debug">§6–7</a> launch.json + debugger tour</td></tr>
+    <tr><td>005 Debugging using CodeBlocks</td><td>Debug toolbar, watches, call stack</td><td><a href="#tour">§7</a></td></tr>
+    <tr><td>006–007 Visual Studio setup + debugging</td><td>New project, F5 / F10 / F11, Locals, Autos</td><td><a href="#tour">§7</a> (VS Code uses the same keys)</td></tr>
+    <tr><td>008 Setup Xcode</td><td>macOS IDE</td><td>Not needed on Linux</td></tr>
+  </table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="online">1. Online compilers (lesson 001)</h2>
+<p>Mr. Bari first shows an online C/C++ compiler: type code, press Run, see the output. Useful when you are away from
+your laptop. Good ones: <a href="https://www.onlinegdb.com/">onlinegdb.com</a> (has a real debugger),
+<a href="https://godbolt.org/">godbolt.org</a> (Compiler Explorer, shows the assembly). But for this course
+<mark>work locally in VS Code</mark>: you get warnings, a debugger, sanitizers, and your files stay on disk.</p>
+
+<!-- ============================================================ -->
+<h2 id="install">2. Install the compiler and debugger</h2>
+<p>An IDE like CodeBlocks <b>bundles</b> a compiler (MinGW gcc) and debugger (gdb). VS Code is only an editor: the
+compiler comes from Linux. On Ubuntu / Debian / Mint:</p>
+<pre data-lang="shell" class="code">
+sudo apt update
+sudo apt install build-essential gdb      # gcc, g++, make, libc headers + gdb
+gcc --version                             # check: prints the version (15.x on your machine)
+g++ --version
+gdb --version
+</pre>
+<p>Fedora: <code>sudo dnf install gcc gcc-c++ gdb</code>. Arch: <code>sudo pacman -S base-devel gdb</code>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Pipeline from main.cpp through g++ to the executable, run in the terminal or under gdb in VS Code">
+    <rect x="10" y="60" width="110" height="50" rx="6" class="svg-box"/><text x="28" y="90" class="svg-ink mono">main.cpp</text>
+    <rect x="170" y="60" width="140" height="50" rx="6" class="svg-mark"/><text x="185" y="82" class="svg-ink mono">g++ -Wall -g</text><text x="185" y="100" class="svg-muted mono">compile+link</text>
+    <rect x="360" y="60" width="100" height="50" rx="6" class="svg-box"/><text x="385" y="90" class="svg-ink mono">main</text>
+    <rect x="510" y="15" width="120" height="50" rx="6" class="svg-box"/><text x="525" y="45" class="svg-ink mono">./main</text>
+    <rect x="510" y="105" width="120" height="50" rx="6" class="svg-box"/><text x="525" y="135" class="svg-ink mono">gdb (F5)</text>
+    <path d="M120 85 H170" class="svg-line"/><path d="M162 80 L170 85 L162 90" class="svg-line"/>
+    <path d="M310 85 H360" class="svg-line"/><path d="M352 80 L360 85 L352 90" class="svg-line"/>
+    <path d="M460 80 L510 45" class="svg-line"/><path d="M460 90 L510 130" class="svg-line"/>
+    <text x="20" y="150" class="svg-muted mono">VS Code = editor + buttons that run these tools</text>
+  </svg>
+  <figcaption>The same three tools a full IDE hides from you. VS Code just calls them.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="extensions">3. Extensions and folder layout</h2>
+<p>Open the Extensions view (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>) and install:</p>
+<ul>
+  <li><b>C/C++</b> by Microsoft (<code>ms-vscode.cpptools</code>): IntelliSense, error squiggles, and the gdb debugger front-end. <b>Required.</b></li>
+  <li>Optional: <b>C/C++ Runner</b> (a ▶ button that compiles the current file), <b>Error Lens</b> (shows errors at the end of the line).</li>
+</ul>
+<p>One folder for the course, one sub-folder per section. Open the <b>top</b> folder in VS Code
+(<code>code ~/dsa</code>) so a single <code>.vscode</code> config works for every file.</p>
+<pre data-lang="shell" class="code">
+~/dsa/
+├── .vscode/
+│   ├── tasks.json        # how to build   (section 5)
+│   ├── launch.json       # how to debug   (section 6)
+│   └── c_cpp_properties.json   # optional: IntelliSense standard
+├── 02-essentials/
+│   ├── swap.cpp
+│   └── rect.c
+├── 07-array-adt/
+│   └── main.c
+└── 09-linked-list/
+    └── main.cpp
+</pre>
+<pre data-lang="shell" class="code">
+mkdir -p ~/dsa/.vscode ~/dsa/02-essentials
+cd ~/dsa &amp;&amp; code .
+</pre>
+
+<div class="box tip"><span class="box-title">💡 Tell IntelliSense which standard</span>
+  <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → "C/C++: Edit Configurations (UI)" → Compiler path <code>/usr/bin/g++</code>,
+  C standard <code>c17</code>, C++ standard <code>c++17</code>, IntelliSense mode <code>linux-gcc-x64</code>. Without this,
+  VS Code may underline correct modern code in red.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="compile">4. Compile and run in the terminal</h2>
+<p>Open the integrated terminal with <kbd>Ctrl</kbd>+<kbd>`</kbd>. This is the most important skill on this page; the
+buttons only run these commands for you.</p>
+<pre data-lang="shell" class="code">
+# C
+gcc -std=c17 -Wall -Wextra -g main.c -o main
+./main
+
+# C++
+g++ -std=c++17 -Wall -Wextra -g main.cpp -o main
+./main
+
+# one line: run only if the compile succeeded
+g++ -std=c++17 -Wall -Wextra -g main.cpp -o main &amp;&amp; ./main
+</pre>
+<table>
+  <tr><th>Flag</th><th>Meaning</th></tr>
+  <tr><td><code>-std=c17</code> / <code>-std=c++17</code></td><td>Which language version (the video's "Have g++ follow C++11" checkbox)</td></tr>
+  <tr><td><code>-Wall -Wextra</code></td><td>Turn on warnings. Treat every warning as a bug to fix</td></tr>
+  <tr><td><code>-g</code></td><td>Put debug info in the program so gdb can show source lines and variable names</td></tr>
+  <tr><td><code>-o main</code></td><td>Name of the output program (default is <code>a.out</code>)</td></tr>
+  <tr><td><code>-O0</code></td><td>No optimisation (default). Best for debugging; variables are not "optimised out"</td></tr>
+  <tr><td><code>-lm</code></td><td>Link the math library, if you use <code>sqrt</code>, <code>pow</code> in C</td></tr>
+</table>
+
+<p>Test your setup with this program (the course programs read input with <code>scanf</code>/<code>cin</code> like this):</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n;
+    cout &lt;&lt; "Enter n: ";
+    cin &gt;&gt; n;
+    int sum = 0;
+    for (int i = 1; i &lt;= n; i++)
+        sum += i;
+    cout &lt;&lt; "Sum of 1.." &lt;&lt; n &lt;&lt; " = " &lt;&lt; sum &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="10\n">Enter n: <span class="in">10
+</span>Sum of 1..10 = 55</pre>
+
+<div class="box tip"><span class="box-title">💡 Feed input from a file</span>
+  <p>Typing the same test input again and again is slow. Save it in <code>in.txt</code> and run <code>./main &lt; in.txt</code>.
+  Save output with <code>./main &gt; out.txt</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tasks">5. One-key build: tasks.json</h2>
+<p>A <b>task</b> is a saved command. Create <code>.vscode/tasks.json</code> with this content. It builds the
+<b>currently open file</b>, whether <code>.c</code> or <code>.cpp</code>, into a program of the same name next to it.</p>
+<pre data-lang="shell" class="code">
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build C++ (g++)",
+      "type": "shell",
+      "command": "g++",
+      "args": ["-std=c++17", "-Wall", "-Wextra", "-g", "-O0",
+               "${file}", "-o", "${fileDirname}/${fileBasenameNoExtension}"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"],
+      "presentation": { "reveal": "always", "clear": true }
+    },
+    {
+      "label": "build C (gcc)",
+      "type": "shell",
+      "command": "gcc",
+      "args": ["-std=c17", "-Wall", "-Wextra", "-g", "-O0",
+               "${file}", "-o", "${fileDirname}/${fileBasenameNoExtension}", "-lm"],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "run",
+      "type": "shell",
+      "command": "${fileDirname}/${fileBasenameNoExtension}",
+      "dependsOn": "build C++ (g++)",
+      "presentation": { "reveal": "always", "focus": true }
+    }
+  ]
+}
+</pre>
+<ul>
+  <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> runs the default build task (the C++ one). <code>g++</code> also compiles a
+  <code>.c</code> file, but as C++; for pure C use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → "Tasks: Run Task" → "build C (gcc)".</li>
+  <li><code>"problemMatcher": ["$gcc"]</code> turns compiler errors into clickable entries in the <b>Problems</b> panel (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>).</li>
+  <li><code>${file}</code>, <code>${fileDirname}</code>, <code>${fileBasenameNoExtension}</code> are VS Code variables for the open file.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="debug">6. Debugging config: launch.json</h2>
+<p>Create <code>.vscode/launch.json</code>. <code>preLaunchTask</code> rebuilds before every debug run, so you never debug an old program.</p>
+<pre data-lang="shell" class="code">
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug current file (gdb)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${fileDirname}/${fileBasenameNoExtension}",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${fileDirname}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "setupCommands": [
+        { "description": "Pretty printing for STL", "text": "-enable-pretty-printing", "ignoreFailures": true }
+      ],
+      "preLaunchTask": "build C++ (g++)"
+    }
+  ]
+}
+</pre>
+<div class="box warn"><span class="box-title">⚠️ Programs that read input</span>
+  <p>With <code>"externalConsole": false</code> the program's input/output appears in the <b>Terminal</b> panel
+  (tab "cppdbg: main"). Click there to type input for <code>cin</code>/<code>scanf</code>. Do not type into the
+  Debug Console; that one talks to gdb. If input does not work, set <code>"externalConsole": true</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tour">7. Debugger tour (lessons 004, 005, 007 in VS Code)</h2>
+<p>In the videos Mr. Bari puts a breakpoint, runs in debug mode, presses "next line" again and again, and watches
+variables change in the Watch window. <mark>This is the best way to understand any data structure program</mark>:
+you see pointers move and arrays fill, line by line.</p>
+
+<ol>
+  <li>Open <code>main.cpp</code>. Click in the gutter left of a line number: a <b>red dot</b> = breakpoint (or press <kbd>F9</kbd>).</li>
+  <li>Press <kbd>F5</kbd>. The program builds, starts, and stops <b>before</b> running the yellow-highlighted line.</li>
+  <li>Open the Run and Debug view (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>). You see <b>Variables</b> (locals),
+  <b>Watch</b>, <b>Call Stack</b>, <b>Breakpoints</b>.</li>
+  <li>Step with the floating toolbar or keys, watching values change.</li>
+</ol>
+
+<table>
+  <tr><th>Action</th><th>VS Code key</th><th>Dev-C++ / CodeBlocks / Visual Studio</th><th>gdb command</th></tr>
+  <tr><td>Start / continue to next breakpoint</td><td><kbd>F5</kbd></td><td>Debug / Continue (VS: F5)</td><td><code>run</code> / <code>continue</code></td></tr>
+  <tr><td>Toggle breakpoint</td><td><kbd>F9</kbd></td><td>click gutter (VS: F9)</td><td><code>break 12</code></td></tr>
+  <tr><td>Step over (run the line, don't enter functions)</td><td><kbd>F10</kbd></td><td>Next line (VS: F10)</td><td><code>next</code></td></tr>
+  <tr><td>Step into a function call</td><td><kbd>F11</kbd></td><td>Step into (VS: F11)</td><td><code>step</code></td></tr>
+  <tr><td>Step out (finish this function)</td><td><kbd>Shift</kbd>+<kbd>F11</kbd></td><td>Step out</td><td><code>finish</code></td></tr>
+  <tr><td>Stop debugging</td><td><kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Stop</td><td><code>quit</code></td></tr>
+  <tr><td>Restart</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F5</kbd></td><td>—</td><td><code>run</code></td></tr>
+  <tr><td>Add watch</td><td>Watch panel → +</td><td>Add watch</td><td><code>display x</code></td></tr>
+  <tr><td>See call stack</td><td>Call Stack panel</td><td>Call stack window</td><td><code>backtrace</code></td></tr>
+</table>
+
+<h3>Watch expressions worth knowing</h3>
+<ul>
+  <li><code>A[i]</code>, <code>i * 2</code>: any expression works.</li>
+  <li><code>*p</code>: the value a pointer points at. <code>p-&gt;next-&gt;data</code> to walk a linked list.</li>
+  <li><code>*A@5</code>: gdb syntax for "show 5 elements starting at A". Needed when <code>A</code> is a pointer (heap array or array parameter), because the debugger does not know its length.</li>
+  <li>Right-click a breakpoint → <b>Edit Condition</b> → <code>i == 7</code>: stop only when the condition is true. Great for long loops.</li>
+</ul>
+
+<p>Practise on this program. Put a breakpoint on the <code>sum(A, 5)</code> line, then <kbd>F11</kbd> into
+<code>sum</code> and see a new frame appear in the Call Stack; watch <code>*A@5</code>, <code>i</code> and <code>s</code>.</p>
+<pre class="code" data-file="debugme.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int sum(int A[], int n) {
+    int s = 0;
+    for (int i = 0; i &lt; n; i++)
+        s += A[i];            // watch i, s, A[i]
+    return s;
+}
+
+int main() {
+    int A[5] = {3, 1, 4, 1, 5};
+    int total = sum(A, 5);    // F11 here to step into sum
+    cout &lt;&lt; "total = " &lt;&lt; total &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">total = 14</pre>
+
+<div class="viz" id="viz-dbg">
+  <p class="viz-title">Try it: a pretend debugger for the program above</p>
+  <div class="viz-controls">
+    <button id="db-over">Step over (F10)</button><button id="db-into">Step into (F11)</button>
+    <button id="db-out">Step out (⇧F11)</button><button id="db-reset">Restart</button>
+  </div>
+  <div class="viz-stage" id="db-stage"></div>
+  <div class="viz-log" id="db-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="errors">8. Reading compiler errors</h2>
+<p>Every gcc message has the same shape: <code>file:line:column: kind: message</code>. Always fix the
+<b>first</b> error first; later ones are often caused by it. Click it in the Problems panel to jump to the line.</p>
+<pre data-lang="shell" class="code">
+main.cpp:7:15: error: expected ';' before 'return'
+    7 |     int x = 5
+      |              ^
+      |              ;
+    8 |     return x;
+</pre>
+<table>
+  <tr><th>Message</th><th>Usual cause</th></tr>
+  <tr><td><code>expected ';' before …</code></td><td>Missing semicolon on the line <b>above</b> the one reported (also after a <code>struct {...}</code>)</td></tr>
+  <tr><td><code>'x' was not declared in this scope</code></td><td>Typo, variable declared inside another block, or missing <code>#include</code> / <code>using namespace std;</code></td></tr>
+  <tr><td><code>undefined reference to 'fun'</code></td><td>Linker error: declared a prototype but never defined it, or <code>-lm</code> missing for <code>sqrt</code></td></tr>
+  <tr><td><code>invalid conversion from 'void*' to 'int*'</code></td><td><code>malloc</code> in C++ needs a cast: <code>(int*)malloc(...)</code>. In C it doesn't</td></tr>
+  <tr><td><code>warning: unused variable</code></td><td>Harmless now, but delete it: warnings hide real problems</td></tr>
+  <tr><td><code>warning: 'x' is used uninitialized</code></td><td>Real bug: give it a value before use</td></tr>
+  <tr><td><code>Segmentation fault (core dumped)</code></td><td>Runtime, not compile time: bad pointer, NULL dereference, array index out of range, infinite recursion. Run under the debugger; it stops on the crashing line</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="sanitizers">9. 🔍 Sanitizers: let the compiler find memory bugs</h2>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>C does not check array bounds or freed memory, so a bug may print a wrong number silently. Compile with
+  <b>AddressSanitizer</b> and <b>UndefinedBehaviorSanitizer</b> and the program stops at the exact bad line with a report.
+  Use it for every linked list / tree program in this course.</p>
+</div>
+<pre data-lang="shell" class="code">
+g++ -std=c++17 -Wall -g -fsanitize=address,undefined main.cpp -o main &amp;&amp; ./main
+</pre>
+<pre class="code" data-file="bug.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *A = (int *)malloc(5 * sizeof(int));
+    for (int i = 0; i &lt;= 5; i++)     /* bug: &lt;= writes A[5] */
+        A[i] = i;
+    printf("%d\n", A[0]);
+    free(A);
+    return 0;
+}
+</pre>
+<pre class="output" data-nocheck>==12345==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000024
+WRITE of size 4 at 0x502000000024 thread T0
+    #0 0x... in main bug.c:7
+0x502000000024 is located 0 bytes after 20-byte region [0x502000000010,0x502000000024)
+allocated by thread T0 here:
+    #1 0x... in main bug.c:5</pre>
+<p>Without the sanitizer the same program usually prints <code>0</code> and exits "fine", hiding the bug. Read the report
+from the top: <b>what</b> (heap-buffer-overflow, WRITE of 4 bytes), <b>where</b> (bug.c:7), and <b>which block</b>
+(the 20-byte block allocated at line 5). Also useful: <code>valgrind ./main</code> (<code>sudo apt install valgrind</code>) finds leaks
+without recompiling.</p>
+<p>To make it a VS Code task, copy the "build C++ (g++)" task, rename its label to "build + sanitize" and add
+<code>"-fsanitize=address,undefined"</code> to <code>args</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="shortcuts">10. Keyboard shortcuts</h2>
+<table>
+  <tr><th>Keys</th><th>Does</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>`</kbd></td><td>Show / hide terminal</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>Run build task</td></tr>
+  <tr><td><kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>F5</kbd></td><td>Debug / run without debugging</td></tr>
+  <tr><td><kbd>F9</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd>, <kbd>Shift</kbd>+<kbd>F11</kbd></td><td>Breakpoint, step over, into, out</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Open file by name</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Command palette (every command)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>/</kbd></td><td>Comment / uncomment line(s)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd></td><td>Format document</td></tr>
+  <tr><td><kbd>F12</kbd> / <kbd>Alt</kbd>+<kbd>←</kbd></td><td>Go to definition / go back</td></tr>
+  <tr><td><kbd>F2</kbd></td><td>Rename a variable everywhere</td></tr>
+  <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd></td><td>Move line up/down</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Select next match (multi-cursor)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>Problems panel (errors list)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Prove the setup works</h3>
+  <p>Create <code>~/dsa/02-setup/hello.c</code>, build it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (C task),
+  run it in the terminal. It should print the compiler version it was built with.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="hello.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    printf("Hello DSA\n");
+    printf("C standard: %ld\n", __STDC_VERSION__);
+    return 0;
+}
+</pre>
+<pre class="output">Hello DSA
+C standard: 201710</pre>
+  <p><code>201710</code> means C17. If you compile with <code>-std=c11</code> it prints <code>201112</code>.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Find the bug with the debugger</h3>
+  <p>This should print the largest element (9) but prints something else. Put a breakpoint inside the loop, watch
+  <code>i</code>, <code>max</code> and <code>A[i]</code>, and find why. Then fix it.</p>
+<pre class="code" data-file="findmax.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[6] = {4, 9, 2, 7, 1, 3};
+    int max = 0;
+    for (int i = 1; i &lt; 6; i++)
+        if (A[i] &lt; max) max = A[i];
+    printf("max = %d\n", max);
+    return 0;
+}
+</pre>
+<pre class="output">max = 0</pre>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Watching <code>max</code> shows it never changes: the comparison is reversed (<code>&lt;</code> instead of <code>&gt;</code>).
+  Also start with <code>max = A[0]</code> rather than 0, or an all-negative array gives a wrong answer.</p>
+<pre class="code" data-file="findmax_fixed.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[6] = {4, 9, 2, 7, 1, 3};
+    int max = A[0];
+    for (int i = 1; i &lt; 6; i++)
+        if (A[i] &gt; max) max = A[i];
+    printf("max = %d\n", max);
+    return 0;
+}
+</pre>
+<pre class="output">max = 9</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Make a sanitizer task</h3>
+  <p>Add a fourth task to <code>tasks.json</code> called "build + sanitize" and run <code>bug.c</code> from §9 with it.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre data-lang="shell" class="code">
+{
+  "label": "build + sanitize",
+  "type": "shell",
+  "command": "g++",
+  "args": ["-std=c++17", "-Wall", "-Wextra", "-g", "-O0",
+           "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+           "${file}", "-o", "${fileDirname}/${fileBasenameNoExtension}"],
+  "group": "build",
+  "problemMatcher": ["$gcc"]
+}
+</pre>
+  <p>Then run <code>./bug</code> in the terminal; you get the heap-buffer-overflow report pointing at line 7.</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<p>Simple problems to practise the edit → build → run → debug loop locally (write a <code>main</code> that calls your solution):</p>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/fizz-buzz/">LeetCode 412 · Fizz Buzz</a></td><td class="diff-e">Easy</td><td>Loop + <code>%</code>; check 15 first</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/number-of-steps-to-reduce-a-number-to-zero/">LeetCode 1342 · Number of Steps to Reduce a Number to Zero</a></td><td class="diff-e">Easy</td><td>Watch the variable in the debugger</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/palindrome-number/">LeetCode 9 · Palindrome Number</a></td><td class="diff-e">Easy</td><td>Reverse digits; watch for overflow with UBSan</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/find-numbers-with-even-number-of-digits/">LeetCode 1295 · Find Numbers with Even Number of Digits</a></td><td class="diff-e">Easy</td><td>Count digits with a loop</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/build-array-from-permutation/">LeetCode 1920 · Build Array from Permutation</a></td><td class="diff-e">Easy</td><td>ans[i] = nums[nums[i]]; try <code>*ans@n</code> in Watch</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Which flag puts source-line information into the program so gdb can show your code?</p>
+  <ol class="opts"><li><code>-Wall</code></li><li data-correct><code>-g</code></li><li><code>-O2</code></li><li><code>-o</code></li></ol>
+  <p class="why"><code>-g</code> adds debug info. Without it the debugger shows assembly and no variable names.</p>
+</div>
+<div class="quiz">
+  <p class="q">You are paused on <code>int t = sum(A, 5);</code>. Which key enters <code>sum</code>?</p>
+  <ol class="opts"><li>F10</li><li data-correct>F11</li><li>Shift+F11</li><li>F9</li></ol>
+  <p class="why">F11 = step into. F10 would run the whole call and stop on the next line of main.</p>
+</div>
+<div class="quiz">
+  <p class="q">Inside <code>void f(int A[], int n)</code> the Watch shows only one number for <code>A</code>. How do you see all n elements?</p>
+  <ol class="opts"><li><code>A[]</code></li><li><code>sizeof(A)</code></li><li data-correct><code>*A@n</code></li><li>It is impossible</li></ol>
+  <p class="why">An array parameter is a pointer; gdb's <code>@</code> operator shows n elements starting at <code>*A</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>undefined reference to `display'</code> is a …</p>
+  <ol class="opts"><li>Syntax error</li><li data-correct>Linker error: the function was declared but never defined (or not linked)</li><li>Runtime crash</li><li>Warning</li></ol>
+  <p class="why">Compilation succeeded; the linker could not find the function's body.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which tool reports "heap-buffer-overflow" with the exact line?</p>
+  <ol class="opts"><li><code>-Wall</code></li><li data-correct>AddressSanitizer (<code>-fsanitize=address</code>)</li><li>IntelliSense</li><li><code>-std=c++17</code></li></ol>
+  <p class="why">ASan checks every memory access at run time. Warnings only check the source at compile time.</p>
+</div>
+<div class="quiz">
+  <p class="q">What does <code>"preLaunchTask"</code> in launch.json do?</p>
+  <ol class="opts"><li>Chooses the debugger</li><li data-correct>Runs the named build task before every debug session</li><li>Sets a breakpoint at main</li><li>Opens an external console</li></ol>
+  <p class="why">It rebuilds the program first, so you never debug an out-of-date binary.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Need</th><th>Do</th></tr>
+    <tr><td>Install</td><td><code>sudo apt install build-essential gdb</code> + C/C++ extension</td></tr>
+    <tr><td>Compile C</td><td><code>gcc -std=c17 -Wall -Wextra -g main.c -o main</code></td></tr>
+    <tr><td>Compile C++</td><td><code>g++ -std=c++17 -Wall -Wextra -g main.cpp -o main</code></td></tr>
+    <tr><td>Run</td><td><code>./main</code>, input from file: <code>./main &lt; in.txt</code></td></tr>
+    <tr><td>Build key</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (tasks.json)</td></tr>
+    <tr><td>Debug</td><td><kbd>F9</kbd> breakpoint, <kbd>F5</kbd> start, <kbd>F10</kbd> over, <kbd>F11</kbd> into, <kbd>Shift</kbd>+<kbd>F11</kbd> out</td></tr>
+    <tr><td>Watch array via pointer</td><td><code>*A@n</code></td></tr>
+    <tr><td>Memory bugs</td><td><code>-fsanitize=address,undefined</code> or <code>valgrind ./main</code></td></tr>
+    <tr><td>Errors</td><td>fix the first one; <code>file:line:col</code>; Problems panel <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  // lines of debugme.cpp: main = lines 12-15, sum = lines 5-8
+  const src = {
+    4: 'int sum(int A[], int n) {', 5: '    int s = 0;', 6: '    for (int i = 0; i < n; i++)', 7: '        s += A[i];',
+    8: '    return s;', 11: 'int main() {', 12: '    int A[5] = {3, 1, 4, 1, 5};', 13: '    int total = sum(A, 5);',
+    14: '    cout << "total = " << total << "\\n";', 15: '    return 0;'
+  };
+  const stage = document.getElementById('db-stage'), log = document.getElementById('db-log');
+  const A = [3, 1, 4, 1, 5];
+  let st;
+  function reset() {
+    st = { line: 12, frame: 'main', vars: { A: '?', total: '?' }, s: null, i: null, done: false, out: '' };
+    draw('Breakpoint hit at line 12 (paused BEFORE it runs).');
+  }
+  function draw(msg) {
+    const lines = Object.keys(src).map(Number);
+    let html = '<div style="font-family:JetBrains Mono,monospace;font-size:.85em">' + lines.map((n) =>
+      `<div class="cell${n === st.line && !st.done ? ' hl' : ''}" style="display:block;text-align:left;min-width:0;white-space:pre">${String(n).padStart(2)}  ${src[n].replace(/</g, '&lt;')}</div>`).join('') + '</div>';
+    html += '<p><b>Call stack:</b> ' + (st.frame === 'sum' ? '<span class="cell hl">sum(A, n=5)</span> ← <span class="cell">main()</span>' : '<span class="cell hl">main()</span>') + '</p>';
+    let vars;
+    if (st.frame === 'sum') vars = { s: st.s ?? '?', i: st.i ?? '?', n: 5, '*A@5': '{3,1,4,1,5}' };
+    else vars = st.vars;
+    html += '<p><b>Variables:</b> ' + Object.entries(vars).map(([k, v]) => `<span class="cell">${k} = ${v}</span>`).join(' ') + '</p>';
+    if (st.out) html += `<p><b>Terminal:</b> <code>${st.out}</code></p>`;
+    stage.innerHTML = html;
+    log.textContent = msg;
+  }
+  function stepSum() { // one line inside sum
+    if (st.line === 5) { st.s = 0; st.line = 6; st.i = 0; return 's = 0'; }
+    if (st.line === 6) { if (st.i < 5) { st.line = 7; return `i = ${st.i} < 5 → enter loop body`; } st.line = 8; return 'i = 5, loop ends'; }
+    if (st.line === 7) { st.s += A[st.i]; const m = `s += A[${st.i}] (${A[st.i]}) → s = ${st.s}`; st.i++; st.line = 6; return m + `, then i++ → ${st.i}`; }
+    if (st.line === 8) { st.vars.total = st.s; st.frame = 'main'; st.line = 14; return `return ${st.s}: sum's frame is popped, total = ${st.s}`; }
+  }
+  function over() {
+    if (st.done) return;
+    if (st.frame === 'sum') return draw(stepSum());
+    if (st.line === 12) { st.vars.A = '{3,1,4,1,5}'; st.line = 13; return draw('A initialised.'); }
+    if (st.line === 13) { st.vars.total = 14; st.line = 14; return draw('Step OVER: sum ran completely, total = 14.'); }
+    if (st.line === 14) { st.out = 'total = 14'; st.line = 15; return draw('Printed to the terminal.'); }
+    if (st.line === 15) { st.done = true; return draw('Program exited with code 0. Press Restart.'); }
+  }
+  function into() {
+    if (st.frame === 'main' && st.line === 13) { st.frame = 'sum'; st.line = 5; st.s = null; st.i = null; return draw('Step INTO: new frame for sum on the call stack.'); }
+    over();
+  }
+  function out() {
+    if (st.frame !== 'sum') return over();
+    while (st.frame === 'sum') stepSum();
+    draw('Step OUT: rest of sum ran, back in main with total = 14.');
+  }
+  document.getElementById('db-over').onclick = over;
+  document.getElementById('db-into').onclick = into;
+  document.getElementById('db-out').onclick = out;
+  document.getElementById('db-reset').onclick = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

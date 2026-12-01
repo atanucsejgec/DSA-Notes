@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Before we start &amp; essential C/C++ · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="1" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 1 · Foundations · Course folders "01 - Before we Start" + "02 - Essential C and C++ Concepts"</p>
+<h1>Before we start &amp; essential C/C++</h1>
+<p class="lead">What data structures are, and the small set of C and C++ features the whole course is written in:
+arrays, structures, pointers, references, functions, parameter passing, and turning a C program into a C++ class.
+Every later section uses these, so learn them well once.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>What a data structure is and the topics this course covers</li>
+    <li>Arrays and structures: declaration, initialisation, memory layout, <code>sizeof</code> and padding</li>
+    <li>Pointers: why we need them, heap allocation with <code>malloc</code> / <code>new</code>, pointer to structure, <code>-&gt;</code></li>
+    <li>C++ references (an alias, not a pointer)</li>
+    <li>Functions and the three parameter passing methods: by value, by address, by reference</li>
+    <li>Passing arrays and structures to functions, returning arrays from functions</li>
+    <li>Monolithic → modular → structure + functions → C++ class with constructor → template class</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>Mr. Bari writes these programs in CodeBlocks / Xcode. In VS Code: put each program in <code>main.c</code> or
+  <code>main.cpp</code>, open the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>) and run
+  <code>gcc -Wall -g main.c -o main &amp;&amp; ./main</code> or <code>g++ -Wall -g main.cpp -o main &amp;&amp; ./main</code>.
+  Section 2 sets up a one-key build and the gdb debugger.</p>
+  <p>The course mixes C and C++ freely (e.g. <code>printf</code> together with <code>new</code> and references). That
+  only compiles as <b>C++</b>. On this page each program is either pure C (<code>.c</code>) or pure C++ (<code>.cpp</code>).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Before we start: what are data structures?</h2>
+<p>A program is a set of instructions that work on <b>data</b>. While the program runs, both the code and the data
+sit in main memory (RAM). <mark>A data structure is the way you arrange data in main memory so the program can use it
+efficiently.</mark> Arranging data on disk for long-term use is a <b>database</b>; arranging huge old data for analysis
+is a <b>data warehouse</b>. This course is only about data in main memory.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="CPU executes code in main memory which operates on data">
+    <rect x="20" y="50" width="110" height="70" rx="8" class="svg-box"/>
+    <text x="58" y="90" class="svg-ink mono">CPU</text>
+    <rect x="220" y="15" width="400" height="140" rx="8" class="svg-box"/>
+    <text x="235" y="35" class="svg-muted mono">Main memory (RAM)</text>
+    <rect x="240" y="50" width="160" height="90" rx="6" class="svg-box"/>
+    <text x="270" y="100" class="svg-ink mono">Program code</text>
+    <rect x="430" y="50" width="170" height="90" rx="6" class="svg-mark"/>
+    <text x="465" y="92" class="svg-ink mono">Data</text>
+    <text x="440" y="112" class="svg-muted mono">(organised = DS)</text>
+    <path d="M130 85 H220" class="svg-line"/><path d="M212 80 L220 85 L212 90" class="svg-line"/>
+    <path d="M400 95 H430" class="svg-line"/><path d="M422 90 L430 95 L422 100" class="svg-line"/>
+    <text x="140" y="75" class="svg-muted mono">executes</text>
+  </svg>
+  <figcaption>The CPU runs the code; the code works on the data. How the data is laid out in RAM is the data structure.</figcaption>
+</figure>
+
+<p>Topics of the course: arrays, matrices, linked lists, stacks, queues, trees, graphs, hashing, recursion, sorting.
+<b>Arrays, matrices and linked lists</b> are called <em>physical</em> data structures (they decide how data is stored
+in memory). Stacks, queues, trees, graphs, hash tables are <em>logical</em> data structures: rules about how data is used,
+built on top of an array or a linked list. Section 3 explains this in detail.</p>
+
+<div class="box tip"><span class="box-title">💡 How to study this course (Instructor's note)</span>
+  <p>Watch the whiteboard video first, then write the program yourself, then compare with his code. Do not copy-paste.
+  The course is written in C-style code with a few C++ features. You must be able to write every data structure
+  from scratch; libraries (STL) come only after you understand what is inside them.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="arrays">2. Arrays basics</h2>
+<p>An array is a collection of <b>similar</b> elements under one name, stored in <b>contiguous</b> memory.
+Each element is reached by its <b>index</b>, which starts at 0.</p>
+
+<pre data-lang="shell" class="code">
+int A[5];                  // declared, values are garbage (if local)
+int B[5] = {2, 4, 6, 8, 10};   // declared + initialised
+int C[5] = {2, 4};         // rest become 0  -> 2 4 0 0 0
+int D[5] = {0};            // all zero
+int E[]  = {2, 4, 6, 8, 10, 12};  // size taken from the list: 6
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Array A of 5 ints at addresses 200 to 216">
+    <text x="20" y="62" class="svg-ink mono">A</text>
+    <rect x="60" y="35" width="90" height="45" rx="4" class="svg-box"/><text x="98" y="63" class="svg-ink mono">2</text>
+    <rect x="150" y="35" width="90" height="45" rx="4" class="svg-box"/><text x="188" y="63" class="svg-ink mono">4</text>
+    <rect x="240" y="35" width="90" height="45" rx="4" class="svg-mark"/><text x="278" y="63" class="svg-ink mono">6</text>
+    <rect x="330" y="35" width="90" height="45" rx="4" class="svg-box"/><text x="368" y="63" class="svg-ink mono">8</text>
+    <rect x="420" y="35" width="90" height="45" rx="4" class="svg-box"/><text x="452" y="63" class="svg-ink mono">10</text>
+    <text x="85" y="25" class="svg-muted mono">0</text><text x="175" y="25" class="svg-muted mono">1</text>
+    <text x="265" y="25" class="svg-muted mono">2</text><text x="355" y="25" class="svg-muted mono">3</text><text x="445" y="25" class="svg-muted mono">4</text>
+    <text x="70" y="100" class="svg-muted mono">200</text><text x="160" y="100" class="svg-muted mono">204</text>
+    <text x="250" y="100" class="svg-muted mono">208</text><text x="340" y="100" class="svg-muted mono">212</text><text x="430" y="100" class="svg-muted mono">216</text>
+    <text x="60" y="128" class="svg-muted mono">address of A[i] = 200 + i × 4 (int = 4 bytes)</text>
+  </svg>
+  <figcaption>Five ints side by side. A[2] is at 200 + 2×4 = 208, found in one step. That is why indexing is O(1).</figcaption>
+</figure>
+
+<pre class="code" data-file="arrays.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[5] = {2, 4, 6, 8, 10};
+    int n = sizeof(A) / sizeof(A[0]);   /* number of elements */
+
+    printf("size of A = %zu bytes, n = %d\n", sizeof(A), n);
+    for (int i = 0; i &lt; n; i++)
+        printf("A[%d] = %d\n", i, A[i]);
+
+    /* A[i] is the same as *(A + i) and even i[A] */
+    printf("A[2]=%d  *(A+2)=%d  2[A]=%d\n", A[2], *(A + 2), 2[A]);
+    return 0;
+}
+</pre>
+<pre class="output">size of A = 20 bytes, n = 5
+A[0] = 2
+A[1] = 4
+A[2] = 6
+A[3] = 8
+A[4] = 10
+A[2]=6  *(A+2)=6  2[A]=6</pre>
+
+<p>In C++ you can also use the <b>for-each</b> loop the course shows: <code>for (int x : A) cout &lt;&lt; x;</code>.
+It works only where the compiler knows the array size (not on a pointer passed to a function).</p>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Reading <code>A[5]</code> in an array of size 5: index 5 is <b>out of bounds</b>. C does not check; you get garbage or a crash.</li>
+    <li>Uninitialised local arrays hold garbage, not zeros. Write <code>= {0}</code>.</li>
+    <li><code>sizeof(A)/sizeof(A[0])</code> works only in the function where <code>A</code> is declared as an array.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="structures">3. Structures</h2>
+<p>A structure groups <b>dissimilar</b> data items related to one thing under one name. Mr. Bari's examples:
+a rectangle (length, breadth), a complex number (real, imaginary), a student (roll, name, dept, address), a playing card
+(face, shape, colour). <mark>Defining a struct uses no memory; declaring a variable of it does.</mark></p>
+
+<pre class="code" data-file="rect.c">
+#include &lt;stdio.h&gt;
+
+struct Rectangle {
+    int length;
+    int breadth;
+};                       /* semicolon is required */
+
+int main(void) {
+    struct Rectangle r = {10, 5};      /* declare + initialise */
+    r.length = 15;                     /* dot operator to access members */
+    printf("Area = %d\n", r.length * r.breadth);
+    printf("sizeof(struct Rectangle) = %zu\n", sizeof(struct Rectangle));
+    return 0;
+}
+</pre>
+<pre class="output">Area = 75
+sizeof(struct Rectangle) = 8</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 120" role="img" aria-label="Rectangle r with length and breadth members">
+    <text x="20" y="62" class="svg-ink mono">r</text>
+    <rect x="60" y="35" width="130" height="45" rx="4" class="svg-box"/><text x="105" y="63" class="svg-ink mono">15</text>
+    <rect x="190" y="35" width="130" height="45" rx="4" class="svg-box"/><text x="245" y="63" class="svg-ink mono">5</text>
+    <text x="80" y="25" class="svg-muted mono">length</text><text x="215" y="25" class="svg-muted mono">breadth</text>
+    <text x="60" y="100" class="svg-muted mono">4 bytes + 4 bytes = 8 bytes, one after another</text>
+  </svg>
+  <figcaption>Members are stored next to each other in declaration order.</figcaption>
+</figure>
+
+<h3>Padding</h3>
+<p>The course example: <code>struct Card { int face; int shape; int color; }</code> takes 12 bytes. But a struct with
+a <code>char</code> and an <code>int</code> is usually <b>8</b> bytes, not 5. The compiler adds <b>padding</b> so each
+<code>int</code> starts at an address that is a multiple of 4 (faster to read). <code>sizeof</code> always tells the truth.</p>
+
+<pre class="code" data-file="cards.c">
+#include &lt;stdio.h&gt;
+
+struct Card {
+    int face;    /* 1..13 */
+    int shape;   /* 0 club, 1 spade, 2 diamond, 3 heart */
+    int color;   /* 0 black, 1 red */
+};
+
+struct Mixed { char c; int x; };
+
+int main(void) {
+    struct Card deck[52];                 /* array of structures */
+    int k = 0;
+    for (int s = 0; s &lt; 4; s++)
+        for (int f = 1; f &lt;= 13; f++) {
+            deck[k].face = f;
+            deck[k].shape = s;
+            deck[k].color = (s &lt;= 1) ? 0 : 1;
+            k++;
+        }
+    printf("deck[0]  : face %d shape %d color %d\n", deck[0].face, deck[0].shape, deck[0].color);
+    printf("deck[51] : face %d shape %d color %d\n", deck[51].face, deck[51].shape, deck[51].color);
+    printf("sizeof(struct Card) = %zu, sizeof(deck) = %zu\n", sizeof(struct Card), sizeof(deck));
+    printf("sizeof(struct Mixed) = %zu (1 + 3 padding + 4)\n", sizeof(struct Mixed));
+    return 0;
+}
+</pre>
+<pre class="output">deck[0]  : face 1 shape 0 color 0
+deck[51] : face 13 shape 3 color 1
+sizeof(struct Card) = 12, sizeof(deck) = 624
+sizeof(struct Mixed) = 8 (1 + 3 padding + 4)</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p><code>typedef struct Rectangle Rectangle;</code> (or <code>typedef struct { ... } Rectangle;</code>) lets C code write
+  <code>Rectangle r;</code> without the word <code>struct</code>. In C++ the word <code>struct</code> is never needed after
+  the definition. A C++ <code>struct</code> is the same as a <code>class</code> except members are <code>public</code> by default.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="pointers">4. Pointers</h2>
+<p>A pointer is an <b>address variable</b>: it stores the address of some data, not the data itself.
+Why we need them (Mr. Bari's three reasons):</p>
+<ol>
+  <li>To access <b>heap</b> memory. A program can use its stack directly, but heap memory has no name; only a pointer reaches it.</li>
+  <li>To access resources outside the program: files, keyboard, monitor, network (all through pointers/handles).</li>
+  <li>For parameter passing (call by address).</li>
+</ol>
+
+<pre data-lang="shell" class="code">
+int a = 10;
+int *p;        // declaration: p can hold the address of an int
+p = &amp;a;        // initialisation: & = "address of"
+printf("%d", *p);  // dereferencing: * = "value at" -> 10
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Pointer p at address 300 holds 200, the address of a which holds 10">
+    <rect x="60" y="40" width="110" height="50" rx="4" class="svg-box"/><text x="105" y="70" class="svg-ink mono">10</text>
+    <text x="60" y="30" class="svg-ink mono">a</text><text x="60" y="110" class="svg-muted mono">addr 200</text>
+    <rect x="380" y="40" width="110" height="50" rx="4" class="svg-mark"/><text x="418" y="70" class="svg-ink mono">200</text>
+    <text x="380" y="30" class="svg-ink mono">p</text><text x="380" y="110" class="svg-muted mono">addr 300</text>
+    <path d="M380 65 H172" class="svg-line"/><path d="M180 60 L172 65 L180 70" class="svg-line"/>
+    <text x="215" y="57" class="svg-muted mono">*p reaches a</text>
+  </svg>
+  <figcaption>p holds 200 (the address of a). <code>*p</code> follows the arrow and gives 10.</figcaption>
+</figure>
+
+<h3>Heap memory with a pointer</h3>
+<p>In C: <code>p = (int *)malloc(5 * sizeof(int));</code> and later <code>free(p);</code>.
+In C++: <code>p = new int[5];</code> and later <code>delete[] p;</code>. The pointer itself sits on the stack; the
+5 ints sit in the heap.</p>
+
+<pre class="code" data-file="heap.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *p = (int *)malloc(5 * sizeof(int));   /* 5 ints in the heap */
+    if (p == NULL) return 1;
+    for (int i = 0; i &lt; 5; i++)
+        p[i] = (i + 1) * 10;                   /* use it like an array */
+    for (int i = 0; i &lt; 5; i++)
+        printf("%d ", p[i]);
+    printf("\n");
+    free(p);                                   /* give it back */
+    p = NULL;
+    return 0;
+}
+</pre>
+<pre class="output">10 20 30 40 50</pre>
+
+<pre class="code" data-file="heap.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int *p = new int[5];          // C++ way
+    for (int i = 0; i &lt; 5; i++) p[i] = (i + 1) * 10;
+    for (int i = 0; i &lt; 5; i++) cout &lt;&lt; p[i] &lt;&lt; " ";
+    cout &lt;&lt; "\n";
+    delete[] p;                   // [] because it was an array
+    return 0;
+}
+</pre>
+<pre class="output">10 20 30 40 50</pre>
+
+<p><b>Size of a pointer:</b> every pointer (to <code>int</code>, <code>char</code>, <code>double</code>, a struct…) has the same
+size, because they all hold an address. On today's 64-bit Linux that is <b>8 bytes</b>. (The video says 2 or 4 bytes on
+older compilers.)</p>
+
+<pre class="code" data-file="ptrsize.c">
+#include &lt;stdio.h&gt;
+
+struct Rectangle { int length, breadth; };
+
+int main(void) {
+    int *p1; char *p2; float *p3; double *p4; struct Rectangle *p5;
+    printf("%zu %zu %zu %zu %zu\n", sizeof(p1), sizeof(p2), sizeof(p3), sizeof(p4), sizeof(p5));
+    return 0;
+}
+</pre>
+<pre class="output">8 8 8 8 8</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Using a pointer before it points somewhere (<code>int *p; *p = 5;</code>) → crash. Initialise to <code>NULL</code> / <code>nullptr</code>.</li>
+    <li>Forgetting <code>free</code>/<code>delete</code> → memory leak. Using memory after freeing → "dangling pointer".</li>
+    <li>Mixing: <code>malloc</code> pairs with <code>free</code>, <code>new</code> with <code>delete</code>, <code>new[]</code> with <code>delete[]</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="references">5. Reference in C++</h2>
+<p>A reference is <b>another name (alias)</b> for an existing variable. It is C++ only. It must be initialised when
+declared and can never be made to refer to something else.</p>
+
+<pre class="code" data-file="ref.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int a = 10;
+    int &amp;r = a;        // r is another name for a
+    r++;               // changes a
+    cout &lt;&lt; a &lt;&lt; " " &lt;&lt; r &lt;&lt; "\n";
+    int b = 30;
+    r = b;             // NOT re-binding: copies 30 into a
+    cout &lt;&lt; a &lt;&lt; " " &lt;&lt; r &lt;&lt; " " &lt;&lt; b &lt;&lt; "\n";
+    cout &lt;&lt; (&amp;a == &amp;r ? "same address" : "different") &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">11 11
+30 30 30
+same address</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="One memory box with two names a and r">
+    <rect x="200" y="35" width="120" height="50" rx="4" class="svg-mark"/><text x="248" y="66" class="svg-ink mono">11</text>
+    <text x="150" y="66" class="svg-ink mono">a, r</text>
+    <text x="200" y="102" class="svg-muted mono">addr 200 — one box, two names</text>
+  </svg>
+  <figcaption>A reference takes no new box for data: both names label the same memory.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="ptr-struct">6. Pointer to structure</h2>
+<p>With a pointer to a struct, use the <b>arrow</b> operator: <code>p-&gt;length</code> means <code>(*p).length</code>.
+The brackets are needed because <code>.</code> binds tighter than <code>*</code>.</p>
+
+<pre class="code" data-file="ptrstruct.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Rectangle { int length, breadth; };
+
+int main(void) {
+    struct Rectangle r = {10, 5};
+    struct Rectangle *p = &amp;r;              /* pointer to a stack struct */
+    p-&gt;length = 20;
+    printf("r: %d x %d\n", (*p).length, p-&gt;breadth);
+
+    struct Rectangle *q = (struct Rectangle *)malloc(sizeof(struct Rectangle));
+    q-&gt;length = 15;                         /* struct object in the heap */
+    q-&gt;breadth = 7;
+    printf("heap: %d x %d, area %d\n", q-&gt;length, q-&gt;breadth, q-&gt;length * q-&gt;breadth);
+    free(q);
+    return 0;
+}
+</pre>
+<pre class="output">r: 20 x 5
+heap: 15 x 7, area 105</pre>
+<p>C++ version of the heap object: <code>Rectangle *q = new Rectangle;</code> … <code>delete q;</code>.
+This "struct in the heap reached by a pointer" is exactly how every linked-list node is made later.</p>
+
+<!-- ============================================================ -->
+<h2 id="functions">7. Functions</h2>
+<p>A function is a named piece of code that does one task. Grouping code into functions is <b>modular</b> (procedural)
+programming. Words to know: <b>prototype</b> (declaration), <b>definition</b>, <b>call</b>; <b>formal</b> parameters (in the
+definition) vs <b>actual</b> parameters (in the call).</p>
+
+<pre class="code" data-file="add.c">
+#include &lt;stdio.h&gt;
+
+int add(int a, int b);          /* prototype; a, b are formal parameters */
+
+int main(void) {
+    int x = 10, y = 5, z;
+    z = add(x, y);              /* call; x, y are actual parameters */
+    printf("sum is %d\n", z);
+    return 0;
+}
+
+int add(int a, int b) {         /* definition */
+    int c = a + b;
+    return c;
+}
+</pre>
+<pre class="output">sum is 15</pre>
+
+<p>Each call gets its own <b>activation record</b> (stack frame) on the stack with its parameters and locals.
+When the function returns, the frame is removed. Section 3 draws this.</p>
+
+<!-- ============================================================ -->
+<h2 id="params">8. Parameter passing methods</h2>
+<p>Mr. Bari's standard example is <code>swap</code>. Three ways:</p>
+<table>
+  <tr><th>Method</th><th>Formal parameter</th><th>Call</th><th>Changes caller's variables?</th></tr>
+  <tr><td>Call by value</td><td><code>int a</code></td><td><code>swap(x, y)</code></td><td>No: a, b are copies</td></tr>
+  <tr><td>Call by address</td><td><code>int *a</code></td><td><code>swap(&amp;x, &amp;y)</code></td><td>Yes, through <code>*a</code></td></tr>
+  <tr><td>Call by reference (C++)</td><td><code>int &amp;a</code></td><td><code>swap(x, y)</code></td><td>Yes, a <em>is</em> x</td></tr>
+</table>
+
+<pre class="code" data-file="swap.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+void swapValue(int a, int b)   { int t = a; a = b; b = t; }
+void swapAddress(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+void swapRef(int &amp;a, int &amp;b)   { int t = a; a = b; b = t; }
+
+int main() {
+    int x = 10, y = 20;
+    swapValue(x, y);    cout &lt;&lt; "by value    : " &lt;&lt; x &lt;&lt; " " &lt;&lt; y &lt;&lt; "\n";
+    swapAddress(&amp;x, &amp;y); cout &lt;&lt; "by address  : " &lt;&lt; x &lt;&lt; " " &lt;&lt; y &lt;&lt; "\n";
+    swapRef(x, y);      cout &lt;&lt; "by reference: " &lt;&lt; x &lt;&lt; " " &lt;&lt; y &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">by value    : 10 20
+by address  : 20 10
+by reference: 10 20</pre>
+<p>(The last line swaps back, because the address version already swapped them.)</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 210" role="img" aria-label="Stack frames for call by value and call by address">
+    <text x="20" y="20" class="svg-ink mono">Call by value</text>
+    <rect x="20" y="35" width="270" height="60" rx="6" class="svg-box"/><text x="30" y="52" class="svg-muted mono">main</text>
+    <rect x="40" y="58" width="60" height="28" class="svg-box"/><text x="52" y="77" class="svg-ink mono">x 10</text>
+    <rect x="120" y="58" width="60" height="28" class="svg-box"/><text x="132" y="77" class="svg-ink mono">y 20</text>
+    <rect x="20" y="110" width="270" height="60" rx="6" class="svg-box"/><text x="30" y="127" class="svg-muted mono">swap (copies)</text>
+    <rect x="40" y="133" width="60" height="28" class="svg-mark"/><text x="52" y="152" class="svg-ink mono">a 20</text>
+    <rect x="120" y="133" width="60" height="28" class="svg-mark"/><text x="132" y="152" class="svg-ink mono">b 10</text>
+    <text x="20" y="195" class="svg-muted mono">copies swapped, x y untouched</text>
+    <text x="340" y="20" class="svg-ink mono">Call by address</text>
+    <rect x="340" y="35" width="280" height="60" rx="6" class="svg-box"/><text x="350" y="52" class="svg-muted mono">main</text>
+    <rect x="360" y="58" width="60" height="28" class="svg-mark"/><text x="372" y="77" class="svg-ink mono">x 20</text>
+    <rect x="440" y="58" width="60" height="28" class="svg-mark"/><text x="452" y="77" class="svg-ink mono">y 10</text>
+    <rect x="340" y="110" width="280" height="60" rx="6" class="svg-box"/><text x="350" y="127" class="svg-muted mono">swap (pointers)</text>
+    <rect x="360" y="133" width="60" height="28" class="svg-box"/><text x="372" y="152" class="svg-ink mono">a &amp;x</text>
+    <rect x="440" y="133" width="60" height="28" class="svg-box"/><text x="452" y="152" class="svg-ink mono">b &amp;y</text>
+    <path d="M390 133 V88" class="svg-line"/><path d="M470 133 V88" class="svg-line"/>
+    <text x="340" y="195" class="svg-muted mono">*a, *b write into main's x y</text>
+  </svg>
+  <figcaption>By value copies the numbers; by address copies the addresses, so the function can reach back into main's frame.</figcaption>
+</figure>
+
+<div class="viz" id="viz-swap">
+  <p class="viz-title">Try it: step through swap with each parameter passing method</p>
+  <div class="viz-controls">
+    <select id="sw-mode" aria-label="Method">
+      <option value="value">by value</option>
+      <option value="address">by address</option>
+      <option value="ref">by reference</option>
+    </select>
+    <button id="sw-step">Step</button><button id="sw-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="sw-stage"></div>
+  <div class="viz-log" id="sw-log"></div>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Reference parameters are often written as <code>const T &amp;</code> (e.g. <code>const vector&lt;int&gt; &amp;v</code>) to pass a
+  big object <b>without copying</b> and without letting the function change it. You will see this in every LeetCode C++
+  solution. <code>std::swap(x, y)</code> from <code>&lt;utility&gt;</code> does the swap for you.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="array-param">9. Array as parameter</h2>
+<p><mark>Arrays are always passed by address.</mark> <code>void fun(int A[], int n)</code> really receives a pointer
+<code>int *A</code>, so the function can change the caller's array, and it cannot know the size, so you pass <code>n</code>.
+A function can also <b>return</b> an array by creating it in the heap and returning the pointer.</p>
+
+<pre class="code" data-file="arrparam.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+void show(int A[], int n) {            /* A is really int *A */
+    for (int i = 0; i &lt; n; i++) printf("%d ", A[i]);
+    printf("\n");
+}
+
+void doubleAll(int *A, int n) {        /* same thing, pointer notation */
+    for (int i = 0; i &lt; n; i++) A[i] *= 2;
+}
+
+int *makeArray(int n) {                /* returns a heap array */
+    int *p = (int *)malloc(n * sizeof(int));
+    for (int i = 0; i &lt; n; i++) p[i] = i + 1;
+    return p;
+}
+
+int main(void) {
+    int A[5] = {2, 4, 6, 8, 10};
+    doubleAll(A, 5);
+    show(A, 5);                        /* caller's array changed */
+
+    int *B = makeArray(4);
+    show(B, 4);
+    free(B);
+    return 0;
+}
+</pre>
+<pre class="output">4 8 12 16 20
+1 2 3 4</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Never return the address of a <b>local</b> array (<code>int A[5]; return A;</code>). The frame is gone after the return,
+  so the pointer dangles. Return heap memory (and free it later), as above.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="struct-param">10. Structure as parameter</h2>
+<p>A structure can be passed in all three ways. <b>By value</b> copies the whole struct, <b>even an array inside it</b>
+(the only way to pass an array by value!). <b>By address</b> or <b>by reference</b> lets the function change the original.</p>
+
+<pre class="code" data-file="structparam.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+struct Rectangle { int length, breadth; };
+struct Test { int A[5]; int n; };
+
+int area(Rectangle r)          { r.length++; return r.length * r.breadth; } // copy
+void changeLength(Rectangle *p, int l) { p-&gt;length = l; }                   // address
+void doubleBreadth(Rectangle &amp;r) { r.breadth *= 2; }                       // reference
+
+void fun(Test t) { t.A[0] = 99; }   // array inside a struct is copied too
+
+int main() {
+    Rectangle r = {10, 5};
+    cout &lt;&lt; "area (copy) " &lt;&lt; area(r) &lt;&lt; ", r.length still " &lt;&lt; r.length &lt;&lt; "\n";
+    changeLength(&amp;r, 20);
+    doubleBreadth(r);
+    cout &lt;&lt; "r = " &lt;&lt; r.length &lt;&lt; " x " &lt;&lt; r.breadth &lt;&lt; "\n";
+
+    Test t = {{2, 4, 6, 8, 10}, 5};
+    fun(t);
+    cout &lt;&lt; "t.A[0] still " &lt;&lt; t.A[0] &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">area (copy) 55, r.length still 10
+r = 20 x 10
+t.A[0] still 2</pre>
+
+<p>Returning a struct pointer from a function that creates it in the heap is how the course builds objects in C:</p>
+<pre class="code" data-file="newrect.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Rectangle { int length, breadth; };
+
+struct Rectangle *createRect(int l, int b) {
+    struct Rectangle *p = (struct Rectangle *)malloc(sizeof(struct Rectangle));
+    p-&gt;length = l;
+    p-&gt;breadth = b;
+    return p;
+}
+
+int main(void) {
+    struct Rectangle *r = createRect(10, 5);
+    printf("%d x %d\n", r-&gt;length, r-&gt;breadth);
+    free(r);
+    return 0;
+}
+</pre>
+<pre class="output">10 x 5</pre>
+
+<!-- ============================================================ -->
+<h2 id="evolution">11. From monolithic to a C++ class (must watch)</h2>
+<p>The same rectangle program written four ways. This is the style of the whole course: <b>a struct for the data +
+functions that take a pointer to it</b> in C, and the <b>same thing as a class</b> in C++.</p>
+
+<h3>a) Monolithic: everything in main</h3>
+<pre class="code" data-file="mono.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int length = 10, breadth = 5;
+    int area = length * breadth;
+    int peri = 2 * (length + breadth);
+    printf("Area %d\nPerimeter %d\n", area, peri);
+    return 0;
+}
+</pre>
+<pre class="output">Area 50
+Perimeter 30</pre>
+
+<h3>b) Modular: one function per task</h3>
+<pre class="code" data-file="modular.c">
+#include &lt;stdio.h&gt;
+
+int area(int length, int breadth)      { return length * breadth; }
+int perimeter(int length, int breadth) { return 2 * (length + breadth); }
+
+int main(void) {
+    int length = 10, breadth = 5;
+    printf("Area %d\nPerimeter %d\n", area(length, breadth), perimeter(length, breadth));
+    return 0;
+}
+</pre>
+<pre class="output">Area 50
+Perimeter 30</pre>
+
+<h3>c) Structure + functions (the C style used in all later sections)</h3>
+<pre class="code" data-file="structfun.c">
+#include &lt;stdio.h&gt;
+
+struct Rectangle { int length, breadth; };
+
+void initialise(struct Rectangle *r, int l, int b) { r-&gt;length = l; r-&gt;breadth = b; }
+int area(struct Rectangle r)      { return r.length * r.breadth; }       /* only reads: by value */
+int perimeter(struct Rectangle r) { return 2 * (r.length + r.breadth); }
+void changeLength(struct Rectangle *r, int l) { r-&gt;length = l; }         /* modifies: by address */
+
+int main(void) {
+    struct Rectangle r;
+    initialise(&amp;r, 10, 5);
+    printf("Area %d\nPerimeter %d\n", area(r), perimeter(r));
+    changeLength(&amp;r, 20);
+    printf("New area %d\n", area(r));
+    return 0;
+}
+</pre>
+<pre class="output">Area 50
+Perimeter 30
+New area 100</pre>
+
+<h3>d) Object-oriented: a C++ class</h3>
+<p>Move the functions <b>inside</b> the struct, drop the struct parameter (the object is implied: <code>this</code>),
+make data <code>private</code> and functions <code>public</code>, and replace <code>initialise</code> with a <b>constructor</b>.</p>
+<pre class="code" data-file="rectclass.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Rectangle {
+private:
+    int length, breadth;
+public:
+    Rectangle() { length = breadth = 1; }                    // default constructor
+    Rectangle(int l, int b) { length = l; breadth = b; }     // parameterised constructor
+    int area() { return length * breadth; }                  // facilitator
+    int perimeter() { return 2 * (length + breadth); }
+    int getLength() { return length; }                       // accessor (getter)
+    void setLength(int l) { length = l; }                    // mutator (setter)
+    ~Rectangle() { cout &lt;&lt; "destructor\n"; }                 // destructor
+};
+
+int main() {
+    Rectangle r(10, 5);
+    cout &lt;&lt; "Area " &lt;&lt; r.area() &lt;&lt; "\nPerimeter " &lt;&lt; r.perimeter() &lt;&lt; "\n";
+    r.setLength(20);
+    cout &lt;&lt; "Length " &lt;&lt; r.getLength() &lt;&lt; ", area " &lt;&lt; r.area() &lt;&lt; "\n";
+    Rectangle d;
+    cout &lt;&lt; "Default area " &lt;&lt; d.area() &lt;&lt; "\n";
+    return 0;                        // d then r destroyed: two lines
+}
+</pre>
+<pre class="output">Area 50
+Perimeter 30
+Length 20, area 100
+Default area 1
+destructor
+destructor</pre>
+
+<table>
+  <tr><th>Kind of member function</th><th>Example</th><th>Job</th></tr>
+  <tr><td>Constructor</td><td><code>Rectangle(int l, int b)</code></td><td>Initialise an object when it is created</td></tr>
+  <tr><td>Mutator (setter)</td><td><code>setLength</code></td><td>Change a data member</td></tr>
+  <tr><td>Accessor (getter)</td><td><code>getLength</code></td><td>Read a data member</td></tr>
+  <tr><td>Facilitator</td><td><code>area</code>, <code>perimeter</code></td><td>Do the real work</td></tr>
+  <tr><td>Destructor</td><td><code>~Rectangle()</code></td><td>Clean up (free heap memory) when the object dies</td></tr>
+</table>
+
+<div class="box tip"><span class="box-title">💡 Write functions outside the class</span>
+  <p>The course often declares functions inside the class and defines them outside with the <b>scope resolution</b>
+  operator: <code>int Rectangle::area() { return length * breadth; }</code>. Same meaning, cleaner class.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="templates">12. Template classes</h2>
+<p>A template lets one class work for any data type. The course's example is an <code>Arithmetic</code> class that
+works for <code>int</code> and <code>float</code>. Write <code>template &lt;class T&gt;</code> before the class and before
+every member defined outside it.</p>
+
+<pre class="code" data-file="template.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+template &lt;class T&gt;
+class Arithmetic {
+private:
+    T a, b;
+public:
+    Arithmetic(T a, T b);
+    T add();
+    T sub();
+};
+
+template &lt;class T&gt;
+Arithmetic&lt;T&gt;::Arithmetic(T a, T b) { this-&gt;a = a; this-&gt;b = b; }  // this-&gt; separates member from parameter
+
+template &lt;class T&gt;
+T Arithmetic&lt;T&gt;::add() { return a + b; }
+
+template &lt;class T&gt;
+T Arithmetic&lt;T&gt;::sub() { return a - b; }
+
+int main() {
+    Arithmetic&lt;int&gt; ar(10, 5);
+    cout &lt;&lt; "int  : " &lt;&lt; ar.add() &lt;&lt; " " &lt;&lt; ar.sub() &lt;&lt; "\n";
+    Arithmetic&lt;float&gt; af(1.5f, 1.25f);
+    cout &lt;&lt; "float: " &lt;&lt; af.add() &lt;&lt; " " &lt;&lt; af.sub() &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">int  : 15 5
+float: 2.75 0.25</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>The whole C++ STL is templates: <code>vector&lt;int&gt;</code>, <code>stack&lt;char&gt;</code>, <code>map&lt;string,int&gt;</code>.
+  When you later see <code>vector&lt;T&gt;</code>, it is the same idea as <code>Arithmetic&lt;T&gt;</code>. Function templates
+  exist too: <code>template &lt;class T&gt; T maxOf(T a, T b) { return a &gt; b ? a : b; }</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Sum and max of an array through a function</h3>
+  <p>Write <code>void stats(int A[], int n, int *sum, int *max)</code> that returns two results through pointers.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+void stats(int A[], int n, int *sum, int *max) {
+    *sum = 0;
+    *max = A[0];
+    for (int i = 0; i &lt; n; i++) {
+        *sum += A[i];
+        if (A[i] &gt; *max) *max = A[i];
+    }
+}
+
+int main(void) {
+    int A[] = {7, 3, 12, 5, 9};
+    int s, m;
+    stats(A, 5, &amp;s, &amp;m);
+    printf("sum %d max %d\n", s, m);
+    return 0;
+}
+</pre>
+<pre class="output">sum 36 max 12</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Student structure in the heap</h3>
+  <p>Make <code>struct Student { int roll; char name[20]; float marks; }</code>, create 3 students in the heap with
+  <code>malloc</code>, and print the topper.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct Student { int roll; char name[20]; float marks; };
+
+int main(void) {
+    int n = 3;
+    struct Student *s = (struct Student *)malloc(n * sizeof(struct Student));
+    const char *names[] = {"Asha", "Ravi", "Meena"};
+    float marks[] = {81.5f, 92.0f, 77.25f};
+    for (int i = 0; i &lt; n; i++) {
+        s[i].roll = i + 1;
+        strcpy(s[i].name, names[i]);
+        s[i].marks = marks[i];
+    }
+    int top = 0;
+    for (int i = 1; i &lt; n; i++)
+        if (s[i].marks &gt; s[top].marks) top = i;
+    printf("Topper: %s (roll %d) %.2f\n", s[top].name, s[top].roll, s[top].marks);
+    free(s);
+    return 0;
+}
+</pre>
+<pre class="output">Topper: Ravi (roll 2) 92.00</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Template Pair class</h3>
+  <p>Write <code>template &lt;class T&gt; class Pair</code> with a constructor, <code>getMax()</code> and <code>swapThem()</code>.
+  Test with <code>int</code> and <code>char</code>.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+template &lt;class T&gt;
+class Pair {
+    T first, second;
+public:
+    Pair(T a, T b) : first(a), second(b) {}
+    T getMax() { return first &gt; second ? first : second; }
+    void swapThem() { T t = first; first = second; second = t; }
+    void show() { cout &lt;&lt; first &lt;&lt; " " &lt;&lt; second &lt;&lt; "\n"; }
+};
+
+int main() {
+    Pair&lt;int&gt; p(3, 8);
+    cout &lt;&lt; "max " &lt;&lt; p.getMax() &lt;&lt; "\n";
+    p.swapThem(); p.show();
+    Pair&lt;char&gt; c('x', 'b');
+    cout &lt;&lt; "max " &lt;&lt; c.getMax() &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">max 8
+8 3
+max x</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<p>Warm-ups that only need arrays, loops and functions:</p>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/running-sum-of-1d-array/">LeetCode 1480 · Running Sum of 1d Array</a></td><td class="diff-e">Easy</td><td>A[i] += A[i-1] in place</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/richest-customer-wealth/">LeetCode 1672 · Richest Customer Wealth</a></td><td class="diff-e">Easy</td><td>Row sums, keep max</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/concatenation-of-array/">LeetCode 1929 · Concatenation of Array</a></td><td class="diff-e">Easy</td><td>Allocate 2n, ans[i] = ans[i+n] = A[i]</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/shuffle-the-array/">LeetCode 1470 · Shuffle the Array</a></td><td class="diff-e">Easy</td><td>Index arithmetic: x at i, y at i+n</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/reverse-string/">LeetCode 344 · Reverse String</a></td><td class="diff-e">Easy</td><td>Two indices + swap by reference</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/max-consecutive-ones/">LeetCode 485 · Max Consecutive Ones</a></td><td class="diff-e">Easy</td><td>Running count, reset on 0</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">What is printed? <code>int A[5] = {2, 4};  printf("%d", A[3]);</code></p>
+  <ol class="opts"><li>Garbage</li><li data-correct>0</li><li>4</li><li>Compile error</li></ol>
+  <p class="why">When an initialiser list is shorter than the array, the remaining elements are set to 0.</p>
+</div>
+<div class="quiz">
+  <p class="q">How many bytes does a <code>double *</code> take on 64-bit Linux?</p>
+  <ol class="opts"><li>4</li><li data-correct>8</li><li>16</li><li>Same as the double it points to</li></ol>
+  <p class="why">All data pointers hold an address; on a 64-bit system an address is 8 bytes, whatever the type.</p>
+</div>
+<div class="quiz">
+  <p class="q">An array is passed to a function as <code>fun(A, n)</code>. How is it passed?</p>
+  <ol class="opts"><li>By value</li><li data-correct>By address</li><li>By reference</li><li>Depends on the compiler</li></ol>
+  <p class="why">An array name decays to a pointer to its first element, so arrays are always passed by address.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which way can an array be passed <b>by value</b>?</p>
+  <ol class="opts"><li>Write <code>int A[]</code></li><li>Use a reference</li><li data-correct>Put it inside a struct and pass the struct by value</li><li>Not possible at all</li></ol>
+  <p class="why">A struct passed by value is copied member by member, including an array member.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>struct Rectangle *p;</code> Which is the same as <code>p-&gt;length</code>?</p>
+  <ol class="opts"><li><code>*p.length</code></li><li data-correct><code>(*p).length</code></li><li><code>&amp;p.length</code></li><li><code>p.length</code></li></ol>
+  <p class="why"><code>.</code> has higher precedence than <code>*</code>, so brackets are needed: dereference first, then pick the member.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>int a = 5; int &amp;r = a; int b = 9; r = b;</code> What is <code>a</code>?</p>
+  <ol class="opts"><li>5</li><li data-correct>9</li><li>r now refers to b, a stays 5</li><li>Compile error</li></ol>
+  <p class="why">A reference cannot be re-bound. <code>r = b</code> copies 9 into a.</p>
+</div>
+<div class="quiz">
+  <p class="q">In call by value, the swap function swaps …</p>
+  <ol class="opts"><li>The actual parameters</li><li data-correct>Only its own copies (formal parameters)</li><li>Both</li><li>Nothing, it fails to compile</li></ol>
+  <p class="why">Formal parameters are new variables in the function's frame holding copies of the values.</p>
+</div>
+<div class="quiz">
+  <p class="q">Heap memory from <code>new int[10]</code> must be released with …</p>
+  <ol class="opts"><li><code>free(p)</code></li><li><code>delete p</code></li><li data-correct><code>delete[] p</code></li><li>Nothing, it is freed at the end of the function</li></ol>
+  <p class="why"><code>new[]</code> pairs with <code>delete[]</code>. Heap memory is never freed automatically when a function ends.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning / syntax</th></tr>
+    <tr><td>Array</td><td><code>int A[5] = {..};</code> contiguous, index from 0, access <span class="cx good">O(1)</span></td></tr>
+    <tr><td>Struct</td><td><code>struct R { int l, b; };</code> members together, <code>sizeof</code> may include padding</td></tr>
+    <tr><td>Pointer</td><td><code>int *p = &amp;a; *p</code> = value at; 8 bytes on 64-bit</td></tr>
+    <tr><td>Heap (C)</td><td><code>p = (int*)malloc(n*sizeof(int)); … free(p);</code></td></tr>
+    <tr><td>Heap (C++)</td><td><code>p = new int[n]; … delete[] p;</code></td></tr>
+    <tr><td>Reference</td><td><code>int &amp;r = a;</code> alias, must init, cannot re-bind</td></tr>
+    <tr><td>Pointer to struct</td><td><code>p-&gt;x</code> == <code>(*p).x</code></td></tr>
+    <tr><td>By value / address / reference</td><td><code>f(int a)</code> copy · <code>f(int *a)</code> + <code>&amp;x</code> · <code>f(int &amp;a)</code></td></tr>
+    <tr><td>Array parameter</td><td>always by address; pass <code>n</code> too; return heap arrays only</td></tr>
+    <tr><td>Class</td><td>private data + public functions, constructor, destructor, <code>Class::fn</code></td></tr>
+    <tr><td>Template</td><td><code>template &lt;class T&gt;</code> before class and each outside member</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const stage = document.getElementById('sw-stage'), log = document.getElementById('sw-log');
+  const modeSel = document.getElementById('sw-mode');
+  const steps = {
+    value: [
+      [{x: 10, y: 20}, null, 'main: x = 10, y = 20. Call swap(x, y).'],
+      [{x: 10, y: 20}, {a: 10, b: 20}, 'New frame: a, b are COPIES (10, 20).'],
+      [{x: 10, y: 20}, {a: 10, b: 20, t: 10}, 't = a  → t = 10'],
+      [{x: 10, y: 20}, {a: 20, b: 20, t: 10}, 'a = b  → a = 20 (only the copy)'],
+      [{x: 10, y: 20}, {a: 20, b: 10, t: 10}, 'b = t  → b = 10 (only the copy)'],
+      [{x: 10, y: 20}, null, 'Frame removed. x, y are still 10, 20 ✗ not swapped']
+    ],
+    address: [
+      [{x: 10, y: 20}, null, 'main: x = 10, y = 20. Call swap(&x, &y).'],
+      [{x: 10, y: 20}, {a: '&x', b: '&y'}, 'New frame: a, b hold ADDRESSES of x and y.'],
+      [{x: 10, y: 20}, {a: '&x', b: '&y', t: 10}, 't = *a → t = 10'],
+      [{x: 20, y: 20}, {a: '&x', b: '&y', t: 10}, '*a = *b → writes 20 into main\'s x'],
+      [{x: 20, y: 10}, {a: '&x', b: '&y', t: 10}, '*b = t → writes 10 into main\'s y'],
+      [{x: 20, y: 10}, null, 'Frame removed. x = 20, y = 10 ✓ swapped']
+    ],
+    ref: [
+      [{x: 10, y: 20}, null, 'main: x = 10, y = 20. Call swap(x, y) with int &a, int &b.'],
+      [{x: 10, y: 20}, {'a≡x': '—', 'b≡y': '—'}, 'a and b are just other names for x and y (no copies).'],
+      [{x: 10, y: 20}, {'a≡x': '—', 'b≡y': '—', t: 10}, 't = a → t = 10'],
+      [{x: 20, y: 20}, {'a≡x': '—', 'b≡y': '—', t: 10}, 'a = b → x becomes 20'],
+      [{x: 20, y: 10}, {'a≡x': '—', 'b≡y': '—', t: 10}, 'b = t → y becomes 10'],
+      [{x: 20, y: 10}, null, 'Done. x = 20, y = 10 ✓ swapped (the compiler treats it like by address)']
+    ]
+  };
+  let k = 0, prev = null;
+  const frame = (name, o, changed) => `<div style="margin:4px 0"><b>${name}</b> ` +
+    Object.entries(o).map(([key, v]) => `<div class="cell${changed && changed[key] !== undefined && changed[key] !== v ? ' hl' : ''}" title="${key}">${key}: ${v}</div>`).join('') + '</div>';
+  function draw() {
+    const s = steps[modeSel.value][k];
+    const p = prev || [{}, {}];
+    stage.innerHTML = frame('main', s[0], p[0]) + (s[1] ? frame('swap', s[1], p[1] || {}) : '<div style="margin:4px 0" class="cell dim">no swap frame</div>');
+    log.textContent = `step ${k + 1}/${steps[modeSel.value].length}: ${s[2]}`;
+    prev = s;
+  }
+  document.getElementById('sw-step').onclick = () => { if (k < steps[modeSel.value].length - 1) { k++; draw(); } };
+  document.getElementById('sw-reset').onclick = () => { k = 0; prev = null; draw(); };
+  modeSel.onchange = () => { k = 0; prev = null; draw(); };
+  draw();
+})();
+</script>
+</body>
+</html>
