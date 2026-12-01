@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Sparse matrix &amp; polynomial using linked list · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="11" data-root="..">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="svg-ink"/></marker></defs></svg>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 11 · Linear data structures · Course folder "12 - Sparse Matrix and Polynomial using Linked List"</p>
+<h1>Sparse matrix &amp; polynomial using linked list</h1>
+<p class="lead">In section 9 we stored sparse matrices and polynomials in arrays of triples / terms. Those arrays need their size up front.
+Here we redo both with linked lists: each non-zero element or term becomes a node, so the structure grows exactly as needed.
+This short section is a "student challenge" set: it is great practice for the pointer skills of the last section.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Sparse matrix as an <b>array of linked lists</b> (one list per row, nodes hold column and value)</li>
+    <li>Display the full matrix from that structure, and add two sparse matrices row by row</li>
+    <li>Polynomial as a linked list of (coeff, exp) nodes: create, display, evaluate</li>
+    <li>Add two polynomials with a merge-like walk</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The course program reads terms with <code>scanf</code>. In VS Code run it in the integrated terminal
+  (<kbd>Ctrl</kbd>+<kbd>`</kbd>): <code>gcc -Wall main.c -o main -lm &amp;&amp; ./main</code>. Note <code>-lm</code>: <code>pow()</code> from
+  <code>math.h</code> needs the maths library on Linux. The programs on this page use fixed arrays instead of input so you can run them at once.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sparse">1. Sparse matrix using linked lists</h2>
+<p>A <b>sparse matrix</b> has many zeros. Storing all m×n cells wastes space. In the array method we stored triples (row, col, value).
+In the linked method we make an <b>array of m pointers</b>, one per row. <code>A[i]</code> points to a linked list of the non-zero elements of row i.
+Each node stores <code>col</code>, <code>val</code> and <code>next</code>. The row number is not stored: it is the index in the array.</p>
+
+<p>Example 5×6 matrix (Bari's style):</p>
+<table>
+  <tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+  <tr><th>0</th><td>0</td><td>0</td><td>0</td><td>8</td><td>0</td><td>0</td></tr>
+  <tr><th>1</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>9</td></tr>
+  <tr><th>2</th><td>0</td><td>7</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+  <tr><th>3</th><td>5</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td></tr>
+  <tr><th>4</th><td>0</td><td>0</td><td>3</td><td>0</td><td>0</td><td>4</td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 560 260" role="img" aria-label="Array of 5 row pointers, each pointing to a list of column-value nodes">
+    <text x="20" y="18" class="svg-muted" font-size="12">A (array of row pointers)</text>
+    <g>
+      <rect x="40" y="30" width="40" height="40" class="svg-box"/><text x="14" y="55" class="svg-muted mono" font-size="12">0</text>
+      <rect x="40" y="70" width="40" height="40" class="svg-box"/><text x="14" y="95" class="svg-muted mono" font-size="12">1</text>
+      <rect x="40" y="110" width="40" height="40" class="svg-box"/><text x="14" y="135" class="svg-muted mono" font-size="12">2</text>
+      <rect x="40" y="150" width="40" height="40" class="svg-box"/><text x="14" y="175" class="svg-muted mono" font-size="12">3</text>
+      <rect x="40" y="190" width="40" height="40" class="svg-box"/><text x="14" y="215" class="svg-muted mono" font-size="12">4</text>
+    </g>
+    <text x="250" y="18" class="svg-muted" font-size="12">node = col | val | next</text>
+    <!-- row 0: (3,8) -->
+    <rect x="130" y="36" width="30" height="28" class="svg-mark"/><rect x="160" y="36" width="30" height="28" class="svg-box"/><rect x="190" y="36" width="26" height="28" class="svg-box"/>
+    <text x="140" y="55" class="svg-ink mono" font-size="13">3</text><text x="170" y="55" class="svg-ink mono" font-size="13">8</text><text x="198" y="55" class="svg-muted mono" font-size="12">/</text>
+    <path d="M60 50 H128" class="svg-line" marker-end="url(#ah)"/>
+    <!-- row 1: (5,9) -->
+    <rect x="130" y="76" width="30" height="28" class="svg-mark"/><rect x="160" y="76" width="30" height="28" class="svg-box"/><rect x="190" y="76" width="26" height="28" class="svg-box"/>
+    <text x="140" y="95" class="svg-ink mono" font-size="13">5</text><text x="170" y="95" class="svg-ink mono" font-size="13">9</text><text x="198" y="95" class="svg-muted mono" font-size="12">/</text>
+    <path d="M60 90 H128" class="svg-line" marker-end="url(#ah)"/>
+    <!-- row 2: (1,7) -->
+    <rect x="130" y="116" width="30" height="28" class="svg-mark"/><rect x="160" y="116" width="30" height="28" class="svg-box"/><rect x="190" y="116" width="26" height="28" class="svg-box"/>
+    <text x="140" y="135" class="svg-ink mono" font-size="13">1</text><text x="170" y="135" class="svg-ink mono" font-size="13">7</text><text x="198" y="135" class="svg-muted mono" font-size="12">/</text>
+    <path d="M60 130 H128" class="svg-line" marker-end="url(#ah)"/>
+    <!-- row 3: (0,5) (4,2) -->
+    <rect x="130" y="156" width="30" height="28" class="svg-mark"/><rect x="160" y="156" width="30" height="28" class="svg-box"/><rect x="190" y="156" width="26" height="28" class="svg-box"/>
+    <text x="140" y="175" class="svg-ink mono" font-size="13">0</text><text x="170" y="175" class="svg-ink mono" font-size="13">5</text>
+    <rect x="260" y="156" width="30" height="28" class="svg-mark"/><rect x="290" y="156" width="30" height="28" class="svg-box"/><rect x="320" y="156" width="26" height="28" class="svg-box"/>
+    <text x="270" y="175" class="svg-ink mono" font-size="13">4</text><text x="300" y="175" class="svg-ink mono" font-size="13">2</text><text x="328" y="175" class="svg-muted mono" font-size="12">/</text>
+    <path d="M60 170 H128" class="svg-line" marker-end="url(#ah)"/><path d="M203 170 H258" class="svg-line" marker-end="url(#ah)"/>
+    <!-- row 4: (2,3) (5,4) -->
+    <rect x="130" y="196" width="30" height="28" class="svg-mark"/><rect x="160" y="196" width="30" height="28" class="svg-box"/><rect x="190" y="196" width="26" height="28" class="svg-box"/>
+    <text x="140" y="215" class="svg-ink mono" font-size="13">2</text><text x="170" y="215" class="svg-ink mono" font-size="13">3</text>
+    <rect x="260" y="196" width="30" height="28" class="svg-mark"/><rect x="290" y="196" width="30" height="28" class="svg-box"/><rect x="320" y="196" width="26" height="28" class="svg-box"/>
+    <text x="270" y="215" class="svg-ink mono" font-size="13">5</text><text x="300" y="215" class="svg-ink mono" font-size="13">4</text><text x="328" y="215" class="svg-muted mono" font-size="12">/</text>
+    <path d="M60 210 H128" class="svg-line" marker-end="url(#ah)"/><path d="M203 210 H258" class="svg-line" marker-end="url(#ah)"/>
+    <text x="380" y="120" class="svg-muted" font-size="12">Nodes in each row</text>
+    <text x="380" y="136" class="svg-muted" font-size="12">are kept in column order.</text>
+    <text x="20" y="252" class="svg-muted" font-size="12">An empty row is just A[i] = NULL.</text>
+  </svg>
+  <figcaption>Row index comes from the array slot; each node only needs the column and the value.</figcaption>
+</figure>
+
+<pre data-file="sparse.c" class="code">
+struct Node {
+    int col;
+    int val;
+    struct Node *next;
+};
+struct Node *A[5];      // or: struct Node **A = malloc(m * sizeof(struct Node *));
+</pre>
+
+<h3>Displaying the full matrix</h3>
+<p>For each row <code>i</code>, walk <code>p = A[i]</code> along with a column counter <code>j</code> from 0 to n−1.
+If <code>p</code> is not NULL and <code>j == p-&gt;col</code>, print <code>p-&gt;val</code> and move p. Otherwise print 0.
+Every cell is printed once: <span class="cx">O(m·n)</span>. Space used by the structure is <span class="cx good">O(m + k)</span> for k non-zeros
+(array of m pointers + k nodes).</p>
+
+<h3>Adding two sparse matrices</h3>
+<p>Add row by row. Row i of the result = <b>merge</b> of row i of A and row i of B by column (like merging two sorted lists):
+smaller column is copied; equal columns are added (and dropped if the sum is 0). <span class="cx">O(m + k₁ + k₂)</span>.</p>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+#define M 5
+#define N 6
+
+struct Node { int col, val; struct Node *next; };
+
+// append (col, val) at the end of a row list, using a last pointer
+void append(struct Node **head, struct Node **last, int col, int val) {
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;col = col; t-&gt;val = val; t-&gt;next = NULL;
+    if (*head == NULL) *head = *last = t;
+    else { (*last)-&gt;next = t; *last = t; }
+}
+
+// build the array of lists from a normal 2D matrix
+void create(struct Node *A[], int D[M][N]) {
+    for (int i = 0; i &lt; M; i++) {
+        struct Node *last = NULL;
+        A[i] = NULL;
+        for (int j = 0; j &lt; N; j++)
+            if (D[i][j] != 0) append(&amp;A[i], &amp;last, j, D[i][j]);
+    }
+}
+
+void display(struct Node *A[]) {
+    for (int i = 0; i &lt; M; i++) {
+        struct Node *p = A[i];
+        for (int j = 0; j &lt; N; j++) {
+            if (p &amp;&amp; p-&gt;col == j) { printf("%3d", p-&gt;val); p = p-&gt;next; }
+            else printf("%3d", 0);
+        }
+        printf("\n");
+    }
+}
+
+void add(struct Node *A[], struct Node *B[], struct Node *C[]) {
+    for (int i = 0; i &lt; M; i++) {
+        struct Node *p = A[i], *q = B[i], *last = NULL;
+        C[i] = NULL;
+        while (p &amp;&amp; q) {
+            if (p-&gt;col &lt; q-&gt;col)      { append(&amp;C[i], &amp;last, p-&gt;col, p-&gt;val); p = p-&gt;next; }
+            else if (q-&gt;col &lt; p-&gt;col) { append(&amp;C[i], &amp;last, q-&gt;col, q-&gt;val); q = q-&gt;next; }
+            else {
+                if (p-&gt;val + q-&gt;val != 0) append(&amp;C[i], &amp;last, p-&gt;col, p-&gt;val + q-&gt;val);
+                p = p-&gt;next; q = q-&gt;next;
+            }
+        }
+        for (; p; p = p-&gt;next) append(&amp;C[i], &amp;last, p-&gt;col, p-&gt;val);
+        for (; q; q = q-&gt;next) append(&amp;C[i], &amp;last, q-&gt;col, q-&gt;val);
+    }
+}
+
+int main(void) {
+    int D1[M][N] = {{0,0,0,8,0,0}, {0,0,0,0,0,9}, {0,7,0,0,0,0}, {5,0,0,0,2,0}, {0,0,3,0,0,4}};
+    int D2[M][N] = {{0,1,0,2,0,0}, {0,0,0,0,0,-9}, {0,0,0,0,0,0}, {0,0,6,0,0,0}, {1,0,0,0,0,1}};
+    struct Node *A[M], *B[M], *C[M];
+    create(A, D1); create(B, D2);
+    add(A, B, C);
+    printf("A:\n"); display(A);
+    printf("A + B:\n"); display(C);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>A:
+  0  0  0  8  0  0
+  0  0  0  0  0  9
+  0  7  0  0  0  0
+  5  0  0  0  2  0
+  0  0  3  0  0  4
+A + B:
+  0  1  0 10  0  0
+  0  0  0  0  0  0
+  0  7  0  0  0  0
+  5  0  6  0  2  0
+  1  0  3  0  0  5</pre>
+
+<div class="box tip"><span class="box-title">💡 Array of triples vs array of lists</span>
+<p>Triples (section 9) are compact and fine when the matrix does not change. The linked form is better when elements are
+inserted or removed later: inserting into row i only touches row i's list, with no shifting of a big triple array.</p></div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+<p>Real libraries use <b>CSR</b> (compressed sparse row): three arrays <code>values</code>, <code>colIndex</code>, <code>rowStart</code>. It is the
+"array of lists" idea flattened into arrays for speed. The fully linked version where every node also has a <code>down</code> pointer
+(rows <b>and</b> columns linked) is called an <b>orthogonal list</b>.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="poly">2. Polynomial representation using a linked list</h2>
+<p>A polynomial like <code>p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7</code> is a list of <b>terms</b>. Each term has a coefficient and an exponent.
+Bari's node:</p>
+
+<pre data-file="poly.c" class="code">
+struct Node {
+    int coeff;
+    int exp;
+    struct Node *next;
+} *poly = NULL;
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 710 134" role="img" aria-label="p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7, one node per non-zero term, in decreasing order of exponent."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">3x⁵</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">2x⁴</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">5x²</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">2x¹</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">7x⁰</text></g><text x="607.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="116" class="svg-ink mono" font-size="13">poly</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
+  <figcaption>p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7, one node per non-zero term, in decreasing order of exponent.</figcaption>
+</figure>
+
+<p>Why a list? We need not know the number of terms in advance, and missing powers (x³ here) take no space.
+Keeping terms sorted by <b>decreasing exponent</b> makes display natural and addition a simple merge.</p>
+
+<h3>Create (course version, with input)</h3>
+<p>Read the number of terms, then each <code>coeff exp</code> pair, appending with a <code>last</code> pointer:</p>
+<pre data-file="create.c" class="code">
+void create() {
+    struct Node *t, *last = NULL;
+    int num;
+    printf("Enter number of terms: ");
+    scanf("%d", &amp;num);
+    printf("Enter each term with coeff and exp\n");
+    for (int i = 0; i &lt; num; i++) {
+        t = (struct Node *)malloc(sizeof(struct Node));
+        scanf("%d%d", &amp;t-&gt;coeff, &amp;t-&gt;exp);
+        t-&gt;next = NULL;
+        if (poly == NULL) poly = last = t;
+        else { last-&gt;next = t; last = t; }
+    }
+}
+</pre>
+
+<h3>Display and evaluate</h3>
+<p>Display walks the list printing <code>coeff x exp</code>. Evaluate for a given x: <code>sum += coeff * pow(x, exp)</code> for every node.
+That is <span class="cx">O(n)</span> nodes, each with a <code>pow</code> call.</p>
+
+<h3>Adding two polynomials</h3>
+<p>Both lists are sorted by decreasing exponent. Walk <code>p</code> on the first and <code>q</code> on the second, building a third list:</p>
+<ul>
+  <li><code>p-&gt;exp &gt; q-&gt;exp</code>: copy p's term, move p</li>
+  <li><code>p-&gt;exp &lt; q-&gt;exp</code>: copy q's term, move q</li>
+  <li>equal: add coefficients, copy one term with the sum (skip it if the sum is 0), move both</li>
+</ul>
+<p>Then copy whatever is left. This is the merge from section 10. Time <span class="cx">O(m + n)</span>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 590 402" role="img" aria-label="Adding: p and q point to the terms being compared. Exponents 4 = 4, so the result gets 2+3 = 5x⁴."><text x="8" y="12" class="svg-muted" font-size="13">first</text><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">3x⁵</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-mark"/><rect x="236" y="42" width="30" height="34" class="svg-mark"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">2x⁴</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">5x²</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">7x⁰</text></g><text x="487.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="202" y="116" class="svg-ink mono" font-size="13">p</text><path d="M208 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="8" y="146" class="svg-muted" font-size="13">second</text><g><rect x="70" y="176" width="46" height="34" class="svg-mark"/><rect x="116" y="176" width="30" height="34" class="svg-mark"/><text x="93.0" y="198" text-anchor="middle" class="svg-ink mono">3x⁴</text></g><path d="M131.0 193.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="176" width="46" height="34" class="svg-box"/><rect x="236" y="176" width="30" height="34" class="svg-box"/><text x="213.0" y="198" text-anchor="middle" class="svg-ink mono">4x²</text></g><path d="M251.0 193.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="176" width="46" height="34" class="svg-box"/><rect x="356" y="176" width="30" height="34" class="svg-box"/><text x="333.0" y="198" text-anchor="middle" class="svg-ink mono">1x¹</text></g><text x="367.0" y="198.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="250" class="svg-ink mono" font-size="13">q</text><path d="M88 237 V214" class="svg-line" marker-end="url(#ah)"/><text x="8" y="280" class="svg-muted" font-size="13">sum so far</text><g><rect x="70" y="310" width="46" height="34" class="svg-box"/><rect x="116" y="310" width="30" height="34" class="svg-box"/><text x="93.0" y="332" text-anchor="middle" class="svg-ink mono">3x⁵</text></g><path d="M131.0 327.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="310" width="46" height="34" class="svg-mark"/><rect x="236" y="310" width="30" height="34" class="svg-mark"/><text x="213.0" y="332" text-anchor="middle" class="svg-ink mono">5x⁴</text></g><text x="247.0" y="332.0" class="svg-muted mono" font-size="12">/</text><text x="202" y="384" class="svg-ink mono" font-size="13">last</text><path d="M208 371 V348" class="svg-line" marker-end="url(#ah)"/></svg>
+  <figcaption>Adding: p and q point to the terms being compared. Exponents 4 = 4, so the result gets 2+3 = 5x⁴.</figcaption>
+</figure>
+
+<div class="viz" id="viz-poly">
+  <p class="viz-title">Polynomial addition, step by step</p>
+  <div class="viz-controls">
+    <input id="vp-a" value="3x5 2x4 5x2 7x0" aria-label="First polynomial" style="width:12rem">
+    <input id="vp-b" value="3x4 -5x2 1x1" aria-label="Second polynomial" style="width:12rem">
+    <button id="vp-reset">Reset</button><button id="vp-step">Step</button><button id="vp-play">Play</button>
+  </div>
+  <div class="viz-stage" id="vp-stage" style="flex-direction:column;align-items:flex-start"></div>
+  <div class="viz-log" id="vp-log"></div>
+</div>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;math.h&gt;
+
+struct Node { int coeff, exp; struct Node *next; };
+
+void append(struct Node **head, struct Node **last, int c, int e) {
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;coeff = c; t-&gt;exp = e; t-&gt;next = NULL;
+    if (*head == NULL) *head = *last = t;
+    else { (*last)-&gt;next = t; *last = t; }
+}
+
+struct Node *create(int terms[][2], int n) {      // terms[i] = {coeff, exp}
+    struct Node *head = NULL, *last = NULL;
+    for (int i = 0; i &lt; n; i++) append(&amp;head, &amp;last, terms[i][0], terms[i][1]);
+    return head;
+}
+
+void Display(struct Node *p) {
+    while (p) {
+        printf("%dx^%d", p-&gt;coeff, p-&gt;exp);
+        p = p-&gt;next;
+        if (p) printf(" + ");
+    }
+    printf("\n");
+}
+
+long Eval(struct Node *p, int x) {
+    long val = 0;
+    while (p) {
+        val += p-&gt;coeff * (long)pow(x, p-&gt;exp);
+        p = p-&gt;next;
+    }
+    return val;
+}
+
+struct Node *Add(struct Node *p, struct Node *q) {
+    struct Node *head = NULL, *last = NULL;
+    while (p &amp;&amp; q) {
+        if (p-&gt;exp &gt; q-&gt;exp)      { append(&amp;head, &amp;last, p-&gt;coeff, p-&gt;exp); p = p-&gt;next; }
+        else if (p-&gt;exp &lt; q-&gt;exp) { append(&amp;head, &amp;last, q-&gt;coeff, q-&gt;exp); q = q-&gt;next; }
+        else {
+            int c = p-&gt;coeff + q-&gt;coeff;
+            if (c != 0) append(&amp;head, &amp;last, c, p-&gt;exp);
+            p = p-&gt;next; q = q-&gt;next;
+        }
+    }
+    for (; p; p = p-&gt;next) append(&amp;head, &amp;last, p-&gt;coeff, p-&gt;exp);
+    for (; q; q = q-&gt;next) append(&amp;head, &amp;last, q-&gt;coeff, q-&gt;exp);
+    return head;
+}
+
+int main(void) {
+    int a[][2] = {{3, 5}, {2, 4}, {5, 2}, {7, 0}};
+    int b[][2] = {{3, 4}, {-5, 2}, {1, 1}};
+    struct Node *P = create(a, 4), *Q = create(b, 3);
+    printf("P     = "); Display(P);
+    printf("Q     = "); Display(Q);
+    printf("P + Q = "); Display(Add(P, Q));
+    printf("P(1) = %ld, P(2) = %ld\n", Eval(P, 1), Eval(P, 2));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>P     = 3x^5 + 2x^4 + 5x^2 + 7x^0
+Q     = 3x^4 + -5x^2 + 1x^1
+P + Q = 3x^5 + 5x^4 + 1x^1 + 7x^0
+P(1) = 17, P(2) = 155</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+<ul>
+  <li>Forgetting <code>-lm</code>: "undefined reference to pow" at link time on Linux.</li>
+  <li><code>pow</code> returns a <code>double</code>. For big exponents the result may lose precision; for integer polynomials,
+  Horner's rule or a running power (<code>xp *= x</code>) is safer.</li>
+  <li>Adding without keeping both lists sorted by exponent: the merge then misses equal terms.</li>
+  <li>Keeping a term with coefficient 0 after adding (e.g. 5x² + (−5x²)). Skip it.</li>
+</ul></div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+<p><b>Horner's rule</b> evaluates a dense polynomial with n multiplications and no <code>pow</code>: 3x⁵+2x⁴+5x²+2x+7 = ((((3x+2)x+0)x+5)x+2)x+7.
+<b>Multiplication</b> of two polynomial lists: multiply every pair of terms (m·n products), then insert each product into a sorted result list,
+adding coefficients of equal exponents. In C++, a <code>std::map&lt;int,int, std::greater&lt;int&gt;&gt;</code> from exponent to coefficient does all of this bookkeeping for you.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Evaluate with a running power</h3>
+  <p>Rewrite <code>Eval</code> without <code>pow</code>. Hint: the list is sorted by decreasing exponent, so walk it once and compute <code>x^e</code> with a small loop, or use Horner's idea on the gaps.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+struct Node { int coeff, exp; struct Node *next; };
+
+long ipow(long x, int e) {
+    long r = 1;
+    while (e--) r *= x;
+    return r;
+}
+
+long Eval(struct Node *p, long x) {
+    long val = 0;
+    for (; p; p = p-&gt;next) val += p-&gt;coeff * ipow(x, p-&gt;exp);
+    return val;
+}
+
+int main(void) {
+    struct Node t4 = {7, 0, NULL}, t3 = {5, 2, &amp;t4}, t2 = {2, 4, &amp;t3}, t1 = {3, 5, &amp;t2};
+    printf("%ld %ld %ld\n", Eval(&amp;t1, 0), Eval(&amp;t1, 1), Eval(&amp;t1, 2));
+    return 0;
+}
+</pre>
+<pre class="output">7 17 155</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Multiply two polynomials</h3>
+  <p>Using a sorted insert that merges equal exponents, multiply (x + 1) by (x − 1), and (2x² + 3) by (x + 4).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+struct Node { int coeff, exp; Node *next; };
+
+Node *make(initializer_list&lt;pair&lt;int, int&gt;&gt; terms) {   // {coeff, exp}, decreasing exp
+    Node *head = nullptr, **tail = &amp;head;
+    for (auto [c, e] : terms) { *tail = new Node{c, e, nullptr}; tail = &amp;(*tail)-&gt;next; }
+    return head;
+}
+
+void addTerm(Node *&amp;head, int c, int e) {    // sorted insert, decreasing exp
+    Node **pp = &amp;head;
+    while (*pp &amp;&amp; (*pp)-&gt;exp &gt; e) pp = &amp;(*pp)-&gt;next;
+    if (*pp &amp;&amp; (*pp)-&gt;exp == e) {
+        (*pp)-&gt;coeff += c;
+        if ((*pp)-&gt;coeff == 0) { Node *d = *pp; *pp = d-&gt;next; delete d; }
+    } else {
+        *pp = new Node{c, e, *pp};
+    }
+}
+
+Node *multiply(Node *p, Node *q) {
+    Node *r = nullptr;
+    for (Node *a = p; a; a = a-&gt;next)
+        for (Node *b = q; b; b = b-&gt;next)
+            addTerm(r, a-&gt;coeff * b-&gt;coeff, a-&gt;exp + b-&gt;exp);
+    return r;
+}
+
+void show(Node *p) {
+    for (; p; p = p-&gt;next) cout &lt;&lt; p-&gt;coeff &lt;&lt; "x^" &lt;&lt; p-&gt;exp &lt;&lt; (p-&gt;next ? " + " : "\n");
+}
+
+int main() {
+    show(multiply(make({{1, 1}, {1, 0}}), make({{1, 1}, {-1, 0}})));
+    show(multiply(make({{2, 2}, {3, 0}}), make({{1, 1}, {4, 0}})));
+    return 0;
+}
+</pre>
+<pre class="output">1x^2 + -1x^0
+2x^3 + 8x^2 + 3x^1 + 12x^0</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Transpose a linked sparse matrix</h3>
+  <p>Given the array-of-lists form of an m×n matrix, build the n×m transpose. Walk rows in order and append (i, val) to list T[col]: since rows are visited in increasing order, every T list comes out sorted with no extra work.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node { int col, val; struct Node *next; };
+
+void append(struct Node **head, struct Node **last, int col, int val) {
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;col = col; t-&gt;val = val; t-&gt;next = NULL;
+    if (*head == NULL) *head = *last = t;
+    else { (*last)-&gt;next = t; *last = t; }
+}
+
+int main(void) {
+    enum { M = 2, N = 3 };
+    int D[M][N] = {{1, 0, 2}, {0, 3, 0}};
+    struct Node *A[M] = {NULL}, *T[N] = {NULL}, *lastT[N] = {NULL};
+    for (int i = 0; i &lt; M; i++) {
+        struct Node *last = NULL;
+        for (int j = 0; j &lt; N; j++) if (D[i][j]) append(&amp;A[i], &amp;last, j, D[i][j]);
+    }
+    for (int i = 0; i &lt; M; i++)
+        for (struct Node *p = A[i]; p; p = p-&gt;next)
+            append(&amp;T[p-&gt;col], &amp;lastT[p-&gt;col], i, p-&gt;val);
+    for (int i = 0; i &lt; N; i++) {
+        struct Node *p = T[i];
+        for (int j = 0; j &lt; M; j++) {
+            if (p &amp;&amp; p-&gt;col == j) { printf("%d ", p-&gt;val); p = p-&gt;next; }
+            else printf("0 ");
+        }
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output">1 0 
+0 3 
+2 0</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/merge-two-sorted-lists/">LeetCode 21 · Merge Two Sorted Lists</a></td><td class="diff-e">Easy</td><td>Same walk as polynomial addition</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/add-two-numbers/">LeetCode 2 · Add Two Numbers</a></td><td class="diff-m">Medium</td><td>Digits as list nodes; add with carry like adding terms</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sparse-matrix-multiplication/">LeetCode 311 · Sparse Matrix Multiplication</a></td><td class="diff-m">Medium</td><td>Skip zeros; keep only non-zeros per row</td></tr>
+  <tr><td><a href="https://www.geeksforgeeks.org/problems/polynomial-addition/1">GfG · Polynomial Addition</a></td><td class="diff-m">Medium</td><td>Exactly this section's Add on (pow, coeff) nodes</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/add-two-polynomials-represented-as-linked-lists/">LeetCode 1634 · Add Two Polynomials Represented as Linked Lists</a></td><td class="diff-m">Medium</td><td>Merge by power, drop zero sums</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">In the array-of-linked-lists sparse matrix, what does each node store?</p>
+  <ol class="opts"><li>row, col, val</li><li data-correct>col, val, next</li><li>row, val, next</li><li>only val</li></ol>
+  <p class="why">The row number is the index of the array slot that points to the list, so storing it again would waste space.</p>
+</div>
+<div class="quiz">
+  <p class="q">A 100×100 matrix has 30 non-zeros. How many nodes does the linked representation create?</p>
+  <ol class="opts"><li>100</li><li data-correct>30 (plus an array of 100 row pointers)</li><li>10000</li><li>130 nodes</li></ol>
+  <p class="why">One node per non-zero element; the row array is separate and holds pointers (NULL for empty rows).</p>
+</div>
+<div class="quiz">
+  <p class="q">Why keep polynomial terms sorted by decreasing exponent?</p>
+  <ol class="opts"><li>pow() needs it</li><li data-correct>Addition becomes a single merge pass, O(m + n)</li><li>To save memory</li><li>Display does not work otherwise</li></ol>
+  <p class="why">With both lists sorted, equal exponents meet at the same time during one walk, just like merging two sorted lists.</p>
+</div>
+<div class="quiz">
+  <p class="q">Adding 3x⁴ + 5x² and 2x⁴ − 5x² + 1 gives which list?</p>
+  <ol class="opts"><li>5x⁴ → 0x² → 1</li><li data-correct>5x⁴ → 1</li><li>5x⁴ → 10x² → 1</li><li>3x⁴ → 2x⁴ → 1</li></ol>
+  <p class="why">3x⁴ + 2x⁴ = 5x⁴; 5x² + (−5x²) = 0, and a zero term is not stored; the constant 1 is copied.</p>
+</div>
+<div class="quiz">
+  <p class="q">Displaying the full m×n matrix from the linked form costs…</p>
+  <ol class="opts"><li>O(k) for k non-zeros</li><li data-correct>O(m·n)</li><li>O(m + n)</li><li>O(log n)</li></ol>
+  <p class="why">Every one of the m·n cells is printed (zeros too). The walk over the lists adds only O(k), which is ≤ m·n.</p>
+</div>
+<div class="quiz">
+  <p class="q">On Linux, the course polynomial program fails to link with "undefined reference to pow". Fix?</p>
+  <ol class="opts"><li>Include stdlib.h</li><li data-correct>Add -lm to the gcc command</li><li>Use g++ only</li><li>Make pow a macro</li></ol>
+  <p class="why">pow lives in libm, which gcc does not link by default: <code>gcc main.c -o main -lm</code>.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>How</th><th>Cost</th></tr>
+    <tr><td>Sparse node</td><td><code>struct Node { int col, val; struct Node *next; }</code>; <code>A[m]</code> row heads</td><td>O(m + k) space</td></tr>
+    <tr><td>Display matrix</td><td>for each row, j = 0..n−1: print p-&gt;val if p-&gt;col == j, else 0</td><td>O(m·n)</td></tr>
+    <tr><td>Add matrices</td><td>merge row lists by column, add equal columns</td><td>O(m + k₁ + k₂)</td></tr>
+    <tr><td>Poly node</td><td><code>struct Node { int coeff, exp; struct Node *next; }</code></td><td>one node per term</td></tr>
+    <tr><td>Create</td><td>append with a last pointer</td><td>O(n)</td></tr>
+    <tr><td>Evaluate</td><td><code>sum += coeff * pow(x, exp)</code> (link with -lm)</td><td>O(n)</td></tr>
+    <tr><td>Add polys</td><td>merge by exponent: bigger first, equal → add, drop 0</td><td>O(m + n)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const st = document.getElementById('vp-stage'), lg = document.getElementById('vp-log');
+  const sup = (e) => String(e).split('').map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d] || d).join('');
+  const term = (t) => `${t[0]}x${sup(t[1])}`;
+  function parse(s) {
+    return s.trim().split(/\s+/).filter(Boolean).map((w) => {
+      const m = w.match(/^(-?\d+)x(\d+)$/);
+      return m ? [Number(m[1]), Number(m[2])] : null;
+    }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  }
+  let A, B, C, i, j, done, playing = false;
+  function row(label, L, at) {
+    return `<div style="display:flex;gap:6px;align-items:center"><span class="mono" style="width:4.5rem">${label}</span>` +
+      (L.length ? L.map((t, k) => `<div class="cell${k === at ? ' hl' : k < at ? ' dim' : ''}" style="min-width:3.6rem">${term(t)}</div>`).join('') : '<span class="mono">(empty)</span>') + '</div>';
+  }
+  function draw() {
+    st.innerHTML = row('first  p', A, i) + row('second q', B, j) +
+      `<div style="display:flex;gap:6px;align-items:center"><span class="mono" style="width:4.5rem">sum</span>` +
+      (C.length ? C.map((t) => `<div class="cell ok" style="min-width:3.6rem">${term(t)}</div>`).join('') : '<span class="mono">(empty)</span>') + '</div>';
+  }
+  function reset() {
+    A = parse(document.getElementById('vp-a').value); B = parse(document.getElementById('vp-b').value);
+    C = []; i = 0; j = 0; done = false; draw();
+    lg.textContent = 'Write terms like 3x5 (coeff x exp). Press Step.';
+  }
+  function step() {
+    if (done) return;
+    if (i < A.length && j < B.length) {
+      const p = A[i], q = B[j];
+      if (p[1] > q[1]) { C.push(p); i++; lg.textContent = `exp ${p[1]} > ${q[1]}: copy ${term(p)}, move p`; }
+      else if (p[1] < q[1]) { C.push(q); j++; lg.textContent = `exp ${p[1]} < ${q[1]}: copy ${term(q)}, move q`; }
+      else {
+        const c = p[0] + q[0]; i++; j++;
+        if (c !== 0) { C.push([c, p[1]]); lg.textContent = `equal exp ${p[1]}: ${p[0]} + ${q[0]} = ${c}, move both`; }
+        else lg.textContent = `equal exp ${p[1]}: ${p[0]} + ${q[0]} = 0, term dropped, move both`;
+      }
+    } else if (i < A.length) { C.push(A[i]); lg.textContent = `second list over: copy ${term(A[i])}`; i++; }
+    else if (j < B.length) { C.push(B[j]); lg.textContent = `first list over: copy ${term(B[j])}`; j++; }
+    else { done = true; lg.textContent = `Done: ${C.length ? C.map(term).join(' + ') : '0'}`; }
+    draw();
+  }
+  document.getElementById('vp-reset').onclick = reset;
+  document.getElementById('vp-step').onclick = step;
+  document.getElementById('vp-play').onclick = async () => {
+    if (playing) return; playing = true;
+    if (done) reset();
+    while (!done) { step(); await sleep(900); }
+    playing = false;
+  };
+  reset();
+})();
+</script>
+</body>
+</html>

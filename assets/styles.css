@@ -51,7 +51,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; border-radius: 2px; }
 
 /* ---------- layout ---------- */
-.layout { display: grid; grid-template-columns: var(--side-w) 1fr; min-height: 100vh; }
+.layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
 .sidebar {
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
   background: var(--surface); border-right: 1px solid var(--line);
