@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Arrays representations · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="5" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 5 · Foundations · Course folder "06 - Arrays Representations"</p>
+<h1>Arrays representations</h1>
+<p class="lead">How an array really sits in memory: in the stack or in the heap, how to "grow" one, three ways to build a 2D
+array, and the address formulas a compiler uses (row-major and column-major, for 2D, 3D and n-D arrays). These formulas
+are favourite GATE and interview questions, and they explain why loops in the wrong order are slow.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Declaring and initialising arrays, and what happens to missing values</li>
+    <li>Static arrays (stack, size fixed at compile time) vs dynamic arrays (heap, <code>malloc</code> / <code>new</code>)</li>
+    <li>Why an array cannot grow in place, and how to copy it into a bigger one</li>
+    <li>2D arrays three ways: normal, array of pointers, double pointer</li>
+    <li>Address formulas: <code>L0 + (i·n + j)·w</code> (row-major) and <code>L0 + (j·m + i)·w</code> (column-major), plus 3D/nD and Horner's rule</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor uses CodeBlocks and its watch window to look at arrays. In VS Code: save as <code>main.c</code>, build with
+  <code>gcc -g main.c -o main</code>, press <kbd>F5</kbd> and expand the array in the <b>VARIABLES</b> panel. For a pointer
+  <code>p</code> to a heap array, add a <b>WATCH</b> expression <code>*p@5</code> (gdb syntax) to see all 5 elements. In the
+  video an <code>int</code> is shown as 2 bytes for easy maths; on your 64-bit Linux it is <b>4 bytes</b> and a pointer is <b>8 bytes</b>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Introduction to arrays</h2>
+<p>An <b>array</b> is a collection of <mark>similar data elements grouped under one name</mark>. Bari calls it a "vector
+variable": a normal variable <code>int x = 10;</code> holds one value (a scalar); <code>int A[5];</code> holds five, side by
+side, and you pick one by its <b>index</b>: <code>A[0]</code> … <code>A[4]</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Array A of 5 ints stored contiguously from address 200">
+    <g font-size="15">
+      <rect x="110" y="30" width="80" height="44" rx="5" class="svg-box"/><text x="140" y="58" class="svg-ink mono">2</text>
+      <rect x="190" y="30" width="80" height="44" rx="5" class="svg-box"/><text x="220" y="58" class="svg-ink mono">4</text>
+      <rect x="270" y="30" width="80" height="44" rx="5" class="svg-mark"/><text x="300" y="58" class="svg-ink mono">6</text>
+      <rect x="350" y="30" width="80" height="44" rx="5" class="svg-box"/><text x="380" y="58" class="svg-ink mono">8</text>
+      <rect x="430" y="30" width="80" height="44" rx="5" class="svg-box"/><text x="455" y="58" class="svg-ink mono">10</text>
+      <text x="60" y="58" class="svg-ink mono">A</text>
+      <text x="130" y="22" class="svg-muted mono">0</text><text x="210" y="22" class="svg-muted mono">1</text><text x="290" y="22" class="svg-muted mono">2</text><text x="370" y="22" class="svg-muted mono">3</text><text x="450" y="22" class="svg-muted mono">4</text>
+      <text x="115" y="95" class="svg-muted mono">200</text><text x="195" y="95" class="svg-muted mono">202</text><text x="275" y="95" class="svg-muted mono">204</text><text x="355" y="95" class="svg-muted mono">206</text><text x="435" y="95" class="svg-muted mono">208</text>
+      <text x="110" y="122" class="svg-muted">indices above, addresses below (2-byte int as in the video): contiguous memory</text>
+    </g>
+  </svg>
+  <figcaption>All elements are in one continuous block. That is why <code>A[i]</code> can be found in <span class="cx good">O(1)</span> with a formula.</figcaption>
+</figure>
+
+<h2 id="declare">2. Declarations of arrays</h2>
+<pre class="code" data-file="declare.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[5];                       // garbage values (local, not initialised)
+    int B[5] = {2, 4, 6, 8, 10};    // all given
+    int C[5] = {2, 4};              // rest become 0
+    int D[5] = {0};                 // all 0
+    int E[] = {2, 4, 6, 8, 10, 12}; // size taken from the list: 6
+
+    A[0] = 1;                       // only A[0] is set; do not read A[1..4]
+    printf("A[0] = %d\n", A[0]);
+    printf("C: "); for (int i = 0; i &lt; 5; i++) printf("%d ", C[i]); printf("\n");
+    printf("D: "); for (int i = 0; i &lt; 5; i++) printf("%d ", D[i]); printf("\n");
+    printf("size of E = %zu bytes, %zu elements\n", sizeof(E), sizeof(E) / sizeof(E[0]));
+
+    // four ways to reach the same element
+    printf("%d %d %d %d\n", B[2], 2[B], *(B + 2), *(2 + B));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>A[0] = 1
+C: 2 4 0 0 0
+D: 0 0 0 0 0
+size of E = 24 bytes, 6 elements
+6 6 6 6</pre>
+<p><code>A[i]</code> is just <code>*(A + i)</code>, so <code>i[A]</code> also works (it is <code>*(i + A)</code>). Funny, but never
+write it in real code.</p>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p><code>int A[5];</code> inside a function has <b>garbage</b> values, not zeros. Only global/static arrays, or arrays with an
+  initialiser list (even <code>{0}</code>), are zero-filled. Also, C does not check bounds: <code>A[5]</code> on a size-5
+  array compiles and silently reads/writes someone else's memory.</p>
+</div>
+
+<h2 id="demo-declare">3. Demo: array declaration and addresses</h2>
+<p>The demo prints the address of each element to show that they are consecutive, 4 bytes apart on your machine:</p>
+<pre class="code" data-file="addresses.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[5] = {2, 4, 6, 8, 10};
+    for (int i = 0; i &lt; 5; i++)
+        printf("A[%d] = %2d at %p\n", i, A[i], (void *)&amp;A[i]);
+    return 0;
+}
+</pre>
+<pre class="output" data-random>A[0] =  2 at 0x7ffd5a3c1e30
+A[1] =  4 at 0x7ffd5a3c1e34
+A[2] =  6 at 0x7ffd5a3c1e38
+A[3] =  8 at 0x7ffd5a3c1e3c
+A[4] = 10 at 0x7ffd5a3c1e40</pre>
+<p>The addresses change every run (Linux randomises the stack), but the <b>difference of 4</b> stays.</p>
+
+<!-- ============================================================ -->
+<h2 id="static-dynamic">4. Static vs dynamic arrays</h2>
+<table>
+  <tr><th></th><th>Static array</th><th>Dynamic array</th></tr>
+  <tr><td>Code</td><td><code>int A[5];</code></td><td><code>int *p = malloc(5 * sizeof(int));</code> / <code>new int[5]</code></td></tr>
+  <tr><td>Lives in</td><td>Stack (inside the function's activation record)</td><td>Heap; only the pointer <code>p</code> is in the stack</td></tr>
+  <tr><td>Size decided</td><td>At compile time (C89) / when the line runs (C99 VLA)</td><td>At run time, any value</td></tr>
+  <tr><td>Freed</td><td>Automatically when the function ends</td><td>Only when you call <code>free(p)</code> / <code>delete[] p</code></td></tr>
+  <tr><td>Access</td><td><code>A[i]</code></td><td><code>p[i]</code> (exactly the same syntax)</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 640 190" role="img" aria-label="Static array in stack, dynamic array in heap pointed to by p">
+    <g font-size="14">
+      <text x="30" y="20" class="svg-ink">Stack (main's frame)</text>
+      <rect x="30" y="30" width="250" height="140" rx="6" class="svg-box"/>
+      <text x="45" y="60" class="svg-ink mono">A</text>
+      <rect x="70" y="42" width="40" height="28" class="svg-mark"/><rect x="110" y="42" width="40" height="28" class="svg-mark"/><rect x="150" y="42" width="40" height="28" class="svg-mark"/><rect x="190" y="42" width="40" height="28" class="svg-mark"/><rect x="230" y="42" width="40" height="28" class="svg-mark"/>
+      <text x="85" y="61" class="svg-ink mono">2</text><text x="125" y="61" class="svg-ink mono">4</text><text x="165" y="61" class="svg-ink mono">6</text><text x="205" y="61" class="svg-ink mono">8</text><text x="240" y="61" class="svg-ink mono">10</text>
+      <text x="45" y="120" class="svg-ink mono">p</text>
+      <rect x="70" y="100" width="90" height="30" rx="4" class="svg-mark"/><text x="82" y="120" class="svg-ink mono">500</text>
+      <path d="M160 115 L360 115" class="svg-line"/><path d="M350 109 L360 115 L350 121" class="svg-line"/>
+      <text x="370" y="20" class="svg-ink">Heap</text>
+      <rect x="360" y="30" width="260" height="140" rx="6" class="svg-box"/>
+      <rect x="370" y="100" width="48" height="30" class="svg-mark"/><rect x="418" y="100" width="48" height="30" class="svg-mark"/><rect x="466" y="100" width="48" height="30" class="svg-mark"/><rect x="514" y="100" width="48" height="30" class="svg-mark"/><rect x="562" y="100" width="48" height="30" class="svg-mark"/>
+      <text x="388" y="120" class="svg-ink mono">3</text><text x="436" y="120" class="svg-ink mono">5</text><text x="484" y="120" class="svg-ink mono">7</text><text x="532" y="120" class="svg-ink mono">9</text><text x="576" y="120" class="svg-ink mono">11</text>
+      <text x="370" y="155" class="svg-muted mono">address 500</text>
+      <text x="45" y="160" class="svg-muted">A is directly here</text>
+    </g>
+  </svg>
+  <figcaption>A program can reach the heap only through a pointer. Forgetting <code>free</code> leaks memory.</figcaption>
+</figure>
+
+<h2 id="demo-static-dynamic">5. Demo: static vs dynamic array</h2>
+<pre class="code" data-file="static_dynamic.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int A[5] = {2, 4, 6, 8, 10};             // stack
+    int *p = (int *)malloc(5 * sizeof(int)); // heap
+    p[0] = 3; p[1] = 5; p[2] = 7; p[3] = 9; p[4] = 11;
+
+    for (int i = 0; i &lt; 5; i++) printf("%d ", A[i]);
+    printf("\n");
+    for (int i = 0; i &lt; 5; i++) printf("%d ", p[i]);
+    printf("\n");
+
+    printf("sizeof(A) = %zu, sizeof(p) = %zu\n", sizeof(A), sizeof(p));
+    free(p);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2 4 6 8 10
+3 5 7 9 11
+sizeof(A) = 20, sizeof(p) = 8</pre>
+<p><mark><code>sizeof</code> on an array gives the whole array; on a pointer it gives only the pointer (8 bytes).</mark>
+So you must remember the size of a dynamic array yourself.</p>
+<p>The C++ way:</p>
+<pre class="code" data-file="static_dynamic.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n = 5;                    // size known only at run time
+    int *p = new int[n];
+    for (int i = 0; i &lt; n; i++) p[i] = 2 * i + 3;
+    for (int i = 0; i &lt; n; i++) cout &lt;&lt; p[i] &lt;&lt; " ";
+    cout &lt;&lt; endl;
+    delete[] p;                   // [] because it is an array
+    return 0;
+}
+</pre>
+<pre class="output" data-open>3 5 7 9 11</pre>
+
+<!-- ============================================================ -->
+<h2 id="increase">6. How to increase array size</h2>
+<p>An array cannot grow in place: the memory just after it may belong to something else. Bari's method:</p>
+<ol>
+  <li>Make a bigger array <code>q</code> in the heap.</li>
+  <li>Copy all elements from <code>p</code> to <code>q</code>.</li>
+  <li><code>free(p)</code>, then <code>p = q</code>, then <code>q = NULL</code>.</li>
+</ol>
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Copying a 5 element array into a 10 element array">
+    <g font-size="14">
+      <text x="20" y="40" class="svg-ink mono">p</text>
+      <rect x="45" y="20" width="200" height="30" rx="4" class="svg-box"/>
+      <text x="55" y="40" class="svg-ink mono">3  5  7  9  11</text>
+      <text x="260" y="40" class="svg-muted">old (5) → free it</text>
+      <path d="M140 52 L140 98" class="svg-line"/><path d="M134 88 L140 98 L146 88" class="svg-line"/>
+      <text x="150" y="80" class="svg-muted">copy O(n)</text>
+      <text x="20" y="125" class="svg-ink mono">q</text>
+      <rect x="45" y="105" width="400" height="30" rx="4" class="svg-mark"/>
+      <text x="55" y="125" class="svg-ink mono">3  5  7  9  11  _  _  _  _  _</text>
+      <text x="45" y="160" class="svg-muted">new (10): then p = q; q = NULL;</text>
+    </g>
+  </svg>
+  <figcaption>"Increasing" size always means allocate + copy, which costs O(n).</figcaption>
+</figure>
+<h2 id="demo-increase">7. Demo: increasing array size</h2>
+<pre class="code" data-file="grow.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *p, *q;
+    p = (int *)malloc(5 * sizeof(int));
+    p[0] = 3; p[1] = 5; p[2] = 7; p[3] = 9; p[4] = 11;
+
+    q = (int *)malloc(10 * sizeof(int));  // 1. bigger array
+    for (int i = 0; i &lt; 5; i++)           // 2. copy
+        q[i] = p[i];
+    free(p);                              // 3. release old memory
+    p = q;                                //    p now points to the big one
+    q = NULL;
+
+    p[5] = 13;                            // room for more
+    for (int i = 0; i &lt; 6; i++) printf("%d ", p[i]);
+    printf("\n");
+    free(p);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>3 5 7 9 11 13</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p><code>realloc(p, 10 * sizeof(int))</code> does all three steps for you (and sometimes grows in place). In C++ use
+  <code>std::vector</code>: <code>push_back</code> doubles the capacity when full, so the copying cost averages out to
+  <span class="cx good">O(1)</span> amortised per insert. Interviewers love asking "how does vector grow?" — this is the answer.</p>
+</div>
+<pre class="code" data-file="vector_grow.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; v;
+    size_t lastCap = 0;
+    for (int i = 0; i &lt; 20; i++) {
+        v.push_back(i);
+        if (v.capacity() != lastCap) {
+            lastCap = v.capacity();
+            cout &lt;&lt; "size " &lt;&lt; v.size() &lt;&lt; " -&gt; capacity " &lt;&lt; lastCap &lt;&lt; "\n";
+        }
+    }
+    return 0;
+}
+</pre>
+<pre class="output">size 1 -&gt; capacity 1
+size 2 -&gt; capacity 2
+size 3 -&gt; capacity 4
+size 5 -&gt; capacity 8
+size 9 -&gt; capacity 16
+size 17 -&gt; capacity 32</pre>
+
+<!-- ============================================================ -->
+<h2 id="twod">8. 2D arrays: three ways</h2>
+<p>A matrix of 3 rows × 4 columns can be made in three ways:</p>
+<table>
+  <tr><th>Way</th><th>Code</th><th>Where the memory is</th></tr>
+  <tr><td>1. Normal</td><td><code>int A[3][4];</code></td><td>All 12 ints in the stack, one block</td></tr>
+  <tr><td>2. Array of pointers</td><td><code>int *B[3];</code> + 3 × <code>malloc(4 ints)</code></td><td>3 pointers in the stack, rows in the heap</td></tr>
+  <tr><td>3. Double pointer</td><td><code>int **C;</code> + <code>malloc(3 pointers)</code> + 3 rows</td><td>Only C in the stack; everything else in the heap</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Three ways of 2D arrays in memory">
+    <g font-size="13">
+      <text x="20" y="18" class="svg-ink">1. int A[3][4]</text>
+      <rect x="20" y="28" width="150" height="25" class="svg-box"/><rect x="20" y="53" width="150" height="25" class="svg-box"/><rect x="20" y="78" width="150" height="25" class="svg-box"/>
+      <text x="30" y="46" class="svg-ink mono">1 2 3 4</text><text x="30" y="71" class="svg-ink mono">2 4 6 8</text><text x="30" y="96" class="svg-ink mono">1 3 5 7</text>
+      <text x="20" y="125" class="svg-muted">stack, one block</text>
+
+      <text x="210" y="18" class="svg-ink">2. int *B[3]</text>
+      <rect x="210" y="28" width="40" height="25" class="svg-mark"/><rect x="210" y="53" width="40" height="25" class="svg-mark"/><rect x="210" y="78" width="40" height="25" class="svg-mark"/>
+      <path d="M250 40 L300 40" class="svg-line"/><path d="M250 65 L300 65" class="svg-line"/><path d="M250 90 L300 90" class="svg-line"/>
+      <rect x="300" y="28" width="100" height="22" class="svg-box"/><rect x="300" y="55" width="100" height="22" class="svg-box"/><rect x="300" y="82" width="100" height="22" class="svg-box"/>
+      <text x="210" y="125" class="svg-muted">pointers: stack · rows: heap</text>
+
+      <text x="440" y="18" class="svg-ink">3. int **C</text>
+      <rect x="440" y="28" width="40" height="25" class="svg-mark"/>
+      <path d="M460 53 L460 140" class="svg-line"/>
+      <rect x="440" y="140" width="40" height="25" class="svg-box"/><rect x="440" y="165" width="40" height="25" class="svg-box"/><rect x="440" y="190" width="40" height="25" class="svg-box"/>
+      <path d="M480 152 L520 152" class="svg-line"/><path d="M480 177 L520 177" class="svg-line"/><path d="M480 202 L520 202" class="svg-line"/>
+      <rect x="520" y="141" width="100" height="22" class="svg-box"/><rect x="520" y="166" width="100" height="22" class="svg-box"/><rect x="520" y="191" width="100" height="22" class="svg-box"/>
+      <text x="440" y="125" class="svg-muted">C: stack · rest: heap</text>
+      <text x="20" y="160" class="svg-muted">In all three you write A[i][j], B[i][j], C[i][j].</text>
+      <text x="20" y="182" class="svg-muted">Ways 2 and 3: rows are separate blocks, may be</text>
+      <text x="20" y="204" class="svg-muted">anywhere and may even have different lengths.</text>
+    </g>
+  </svg>
+  <figcaption>Only way 1 is a single contiguous block where the compiler's row-major formula applies to the whole matrix.</figcaption>
+</figure>
+
+<h2 id="demo-2d">9. Demo: 2D array</h2>
+<pre class="code" data-file="twod.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    // 1. normal 2D array (stack)
+    int A[3][4] = {{1, 2, 3, 4}, {2, 4, 6, 8}, {1, 3, 5, 7}};
+
+    // 2. array of pointers (pointers in stack, rows in heap)
+    int *B[3];
+    for (int i = 0; i &lt; 3; i++) B[i] = (int *)malloc(4 * sizeof(int));
+
+    // 3. double pointer (everything in heap)
+    int **C = (int **)malloc(3 * sizeof(int *));
+    for (int i = 0; i &lt; 3; i++) C[i] = (int *)malloc(4 * sizeof(int));
+
+    for (int i = 0; i &lt; 3; i++)
+        for (int j = 0; j &lt; 4; j++) {
+            B[i][j] = A[i][j] * 10;
+            C[i][j] = A[i][j] * 100;
+        }
+
+    for (int i = 0; i &lt; 3; i++) {
+        for (int j = 0; j &lt; 4; j++) printf("%d ", A[i][j]);
+        printf("| ");
+        for (int j = 0; j &lt; 4; j++) printf("%d ", B[i][j]);
+        printf("| ");
+        for (int j = 0; j &lt; 4; j++) printf("%d ", C[i][j]);
+        printf("\n");
+    }
+
+    for (int i = 0; i &lt; 3; i++) { free(B[i]); free(C[i]); }
+    free(C);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 2 3 4 | 10 20 30 40 | 100 200 300 400
+2 4 6 8 | 20 40 60 80 | 200 400 600 800
+1 3 5 7 | 10 30 50 70 | 100 300 500 700</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>The video's original demo prints <code>C[i][j]</code> right after <code>malloc</code>, which shows garbage: <code>malloc</code>
+  does not zero memory. Use <code>calloc(4, sizeof(int))</code> if you need zeros. And free in reverse order: rows first,
+  then the array of row pointers.</p>
+</div>
+<p>The same in C++ with <code>new</code>:</p>
+<pre class="code" data-file="twod.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int m = 3, n = 4;
+    int **C = new int*[m];
+    for (int i = 0; i &lt; m; i++) C[i] = new int[n];
+
+    for (int i = 0; i &lt; m; i++)
+        for (int j = 0; j &lt; n; j++) C[i][j] = i * n + j;
+
+    for (int i = 0; i &lt; m; i++) {
+        for (int j = 0; j &lt; n; j++) cout &lt;&lt; C[i][j] &lt;&lt; "\t";
+        cout &lt;&lt; "\n";
+    }
+
+    for (int i = 0; i &lt; m; i++) delete[] C[i];
+    delete[] C;
+    return 0;
+}
+</pre>
+<pre class="output" data-open>0	1	2	3
+4	5	6	7
+8	9	10	11</pre>
+
+<!-- ============================================================ -->
+<h2 id="compiler">10. Array representation by the compiler</h2>
+<p>When you write <code>A[3] = 10;</code> the compiler cannot put a fixed address in the machine code, because the array's
+base address <code>L0</code> is known only at run time (the frame is created when the function is called). So it writes a
+<b>formula</b>:</p>
+<pre class="code" data-lang="shell">
+Addr(A[i]) = L0 + i * w          // w = size of one element (int: 4 on your PC, 2 in the video)
+
+int A[5]; L0 = 200, w = 2
+Addr(A[3]) = 200 + 3 * 2 = 206
+</pre>
+<p>If indices started at 1, the formula would be <code>L0 + (i − 1)·w</code>: one extra subtraction for <i>every</i> access
+in the program. <mark>That is why C/C++ arrays start at index 0.</mark></p>
+
+<h2 id="row-major">11. Row-major formula for 2D arrays</h2>
+<p>Memory is one long line, so a 2D array <code>A[m][n]</code> must be flattened. <b>Row-major</b> (used by C/C++): store row 0
+completely, then row 1, then row 2. To reach <code>A[i][j]</code> you skip <code>i</code> full rows (each has <code>n</code>
+elements) and then <code>j</code> elements.</p>
+<pre class="code" data-lang="shell">
+Addr(A[i][j]) = L0 + (i * n + j) * w            // 0-based (C)
+Addr(A[i][j]) = L0 + ((i-1) * n + (j-1)) * w    // 1-based (math books, GATE)
+
+int A[3][4], L0 = 200, w = 2
+Addr(A[1][2]) = 200 + (1*4 + 2) * 2 = 212
+</pre>
+<figure class="diagram">
+  <svg viewBox="0 0 640 175" role="img" aria-label="Row major layout of a 3 by 4 array">
+    <g font-size="12">
+      <g class="mono">
+      <rect x="20" y="30" width="48" height="28" class="svg-box"/><rect x="68" y="30" width="48" height="28" class="svg-box"/><rect x="116" y="30" width="48" height="28" class="svg-box"/><rect x="164" y="30" width="48" height="28" class="svg-box"/>
+      <rect x="212" y="30" width="48" height="28" class="svg-box"/><rect x="260" y="30" width="48" height="28" class="svg-box"/><rect x="308" y="30" width="48" height="28" class="svg-mark"/><rect x="356" y="30" width="48" height="28" class="svg-box"/>
+      <rect x="404" y="30" width="48" height="28" class="svg-box"/><rect x="452" y="30" width="48" height="28" class="svg-box"/><rect x="500" y="30" width="48" height="28" class="svg-box"/><rect x="548" y="30" width="48" height="28" class="svg-box"/>
+      <text x="30" y="49" class="svg-ink">a00</text><text x="78" y="49" class="svg-ink">a01</text><text x="126" y="49" class="svg-ink">a02</text><text x="174" y="49" class="svg-ink">a03</text>
+      <text x="222" y="49" class="svg-ink">a10</text><text x="270" y="49" class="svg-ink">a11</text><text x="318" y="49" class="svg-ink">a12</text><text x="366" y="49" class="svg-ink">a13</text>
+      <text x="414" y="49" class="svg-ink">a20</text><text x="462" y="49" class="svg-ink">a21</text><text x="510" y="49" class="svg-ink">a22</text><text x="558" y="49" class="svg-ink">a23</text>
+      <text x="30" y="76" class="svg-muted">200</text><text x="78" y="76" class="svg-muted">202</text><text x="126" y="76" class="svg-muted">204</text><text x="174" y="76" class="svg-muted">206</text>
+      <text x="222" y="76" class="svg-muted">208</text><text x="270" y="76" class="svg-muted">210</text><text x="318" y="76" class="svg-muted">212</text><text x="366" y="76" class="svg-muted">214</text>
+      <text x="414" y="76" class="svg-muted">216</text><text x="462" y="76" class="svg-muted">218</text><text x="510" y="76" class="svg-muted">220</text><text x="558" y="76" class="svg-muted">222</text>
+      </g>
+      <text x="70" y="22" class="svg-muted">row 0</text><text x="262" y="22" class="svg-muted">row 1</text><text x="454" y="22" class="svg-muted">row 2</text>
+      <path d="M20 100 H212" class="svg-line"/><text x="70" y="118" class="svg-muted">skip i·n = 4 elements</text>
+      <path d="M212 100 H308" class="svg-line"/><text x="215" y="118" class="svg-muted">then j = 2</text>
+      <text x="20" y="150" class="svg-ink">A[1][2] → offset 1·4 + 2 = 6 → 200 + 6·2 = 212</text>
+    </g>
+  </svg>
+  <figcaption>Row-major: rows one after another. <code>A[i][j]</code> needs 2 multiplications and 2 additions.</figcaption>
+</figure>
+<p>Prove it on your machine: compute the offset with the formula and compare it with the real address difference.</p>
+<pre class="code" data-file="rowmajor.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int A[3][4];
+    int n = 4, w = sizeof(int);
+    char *L0 = (char *)&amp;A[0][0];
+    for (int i = 0; i &lt; 3; i++)
+        for (int j = 0; j &lt; 4; j += 3) {
+            long real = (char *)&amp;A[i][j] - L0;      // bytes from the start
+            long formula = (long)(i * n + j) * w;
+            printf("A[%d][%d]: real %2ld, formula %2ld %s\n", i, j, real, formula,
+                   real == formula ? "OK" : "WRONG");
+        }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>A[0][0]: real  0, formula  0 OK
+A[0][3]: real 12, formula 12 OK
+A[1][0]: real 16, formula 16 OK
+A[1][3]: real 28, formula 28 OK
+A[2][0]: real 32, formula 32 OK
+A[2][3]: real 44, formula 44 OK</pre>
+
+<h2 id="col-major">12. Column-major formula for 2D arrays</h2>
+<p><b>Column-major</b> (used by Fortran, MATLAB, R, Julia): store column 0 completely, then column 1, … To reach
+<code>A[i][j]</code> skip <code>j</code> full columns (each has <code>m</code> elements) then <code>i</code> elements.</p>
+<pre class="code" data-lang="shell">
+Addr(A[i][j]) = L0 + (j * m + i) * w            // 0-based
+Addr(A[i][j]) = L0 + ((j-1) * m + (i-1)) * w    // 1-based
+
+int A[3][4], L0 = 200, w = 2
+Addr(A[1][2]) = 200 + (2*3 + 1) * 2 = 214
+</pre>
+<p>Both formulas cost the same (2 multiplications, 2 additions), so neither is "faster" by formula. Bari's tip to remember
+them: <mark>row-major starts from the left index (<code>i·n</code>), column-major from the right index (<code>j·m</code>)</mark>.</p>
+
+<h3>Try it: row-major vs column-major address</h3>
+<div class="viz" id="viz-addr">
+  <p class="viz-title">Where is A[i][j] in memory?</p>
+  <div class="viz-controls">
+    <label>m <input id="va-m" type="number" value="3" min="1" max="6" style="width:3.5rem"></label>
+    <label>n <input id="va-n" type="number" value="4" min="1" max="8" style="width:3.5rem"></label>
+    <label>i <input id="va-i" type="number" value="1" min="0" style="width:3.5rem"></label>
+    <label>j <input id="va-j" type="number" value="2" min="0" style="width:3.5rem"></label>
+    <label>L0 <input id="va-l" type="number" value="200" style="width:4.5rem"></label>
+    <label>w <input id="va-w" type="number" value="2" min="1" max="8" style="width:3.5rem"></label>
+    <select id="va-mode" aria-label="Order"><option value="row">row-major</option><option value="col">column-major</option></select>
+    <button id="va-walk">Walk memory ▶</button>
+  </div>
+  <div class="viz-stage" id="va-grid" style="display:grid;gap:4px;justify-content:start"></div>
+  <div class="viz-stage" id="va-strip" style="margin-top:6px;flex-wrap:wrap;align-items:flex-start"></div>
+  <div class="viz-log" id="va-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="nd">13. Formulas for n-D arrays</h2>
+<p>For <code>Type A[d1][d2][d3][d4]</code> and element <code>A[i1][i2][i3][i4]</code>:</p>
+<pre class="code" data-lang="shell">
+Row-major:    L0 + (i1*d2*d3*d4 + i2*d3*d4 + i3*d4 + i4) * w
+Column-major: L0 + (i4*d1*d2*d3 + i3*d1*d2 + i2*d1 + i1) * w
+
+General row-major:    L0 + [ Σ (p = 1..n)  ip * Π (q = p+1..n) dq ] * w
+General column-major: L0 + [ Σ (p = 1..n)  ip * Π (q = 1..p-1) dq ] * w
+</pre>
+<p>Written as is, the row-major formula has <code>(n−1) + (n−2) + … + 1 = n(n−1)/2</code> multiplications:
+<span class="cx bad">O(n²)</span>. Bari applies <b>Horner's rule</b> (take common factors out, like in the Taylor series):</p>
+<pre class="code" data-lang="shell">
+i1*d2*d3*d4 + i2*d3*d4 + i3*d4 + i4
+= ((i1*d2 + i2)*d3 + i3)*d4 + i4        // only n-1 multiplications: O(n)
+</pre>
+<pre class="code" data-file="ndoffset.c">
+#include &lt;stdio.h&gt;
+
+// row-major offset (in elements) of index[] in an array with dims d[]
+long rowOffset(int n, const int d[], const int index[]) {
+    long off = 0;
+    for (int p = 0; p &lt; n; p++)
+        off = off * d[p] + index[p];     // Horner: n-1 useful multiplications
+    return off;
+}
+
+long colOffset(int n, const int d[], const int index[]) {
+    long off = 0;
+    for (int p = n - 1; p &gt;= 0; p--)
+        off = off * d[p] + index[p];     // same idea, from the right
+    return off;
+}
+
+int main(void) {
+    int d[4] = {2, 3, 4, 5};
+    int idx[4] = {1, 2, 3, 4};           // the last element
+    printf("row-major offset = %ld\n", rowOffset(4, d, idx));
+    printf("col-major offset = %ld\n", colOffset(4, d, idx));
+
+    static int A[2][3][4][5];            // check against the compiler
+    printf("compiler offset  = %ld\n", (long)(&amp;A[1][2][3][4] - &amp;A[0][0][0][0]));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>row-major offset = 119
+col-major offset = 119
+compiler offset  = 119</pre>
+<p>The last element is at offset 119 = 2·3·4·5 − 1 in both orders (it is the last one either way). Try <code>{1, 0, 0, 0}</code>:
+row-major gives 60, column-major gives 1.</p>
+
+<h2 id="threed">14. Formulas for 3D arrays</h2>
+<p>For <code>int A[l][m][n]</code> (l "pages", each an m × n matrix):</p>
+<pre class="code" data-lang="shell">
+Row-major:    Addr(A[i][j][k]) = L0 + (i*m*n + j*n + k) * w
+Column-major: Addr(A[i][j][k]) = L0 + (k*l*m + j*l + i) * w
+
+Example: int A[3][4][5], L0 = 200, w = 2, A[1][2][3]
+Row-major:    200 + (1*4*5 + 2*5 + 3) * 2 = 200 + 33*2 = 266
+Column-major: 200 + (3*3*4 + 2*3 + 1) * 2 = 200 + 43*2 = 286
+</pre>
+<figure class="diagram">
+  <svg viewBox="0 0 640 160" role="img" aria-label="3D array as pages of matrices">
+    <g font-size="13">
+      <rect x="60" y="50" width="130" height="90" rx="4" class="svg-box"/>
+      <rect x="45" y="35" width="130" height="90" rx="4" class="svg-box"/>
+      <rect x="30" y="20" width="130" height="90" rx="4" class="svg-mark"/>
+      <text x="45" y="45" class="svg-ink mono">page i = 0</text><text x="45" y="70" class="svg-muted mono">m rows</text><text x="45" y="92" class="svg-muted mono">n cols</text>
+      <text x="230" y="40" class="svg-ink">Row-major, to reach A[i][j][k]:</text>
+      <text x="230" y="65" class="svg-muted">skip i full pages (m·n each),</text>
+      <text x="230" y="88" class="svg-muted">then j full rows (n each), then k elements.</text>
+      <text x="230" y="118" class="svg-ink">Column-major goes the other way:</text>
+      <text x="230" y="141" class="svg-muted">skip k "slices" of l·m, then j·l, then i.</text>
+    </g>
+  </svg>
+  <figcaption>Each extra dimension is just "skip that many full blocks first".</figcaption>
+</figure>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p><b>Cache effect:</b> since C is row-major, loop <code>for i … for j … A[i][j]</code> walks memory in order and is fast;
+  swapping the loops (<code>for j … for i …</code>) jumps <code>n·w</code> bytes each step and can be several times slower on big
+  matrices. When passing a 2D array to a function in C you must give every dimension except the first
+  (<code>void f(int A[][4], int m)</code>), because the compiler needs <code>n</code> in the formula, never <code>m</code>.
+  The same fact solves course quiz Q4 below.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="quiz-solutions">15. Quiz 2 solutions</h2>
+<p>The course quiz questions are in 📝 Quiz below with full reasoning. The key ideas:</p>
+<ul>
+  <li><b>1-based bounds</b> (<code>array[1..10][1..15]</code>): use <code>(i−1)</code> and <code>(j−1)</code> in the formula.</li>
+  <li><b>Pointer arithmetic on a 2D array</b>: <code>x + 3</code> jumps 3 whole rows; <code>*(x + 2) + 3</code> jumps 2 rows then 3 ints.</li>
+  <li><b>Reverse-engineering dimensions</b> from the multipliers the compiler uses.</li>
+</ul>
+<pre class="code" data-file="quiz2.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    unsigned int x[4][3] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}};
+    char *base = (char *)x;                     // pretend base is 2000
+    printf("%ld, %ld, %ld\n",
+           2000 + ((char *)(x + 3) - base),
+           2000 + ((char *)*(x + 3) - base),
+           2000 + ((char *)(*(x + 2) + 3) - base));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2036, 2036, 2036</pre>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Address calculator</h3>
+  <p>Write a function <code>addr(L0, w, m, n, i, j, rowMajor)</code> and print the address of <code>A[1][2]</code> and <code>A[2][3]</code>
+  of <code>int A[3][4]</code> with <code>L0 = 200, w = 2</code> in both orders.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+int addr(int L0, int w, int m, int n, int i, int j, int rowMajor) {
+    return rowMajor ? L0 + (i * n + j) * w
+                    : L0 + (j * m + i) * w;
+}
+
+int main(void) {
+    printf("A[1][2]: row %d, col %d\n", addr(200, 2, 3, 4, 1, 2, 1), addr(200, 2, 3, 4, 1, 2, 0));
+    printf("A[2][3]: row %d, col %d\n", addr(200, 2, 3, 4, 2, 3, 1), addr(200, 2, 3, 4, 2, 3, 0));
+    return 0;
+}
+</pre>
+<pre class="output">A[1][2]: row 212, col 214
+A[2][3]: row 222, col 222</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Store a matrix column-major in a 1D array</h3>
+  <p>C stores row-major. Make a 1D heap array of size m·n, fill it column-major from a normal 2D array, then print the
+  1D array and read back <code>A[1][2]</code> using the column-major formula.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int m = 3, n = 4;
+    int A[3][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
+    int *L = (int *)malloc(m * n * sizeof(int));
+
+    for (int i = 0; i &lt; m; i++)
+        for (int j = 0; j &lt; n; j++)
+            L[j * m + i] = A[i][j];           // column-major index
+
+    for (int k = 0; k &lt; m * n; k++) printf("%d ", L[k]);
+    printf("\n");
+    printf("A[1][2] = %d\n", L[2 * m + 1]);
+    free(L);
+    return 0;
+}
+</pre>
+<pre class="output">1 5 9 2 6 10 3 7 11 4 8 12
+A[1][2] = 7</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Grow-by-doubling dynamic array (C++ class)</h3>
+  <p>Write a small <code>class IntArray</code> with <code>push(x)</code> that doubles the capacity when full (Bari's copy method),
+  and count how many element copies happen for 9 pushes.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class IntArray {
+    int *A; int size = 0, cap = 1;
+public:
+    int copies = 0;
+    IntArray() { A = new int[cap]; }
+    ~IntArray() { delete[] A; }
+    void push(int x) {
+        if (size == cap) {                     // full: allocate double, copy, free
+            int *q = new int[2 * cap];
+            for (int i = 0; i &lt; size; i++) { q[i] = A[i]; copies++; }
+            delete[] A;
+            A = q;
+            cap *= 2;
+        }
+        A[size++] = x;
+    }
+    void print() const {
+        for (int i = 0; i &lt; size; i++) cout &lt;&lt; A[i] &lt;&lt; " ";
+        cout &lt;&lt; "(size " &lt;&lt; size &lt;&lt; ", cap " &lt;&lt; cap &lt;&lt; ")\n";
+    }
+};
+
+int main() {
+    IntArray a;
+    for (int i = 1; i &lt;= 9; i++) a.push(i);
+    a.print();
+    cout &lt;&lt; "copies = " &lt;&lt; a.copies &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">1 2 3 4 5 6 7 8 9 (size 9, cap 16)
+copies = 15</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/reshape-the-matrix/">LeetCode 566 · Reshape the Matrix</a></td><td class="diff-e">Easy</td><td>Row-major index k → (k / c, k % c)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/transpose-matrix/">LeetCode 867 · Transpose Matrix</a></td><td class="diff-e">Easy</td><td>Row-major of Aᵀ = column-major of A</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/convert-1d-array-into-2d-array/">LeetCode 2022 · Convert 1D Array Into 2D Array</a></td><td class="diff-e">Easy</td><td>Inverse of the row-major formula</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/search-a-2d-matrix/">LeetCode 74 · Search a 2D Matrix</a></td><td class="diff-m">Medium</td><td>Treat the matrix as one row-major array, binary search</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/spiral-matrix/">LeetCode 54 · Spiral Matrix</a></td><td class="diff-m">Medium</td><td>Index boundaries of a 2D array</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/matrix-diagonal-sum/">LeetCode 1572 · Matrix Diagonal Sum</a></td><td class="diff-e">Easy</td><td>Diagonal cells: A[i][i] and A[i][n−1−i]</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Course Q1: <code>A : array[1..10][1..15] of integer</code>, one location per integer, row-major, first element at 100. Address of <code>A[i][j]</code>?</p>
+  <ol class="opts"><li data-correct>15i + j + 84</li><li>15i + i + 84</li><li>10i + j + 89</li><li>10i + i + 89</li></ol>
+  <p class="why">1-based row-major: 100 + (i−1)·15 + (j−1) = 100 + 15i − 15 + j − 1 = 15i + j + 84.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q2: <code>unsigned int x[4][3]</code> at address 2000, 4-byte ints. Output of <code>printf("%u, %u, %u", x+3, *(x+3), *(x+2)+3)</code>?</p>
+  <ol class="opts"><li data-correct>2036, 2036, 2036</li><li>2012, 4, 2204</li><li>2036, 10, 10</li><li>2012, 4, 6</li></ol>
+  <p class="why">A row is 3·4 = 12 bytes. x+3 = 2000 + 36. *(x+3) is row 3 itself, which decays to the address of its first element: 2036. *(x+2)+3 = 2000 + 24 + 3·4 = 2036.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q3: For multiplying A × B, which representation is efficient?</p>
+  <ol class="opts"><li>A row-major, B column-major</li><li>A column-major, B row-major</li><li>Both row-major</li><li data-correct>Independent of representation</li></ol>
+  <p class="why">The address formula costs the same in both orders, so the number of operations does not depend on it. (In real hardware, cache order matters, but the quiz is about the formula.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q4: The compiler computes <code>t0 = i*1024, t1 = j*32, t2 = k*4</code> for <code>X[i][j][k]</code>. int = 2 bytes, float = 4 bytes. What is X?</p>
+  <ol class="opts"><li>int X[10][32][8]</li><li data-correct>float X[12][32][8]</li><li>float X[10][256][4]</li><li>int X[10][256][4]</li></ol>
+  <p class="why">k·4 → w = 4 → float. j·n·w = j·32 → n = 8. i·m·n·w = i·1024 → m = 1024 / 32 = 32. The first dimension never appears in the formula, so only "[?][32][8] float" matters: option b.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>int A[3][4]</code>, L0 = 200, w = 2, column-major. Address of <code>A[1][2]</code>?</p>
+  <ol class="opts"><li>212</li><li data-correct>214</li><li>210</li><li>216</li></ol>
+  <p class="why">L0 + (j·m + i)·w = 200 + (2·3 + 1)·2 = 214. Row-major would give 212.</p>
+</div>
+<div class="quiz">
+  <p class="q">Where is the memory of <code>int *B[3]</code> with each <code>B[i] = malloc(4*sizeof(int))</code>?</p>
+  <ol class="opts"><li>All in the stack</li><li>All in the heap</li><li data-correct>3 pointers in the stack, the 12 ints in the heap</li><li>3 pointers in the heap, the ints in the stack</li></ol>
+  <p class="why">B is a normal local array (of pointers), so it is in the stack; malloc always gives heap memory.</p>
+</div>
+<div class="quiz">
+  <p class="q">Using Horner's rule, how many multiplications does the row-major offset of an n-D array need?</p>
+  <ol class="opts"><li>n(n−1)/2</li><li data-correct>n − 1</li><li>n²</li><li>2ⁿ</li></ol>
+  <p class="why">((i1·d2 + i2)·d3 + i3)·d4 + i4 has one multiplication per dimension after the first.</p>
+</div>
+<div class="quiz">
+  <p class="q">Why can't you just "extend" a heap array to a larger size in place?</p>
+  <ol class="opts"><li>malloc forbids it</li><li data-correct>The memory right after it may already be used by something else</li><li>Arrays are read-only</li><li>The stack is full</li></ol>
+  <p class="why">An array must be contiguous. So you allocate a new bigger block, copy, and free the old one (realloc does this for you).</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Formula / fact</th><th>Cost</th></tr>
+    <tr><td>Access <code>A[i]</code></td><td><code>L0 + i·w</code> (0-based: no extra subtraction)</td><td>O(1)</td></tr>
+    <tr><td>Static array</td><td><code>int A[5];</code> in stack, freed automatically</td><td>—</td></tr>
+    <tr><td>Dynamic array</td><td><code>malloc</code>/<code>new</code> in heap, <code>free</code>/<code>delete[]</code> yourself</td><td>—</td></tr>
+    <tr><td>Grow array</td><td>new bigger block, copy, free old, <code>p = q</code></td><td>O(n) per grow; doubling → O(1) amortised</td></tr>
+    <tr><td>2D ways</td><td><code>A[3][4]</code> · <code>int *B[3]</code> · <code>int **C</code></td><td>—</td></tr>
+    <tr><td>2D row-major</td><td><code>L0 + (i·n + j)·w</code> · 1-based <code>((i−1)n + (j−1))·w</code></td><td>2 mul</td></tr>
+    <tr><td>2D column-major</td><td><code>L0 + (j·m + i)·w</code></td><td>2 mul</td></tr>
+    <tr><td>3D <code>A[l][m][n]</code></td><td>row <code>(i·m·n + j·n + k)·w</code> · col <code>(k·l·m + j·l + i)·w</code></td><td>—</td></tr>
+    <tr><td>n-D</td><td>Horner: <code>((i1·d2 + i2)·d3 + i3)…</code></td><td>O(n) instead of O(n²)</td></tr>
+    <tr><td>Languages</td><td>C/C++ row-major · Fortran/MATLAB column-major</td><td>—</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let walkTimer = null;
+  const val = (id, lo, hi) => { let v = parseInt($(id).value, 10); if (isNaN(v)) v = lo; v = Math.max(lo, Math.min(hi, v)); $(id).value = v; return v; };
+
+  function read() {
+    const m = val('va-m', 1, 6), n = val('va-n', 1, 8);
+    return { m, n, i: val('va-i', 0, m - 1), j: val('va-j', 0, n - 1), L0: val('va-l', 0, 100000), w: val('va-w', 1, 8), row: $('va-mode').value === 'row' };
+  }
+  // k-th cell in memory → (r, c)
+  const at = (s, k) => (s.row ? [Math.floor(k / s.n), k % s.n] : [k % s.m, Math.floor(k / s.m)]);
+
+  function draw(walkK) {
+    const s = read();
+    const off = s.row ? s.i * s.n + s.j : s.j * s.m + s.i;
+    const upto = walkK === undefined ? -1 : walkK;
+    const g = $('va-grid');
+    g.style.gridTemplateColumns = `repeat(${s.n}, 2.8rem)`;
+    let html = '';
+    for (let r = 0; r < s.m; r++)
+      for (let c = 0; c < s.n; c++) {
+        const k = s.row ? r * s.n + c : c * s.m + r;
+        let cls = '';
+        if (r === s.i && c === s.j) cls = upto >= off || upto < 0 ? ' ok' : '';
+        if (upto >= 0 && k === upto) cls = ' hl';
+        else if (upto >= 0 && k > upto) cls += ' dim';
+        html += `<div class="cell${cls}" title="A[${r}][${c}]" style="font-size:12px">${r},${c}</div>`;
+      }
+    g.innerHTML = html;
+    let strip = '';
+    for (let k = 0; k < s.m * s.n; k++) {
+      const [r, c] = at(s, k);
+      let cls = k === off && (upto < 0 || upto >= off) ? ' ok' : k < off ? '' : ' dim';
+      if (upto >= 0) cls = k === upto ? ' hl' : k === off && upto > off ? ' ok' : k > upto ? ' dim' : '';
+      strip += `<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><div class="cell${cls}" style="font-size:11px;min-width:2.4rem">${r},${c}</div>` +
+        `<span style="font:10px var(--mono);color:var(--muted)">${s.L0 + k * s.w}</span></div>`;
+    }
+    $('va-strip').innerHTML = strip;
+    const f = s.row
+      ? `row-major: L0 + (i·n + j)·w = ${s.L0} + (${s.i}·${s.n} + ${s.j})·${s.w} = ${s.L0} + ${off}·${s.w} = ${s.L0 + off * s.w}`
+      : `column-major: L0 + (j·m + i)·w = ${s.L0} + (${s.j}·${s.m} + ${s.i})·${s.w} = ${s.L0} + ${off}·${s.w} = ${s.L0 + off * s.w}`;
+    const other = s.row ? s.j * s.m + s.i : s.i * s.n + s.j;
+    $('va-log').textContent = upto >= 0
+      ? `step ${upto}: address ${s.L0 + upto * s.w} holds A[${at(s, upto).join('][')}]` + (upto === off ? '  ← target found' : '')
+      : `${f}   (the other order would give ${s.L0 + other * s.w})`;
+  }
+
+  ['va-m', 'va-n', 'va-i', 'va-j', 'va-l', 'va-w', 'va-mode'].forEach((id) => { $(id).addEventListener('input', () => { clearInterval(walkTimer); walkTimer = null; draw(); }); });
+  $('va-walk').onclick = () => {
+    clearInterval(walkTimer);
+    const s = read(), off = s.row ? s.i * s.n + s.j : s.j * s.m + s.i;
+    let k = 0;
+    draw(0);
+    walkTimer = setInterval(() => {
+      k++;
+      if (k > off) { clearInterval(walkTimer); walkTimer = null; setTimeout(() => draw(), 900); return; }
+      draw(k);
+    }, 450);
+  };
+  draw();
+})();
+</script>
+</body>
+</html>

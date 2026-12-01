@@ -1,0 +1,1221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Recursion · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="4" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 4 · Foundations · Course folder "05 - Recursion"</p>
+<h1>Recursion</h1>
+<p class="lead">A recursive function is a function that calls itself. Trees, linked lists, sorting (merge sort, quick sort),
+backtracking and dynamic programming all use it. In this section you learn to <b>trace</b> recursion like Abdul Bari does
+(with a tracing tree), see how it uses the <b>stack</b>, find its time with a <b>recurrence relation</b>, and solve the classic
+problems: sum, factorial, power, Taylor series, Fibonacci, nCr and Tower of Hanoi.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The two phases of recursion: <b>calling</b> (ascending) and <b>returning</b> (descending)</li>
+    <li>How to draw a tracing tree and how activation records fill the stack</li>
+    <li>Writing a recurrence relation <code>T(n) = T(n−1) + 1</code> and solving it by substitution</li>
+    <li>Static and global variables inside recursion</li>
+    <li>Five types: tail, head, tree, indirect, nested recursion</li>
+    <li>Classic problems with recursive and iterative code, plus memoization for Fibonacci</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor uses CodeBlocks / Dev-C++ / Xcode and its debugger watch window to show the stack. In VS Code: save as
+  <code>main.c</code>, run <code>gcc -g main.c -o main &amp;&amp; ./main</code>. To <i>see</i> the stack, set a breakpoint inside the
+  function (click left of the line number), press <kbd>F5</kbd> (C/C++: gcc build and debug) and open the <b>CALL STACK</b>
+  panel: every recursive call shows up as one more <code>fun</code> frame. In the terminal, <code>gdb ./main</code>, then
+  <code>break fun</code>, <code>run</code>, <code>bt</code> (backtrace) shows the same frames.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tracing">1. How recursion works (tracing)</h2>
+<p>Every recursive function has a <b>base condition</b> (when to stop) and a <b>recursive call</b> on a smaller problem.
+Without a base condition, it calls itself forever and the program crashes with a stack overflow.</p>
+
+<pre class="code" data-file="general (pseudocode)" data-lang="c">
+type fun(param)
+{
+    if (base condition)
+    {
+        1. ...            // done BEFORE the call: calling time
+        2. fun(param);    // the recursive call
+        3. ...            // done AFTER the call: returning time
+    }
+}
+</pre>
+
+<p>Bari's first example: the <code>printf</code> comes <b>before</b> the call.</p>
+<pre class="code" data-file="fun1.c">
+#include &lt;stdio.h&gt;
+
+void fun1(int n) {
+    if (n &gt; 0) {
+        printf("%d ", n);   // before the call
+        fun1(n - 1);
+    }
+}
+
+int main(void) {
+    int x = 3;
+    fun1(x);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>3 2 1</pre>
+
+<p>To trace, draw a <b>tracing tree</b>: one node per call, and under it what that call does, left to right.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 260" role="img" aria-label="Tracing tree of fun1(3)">
+    <g font-size="14">
+      <rect x="250" y="10" width="80" height="30" rx="6" class="svg-mark"/><text x="262" y="30" class="svg-ink mono">fun1(3)</text>
+      <path d="M290 40 L200 75" class="svg-line"/><path d="M290 40 L330 75" class="svg-line"/>
+      <text x="170" y="92" class="svg-ink mono">print 3</text>
+      <rect x="300" y="72" width="80" height="30" rx="6" class="svg-box"/><text x="312" y="92" class="svg-ink mono">fun1(2)</text>
+      <path d="M340 102 L270 135" class="svg-line"/><path d="M340 102 L380 135" class="svg-line"/>
+      <text x="240" y="152" class="svg-ink mono">print 2</text>
+      <rect x="350" y="132" width="80" height="30" rx="6" class="svg-box"/><text x="362" y="152" class="svg-ink mono">fun1(1)</text>
+      <path d="M390 162 L320 195" class="svg-line"/><path d="M390 162 L430 195" class="svg-line"/>
+      <text x="290" y="212" class="svg-ink mono">print 1</text>
+      <rect x="400" y="192" width="80" height="30" rx="6" class="svg-box"/><text x="412" y="212" class="svg-ink mono">fun1(0)</text>
+      <text x="490" y="212" class="svg-muted mono">✗ stop</text>
+      <text x="20" y="250" class="svg-muted">Output in order of the leaves you read left to right: 3 2 1 · 4 calls for n = 3</text>
+    </g>
+  </svg>
+  <figcaption>Printing happens while calling, so the values come out 3, 2, 1. <code>fun1(n)</code> makes n+1 calls and prints n times.</figcaption>
+</figure>
+
+<p>Now move the <code>printf</code> <b>after</b> the call:</p>
+<pre class="code" data-file="fun2.c">
+#include &lt;stdio.h&gt;
+
+void fun2(int n) {
+    if (n &gt; 0) {
+        fun2(n - 1);
+        printf("%d ", n);   // after the call: runs while returning
+    }
+}
+
+int main(void) {
+    fun2(3);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 2 3</pre>
+<p><mark>The same tree, but now the print is on the right of the call, so it happens only after the call comes back.</mark>
+<code>fun2(3)</code> must wait for <code>fun2(2)</code>, which waits for <code>fun2(1)</code>, which waits for <code>fun2(0)</code>.
+<code>fun2(0)</code> ends, then 1 is printed, then 2, then 3.</p>
+
+<h2 id="generalising">2. Generalising recursion: calling vs returning phase</h2>
+<p>Bari compares recursion to a loop that has work on the way out <i>and</i> on the way back. A loop has only the "way out".</p>
+<pre class="code" data-file="phases (pseudocode)" data-lang="c">
+void fun(int n) {
+    if (n &gt; 0) {
+        1. calculation;     // ascending / calling phase
+        2. fun(n - 1);
+        3. calculation;     // descending / returning phase
+    }
+}
+</pre>
+<p>Example from the video: a lamp chain. A boy goes to each room switching the light <b>on</b> (calling) and while coming back
+he switches each light <b>off</b> (returning). <mark>Recursion is the only construct that gives you a free "come back"
+phase.</mark> Many algorithms (reverse printing, tree traversals, merge sort's merge step) use that returning phase.</p>
+
+<h2 id="stack">3. How recursion uses the stack</h2>
+<p>Each call creates an <b>activation record</b> (stack frame) holding its parameters and local variables. The frame stays
+until that call finishes. For <code>fun1(3)</code> the stack grows to 4 frames, then shrinks.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Stack frames of fun1(3) inside main memory">
+    <g font-size="14">
+      <rect x="40" y="10" width="200" height="40" rx="4" class="svg-box"/><text x="60" y="35" class="svg-muted mono">Code section</text>
+      <rect x="40" y="55" width="200" height="30" rx="4" class="svg-box"/><text x="60" y="75" class="svg-muted mono">Heap (unused here)</text>
+      <rect x="40" y="90" width="200" height="130" rx="4" class="svg-box"/>
+      <text x="60" y="110" class="svg-ink mono">main:   x = 3</text>
+      <text x="60" y="137" class="svg-ink mono">fun1:   n = 3</text>
+      <text x="60" y="164" class="svg-ink mono">fun1:   n = 2</text>
+      <text x="60" y="191" class="svg-ink mono">fun1:   n = 1</text>
+      <rect x="50" y="198" width="180" height="20" rx="3" class="svg-mark"/>
+      <text x="60" y="213" class="svg-ink mono">fun1:   n = 0  ← top</text>
+      <text x="270" y="110" class="svg-ink">Stack section</text>
+      <text x="270" y="140" class="svg-muted">Each call pushes one frame (activation record).</text>
+      <text x="270" y="165" class="svg-muted">When n = 0 the call ends and its frame is popped,</text>
+      <text x="270" y="190" class="svg-muted">then n = 1 finishes, and so on, back to main.</text>
+      <text x="270" y="215" class="svg-ink">n + 1 frames → space O(n)</text>
+    </g>
+  </svg>
+  <figcaption>The stack is the reason recursion costs memory: <code>fun1(n)</code> needs n+1 frames at the deepest point.</figcaption>
+</figure>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Thinking recursion is "free". A loop that prints n numbers uses <span class="cx good">O(1)</span> space; the recursive
+  version uses <span class="cx bad">O(n)</span> stack. On Linux the default stack is 8 MB, so depth of around a few lakh calls
+  (<code>fun1(1000000)</code> with bigger frames) can crash with <code>Segmentation fault</code>. Check with <code>ulimit -s</code>.</p>
+</div>
+
+<h3>Try it: step through the call stack</h3>
+<div class="viz" id="viz-stack">
+  <p class="viz-title">Recursion tree + call stack stepper</p>
+  <div class="viz-controls">
+    <select id="vs-fn" aria-label="Function">
+      <option value="tail">fun1(n): print then call (tail)</option>
+      <option value="head">fun2(n): call then print (head)</option>
+      <option value="tree">fun(n): print, call, call (tree)</option>
+      <option value="fact">fact(n)</option>
+      <option value="fib">fib(n) (no memo)</option>
+      <option value="mfib">fib(n) with memo</option>
+    </select>
+    <input id="vs-n" type="number" value="3" min="0" max="6" style="width:4rem" aria-label="n">
+    <button id="vs-reset">Reset</button><button id="vs-back">◀ Back</button><button id="vs-step">Step ▶</button><button id="vs-play">Play</button>
+  </div>
+  <div class="viz-stage" id="vs-stage" style="align-items:flex-start;gap:16px">
+    <div style="min-width:9rem"><div style="font:12px var(--mono);color:var(--muted)">stack (top first)</div><div id="vs-frames" style="display:flex;flex-direction:column;gap:4px;margin-top:4px"></div></div>
+    <div style="flex:1;min-width:260px;overflow-x:auto"><svg id="vs-tree" role="img" aria-label="Recursion tree"></svg></div>
+  </div>
+  <div class="viz-log" id="vs-out"></div>
+  <div class="viz-log" id="vs-log"></div>
+</div>
+
+<h2 id="recurrence">4. Recurrence relation: time complexity of recursion</h2>
+<p>Bari's quick way: count the <code>printf</code>s. <code>fun1(3)</code> prints 3 times and calls 4 times, so time is
+<span class="cx">O(n)</span>. The formal way: let <code>T(n)</code> be the time of <code>fun1(n)</code>.</p>
+<pre class="code" data-file="recurrence (pseudocode)" data-lang="c">
+void fun1(int n) {          // T(n)
+    if (n &gt; 0) {            // 1
+        printf("%d", n);    // 1
+        fun1(n - 1);        // T(n-1)
+    }
+}
+// T(n) = T(n-1) + 2  → write the constant as 1
+</pre>
+<p>So <code>T(n) = 1</code> when <code>n = 0</code> and <code>T(n) = T(n−1) + 1</code> when <code>n &gt; 0</code>. Solve by
+<b>substitution</b> (back-substitute until you hit the base case):</p>
+<pre class="code" data-lang="shell">
+T(n) = T(n-1) + 1
+     = [T(n-2) + 1] + 1 = T(n-2) + 2
+     = [T(n-3) + 1] + 2 = T(n-3) + 3
+     ...                            (k times)
+     = T(n-k) + k
+Let n - k = 0  → k = n
+T(n) = T(0) + n = 1 + n   →  O(n)
+</pre>
+<table>
+  <tr><th>Recurrence</th><th>Typical code</th><th>Answer</th></tr>
+  <tr><td><code>T(n) = T(n−1) + 1</code></td><td>one call, constant work</td><td><span class="cx good">O(n)</span></td></tr>
+  <tr><td><code>T(n) = T(n−1) + n</code></td><td>one call + a loop of n</td><td><span class="cx bad">O(n²)</span></td></tr>
+  <tr><td><code>T(n) = 2T(n−1) + 1</code></td><td>two calls (tree recursion)</td><td><span class="cx bad">O(2ⁿ)</span></td></tr>
+  <tr><td><code>T(n) = T(n/2) + 1</code></td><td>one call on half</td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td><code>T(n) = 2T(n/2) + n</code></td><td>two calls on halves + linear merge</td><td><span class="cx">O(n log n)</span></td></tr>
+</table>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>The last three rows are what the <b>Master theorem</b> gives for <code>T(n) = aT(n/b) + f(n)</code>. Bari covers it in the
+  later "Asymptotic notation / recurrence" lessons. In interviews you are almost always asked for time <i>and</i> recursion
+  stack space: say both, e.g. "O(n) time, O(n) auxiliary stack".</p>
+</div>
+
+<h2 id="code-recursion">5. Let's code recursion</h2>
+<p>Both programs above (<code>fun1</code>, <code>fun2</code>) are what the "Let's code" lesson types. Put them in one file to see
+the phases together:</p>
+<pre class="code" data-file="both.c">
+#include &lt;stdio.h&gt;
+
+void fun(int n) {
+    if (n &gt; 0) {
+        printf("call %d  ", n);
+        fun(n - 1);
+        printf("return %d  ", n);
+    }
+}
+
+int main(void) {
+    fun(3);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>call 3  call 2  call 1  return 1  return 2  return 3</pre>
+
+<!-- ============================================================ -->
+<h2 id="static">6. Static and global variables in recursion</h2>
+<p>A normal local variable gets a <b>new copy in every frame</b>. A <code>static</code> variable is created <b>once</b> in the
+code/data section, not in the stack, so <mark>all calls share one copy</mark>. A global variable behaves the same way.</p>
+<pre class="code" data-file="static.c">
+#include &lt;stdio.h&gt;
+
+int fun(int n) {
+    static int x = 0;      // one copy for all calls
+    if (n &gt; 0) {
+        x++;
+        return fun(n - 1) + x;
+    }
+    return 0;
+}
+
+int main(void) {
+    int r;
+    r = fun(5);
+    printf("%d\n", r);
+    r = fun(5);            // x is NOT reset to 0
+    printf("%d\n", r);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>25
+50</pre>
+<p>Why 25? <code>x</code> is incremented on the way down to 5. The additions <code>+ x</code> happen on the way <b>back</b>,
+when x is already 5: <code>0 + 5 + 5 + 5 + 5 + 5 = 25</code>. If <code>x</code> were a parameter or normal local
+(<code>fun(n-1) + n</code>), the answer would be <code>0+1+2+3+4+5 = 15</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Static x is outside the stack frames">
+    <g font-size="14">
+      <rect x="20" y="20" width="150" height="40" rx="6" class="svg-mark"/><text x="35" y="45" class="svg-ink mono">static x = 5</text>
+      <text x="20" y="85" class="svg-muted">one copy (data section)</text>
+      <rect x="230" y="10" width="110" height="26" rx="4" class="svg-box"/><text x="245" y="28" class="svg-ink mono">fun n=5</text>
+      <rect x="230" y="38" width="110" height="26" rx="4" class="svg-box"/><text x="245" y="56" class="svg-ink mono">fun n=4</text>
+      <rect x="230" y="66" width="110" height="26" rx="4" class="svg-box"/><text x="245" y="84" class="svg-ink mono">fun n=3</text>
+      <rect x="230" y="94" width="110" height="26" rx="4" class="svg-box"/><text x="245" y="112" class="svg-ink mono">  ...  </text>
+      <path d="M230 23 L170 40" class="svg-line"/><path d="M230 51 L170 40" class="svg-line"/><path d="M230 79 L170 40" class="svg-line"/>
+      <text x="370" y="50" class="svg-ink">every frame reads the same x</text>
+      <text x="370" y="80" class="svg-muted">returning: 0+5, +5, +5, +5, +5 = 25</text>
+      <text x="20" y="140" class="svg-muted">stack frames hold only n; x lives elsewhere</text>
+    </g>
+  </svg>
+  <figcaption>Static and global variables are not part of the activation record.</figcaption>
+</figure>
+
+<h2 id="code-static">7. Let's code static and global</h2>
+<pre class="code" data-file="global.c">
+#include &lt;stdio.h&gt;
+
+int x = 0;                 // global: same behaviour as static
+
+int fun(int n) {
+    if (n &gt; 0) {
+        x++;
+        return fun(n - 1) + x;
+    }
+    return 0;
+}
+
+int main(void) {
+    printf("%d\n", fun(5));
+    x = 0;                 // reset it yourself if you want 25 again
+    printf("%d\n", fun(5));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>25
+25</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Using a static/global "counter" in a recursive LeetCode solution and forgetting that the judge calls your function
+  many times in one run. The second test case then starts with the old value. Pass the value as a parameter, or reset it.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="types">8. Types of recursion</h2>
+<p>Bari lists five types: <b>tail</b>, <b>head</b>, <b>tree</b>, <b>indirect</b> and <b>nested</b>.</p>
+
+<h3 id="tail">8.1 Tail recursion</h3>
+<p>The recursive call is the <b>last statement</b>: nothing is done after it returns (no <code>+ n</code>, no print).
+<code>fun1</code> above is tail recursive. <code>return fun(n-1) + n;</code> is <i>not</i> tail recursive because the
+addition happens after the call.</p>
+<pre class="code" data-file="tail.c">
+#include &lt;stdio.h&gt;
+
+void tailRec(int n) {          // recursion
+    if (n &gt; 0) {
+        printf("%d ", n);
+        tailRec(n - 1);
+    }
+}
+
+void tailLoop(int n) {         // the same as a loop
+    while (n &gt; 0) {
+        printf("%d ", n);
+        n--;
+    }
+}
+
+int main(void) {
+    tailRec(3);  printf("| ");
+    tailLoop(3); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>3 2 1 | 3 2 1</pre>
+<p>Both are <span class="cx good">O(n)</span> time, but the loop uses <span class="cx good">O(1)</span> space and recursion
+<span class="cx bad">O(n)</span>. <mark>Tail recursion converts easily into a loop, and the loop is better for space.</mark>
+Compilers do this for you with optimisation (<code>gcc -O2</code> performs tail-call elimination).</p>
+
+<h3 id="head">8.2 Head recursion</h3>
+<p>The recursive call is the <b>first statement</b>; all work is done in the returning phase. <code>fun2</code> (prints
+1 2 3) is head recursive. It cannot be converted to a loop "as is"; you have to rethink it (count upward):</p>
+<pre class="code" data-file="head.c">
+#include &lt;stdio.h&gt;
+
+void headRec(int n) {
+    if (n &gt; 0) {
+        headRec(n - 1);
+        printf("%d ", n);
+    }
+}
+
+void headLoop(int n) {
+    int i = 1;
+    while (i &lt;= n) {
+        printf("%d ", i);
+        i++;
+    }
+}
+
+int main(void) {
+    headRec(3);  printf("| ");
+    headLoop(3); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 2 3 | 1 2 3</pre>
+
+<h3 id="tree">8.3 Tree recursion</h3>
+<p>If a function calls itself <b>more than once</b>, it is tree recursion (one call = linear recursion).</p>
+<pre class="code" data-file="tree.c">
+#include &lt;stdio.h&gt;
+
+void fun(int n) {
+    if (n &gt; 0) {
+        printf("%d ", n);
+        fun(n - 1);
+        fun(n - 1);
+    }
+}
+
+int main(void) {
+    fun(3);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>3 2 1 1 2 1 1</pre>
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Tracing tree of tree recursion fun(3)">
+    <g font-size="13">
+      <rect x="290" y="8" width="60" height="26" rx="5" class="svg-mark"/><text x="303" y="26" class="svg-ink mono">f(3)</text>
+      <path d="M320 34 L160 70" class="svg-line"/><path d="M320 34 L480 70" class="svg-line"/>
+      <text x="330" y="55" class="svg-muted mono">print 3</text>
+      <rect x="130" y="70" width="60" height="26" rx="5" class="svg-box"/><text x="143" y="88" class="svg-ink mono">f(2)</text>
+      <rect x="450" y="70" width="60" height="26" rx="5" class="svg-box"/><text x="463" y="88" class="svg-ink mono">f(2)</text>
+      <path d="M160 96 L80 130" class="svg-line"/><path d="M160 96 L240 130" class="svg-line"/>
+      <path d="M480 96 L400 130" class="svg-line"/><path d="M480 96 L560 130" class="svg-line"/>
+      <rect x="55" y="130" width="50" height="24" rx="5" class="svg-box"/><text x="64" y="147" class="svg-ink mono">f(1)</text>
+      <rect x="215" y="130" width="50" height="24" rx="5" class="svg-box"/><text x="224" y="147" class="svg-ink mono">f(1)</text>
+      <rect x="375" y="130" width="50" height="24" rx="5" class="svg-box"/><text x="384" y="147" class="svg-ink mono">f(1)</text>
+      <rect x="535" y="130" width="50" height="24" rx="5" class="svg-box"/><text x="544" y="147" class="svg-ink mono">f(1)</text>
+      <path d="M80 154 L55 185" class="svg-line"/><path d="M80 154 L105 185" class="svg-line"/>
+      <path d="M240 154 L215 185" class="svg-line"/><path d="M240 154 L265 185" class="svg-line"/>
+      <path d="M400 154 L375 185" class="svg-line"/><path d="M400 154 L425 185" class="svg-line"/>
+      <path d="M560 154 L535 185" class="svg-line"/><path d="M560 154 L585 185" class="svg-line"/>
+      <text x="35" y="200" class="svg-muted mono">f0  f0</text><text x="195" y="200" class="svg-muted mono">f0  f0</text>
+      <text x="355" y="200" class="svg-muted mono">f0  f0</text><text x="515" y="200" class="svg-muted mono">f0  f0</text>
+      <text x="20" y="225" class="svg-muted">levels: 1 + 2 + 4 + 8 = 15 calls = 2⁽ⁿ⁺¹⁾ − 1 · prints 2ⁿ − 1 = 7 · stack depth n+1 = 4</text>
+    </g>
+  </svg>
+  <figcaption>Calls double at each level, so time is O(2ⁿ). Only one path is on the stack at a time, so space is O(n).</figcaption>
+</figure>
+<p>Recurrence: <code>T(n) = 2T(n−1) + 1</code> → <code>1 + 2 + 4 + … + 2ⁿ = 2ⁿ⁺¹ − 1</code> →
+<span class="cx bad">O(2ⁿ)</span> time, <span class="cx">O(n)</span> space.</p>
+
+<h3 id="indirect">8.4 Indirect recursion</h3>
+<p>Two or more functions call each other in a circle: A calls B, B calls A.</p>
+<pre class="code" data-file="indirect.c">
+#include &lt;stdio.h&gt;
+
+void funB(int n);          // prototype: funA uses funB before it is defined
+
+void funA(int n) {
+    if (n &gt; 0) {
+        printf("%d ", n);
+        funB(n - 1);
+    }
+}
+
+void funB(int n) {
+    if (n &gt; 1) {
+        printf("%d ", n);
+        funA(n / 2);
+    }
+}
+
+int main(void) {
+    funA(20);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>20 19 9 8 4 3 1</pre>
+<p>Trace: A(20) prints 20 → B(19) prints 19 → A(9) → B(8) → A(4) → B(3) → A(1) prints 1 → B(0) stops (0 &gt; 1 is false).</p>
+
+<h3 id="nested">8.5 Nested recursion</h3>
+<p>The recursive call's <b>parameter is itself a recursive call</b>: <code>fun(fun(n + 11))</code>. The inner call must finish
+first. (This is McCarthy's 91 function.)</p>
+<pre class="code" data-file="nested.c">
+#include &lt;stdio.h&gt;
+
+int fun(int n) {
+    if (n &gt; 100)
+        return n - 10;
+    return fun(fun(n + 11));
+}
+
+int main(void) {
+    printf("%d\n", fun(95));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>91</pre>
+<pre class="code" data-lang="shell">
+fun(95) = fun(fun(106)) = fun(96)
+fun(96) = fun(fun(107)) = fun(97)
+ ...
+fun(100) = fun(fun(111)) = fun(101) = 91
+</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>For every <code>n ≤ 100</code> this function returns 91. Interviewers like it as a "predict the output" question. A
+  classic nested-recursion example is the Ackermann function, which grows faster than any loop-based function.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sum">9. Sum of first n natural numbers</h2>
+<p>Definition: <code>sum(n) = 1 + 2 + … + n</code>, so <code>sum(n) = sum(n−1) + n</code> and <code>sum(0) = 0</code>.
+Three ways from the video:</p>
+<pre class="code" data-file="sum.c">
+#include &lt;stdio.h&gt;
+
+int sumRec(int n) {                 // O(n) time, O(n) stack
+    if (n == 0) return 0;
+    return sumRec(n - 1) + n;
+}
+
+int sumLoop(int n) {                // O(n) time, O(1) space
+    int s = 0;
+    for (int i = 1; i &lt;= n; i++) s += i;
+    return s;
+}
+
+int sumFormula(int n) {             // O(1): the best
+    return n * (n + 1) / 2;
+}
+
+int main(void) {
+    printf("%d %d %d\n", sumRec(5), sumLoop(5), sumFormula(5));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>15 15 15</pre>
+<p>Tracing <code>sumRec(5)</code>: on the way down nothing is added; on the way back <code>0 → 1 → 3 → 6 → 10 → 15</code>.</p>
+
+<h2 id="factorial">10. Factorial</h2>
+<p><code>n! = 1 × 2 × … × n</code>, <code>fact(n) = fact(n−1) × n</code>, <code>fact(0) = 1</code>.</p>
+<pre class="code" data-file="fact.c">
+#include &lt;stdio.h&gt;
+
+int fact(int n) {
+    if (n == 0) return 1;
+    return fact(n - 1) * n;
+}
+
+int ifact(int n) {
+    int f = 1;
+    for (int i = 1; i &lt;= n; i++) f *= i;
+    return f;
+}
+
+int main(void) {
+    printf("%d %d\n", fact(5), ifact(5));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>120 120</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Calling <code>fact(-1)</code>: the base case <code>n == 0</code> is never reached, so it recurses until the stack
+  overflows. Use <code>if (n &lt;= 0) return 1;</code> if bad input is possible. Also, <code>int</code> overflows at
+  <code>13!</code>; use <code>long long</code> (works up to <code>20!</code>).</p>
+</div>
+
+<h2 id="power">11. Power m<sup>n</sup></h2>
+<p><code>pow(m, n) = pow(m, n−1) × m</code> needs n multiplications. Bari's faster version squares: for even n,
+<code>2⁸ = (2²)⁴</code>; for odd n, <code>2⁹ = 2 × (2²)⁴</code>.</p>
+<pre class="code" data-file="power.c">
+#include &lt;stdio.h&gt;
+
+int pow1(int m, int n) {           // n multiplications: O(n)
+    if (n == 0) return 1;
+    return pow1(m, n - 1) * m;
+}
+
+int pow2(int m, int n) {           // about log2(n) calls: O(log n)
+    if (n == 0) return 1;
+    if (n % 2 == 0)
+        return pow2(m * m, n / 2);
+    return m * pow2(m * m, (n - 1) / 2);
+}
+
+int main(void) {
+    printf("%d %d\n", pow1(2, 9), pow2(2, 9));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>512 512</pre>
+<p>Trace of <code>pow2(2, 9)</code>: <code>2 × pow2(4, 4)</code> → <code>pow2(16, 2)</code> → <code>pow2(256, 1)</code> →
+<code>256 × pow2(65536, 0)</code> = 256. Answer <code>2 × 256 = 512</code>: 5 calls instead of 10.</p>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>This is <b>binary exponentiation</b> (LeetCode 50). In real code: <code>pow()</code> from <code>&lt;math.h&gt;</code>
+  works on <code>double</code>; for integers mod 10⁹+7 write the iterative version with <code>long long</code>. Note that
+  <code>m * m</code> can overflow <code>int</code> even when the final answer fits (as in the last call above, which is
+  harmless here only because its result is not used).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="taylor">12. Taylor series e<sup>x</sup> using recursion</h2>
+<p><code>eˣ = 1 + x/1 + x²/2! + x³/3! + … + xⁿ/n!</code>. Each term needs a power (numerator) and a factorial
+(denominator). Bari keeps two <b>static</b> variables <code>p</code> (power) and <code>f</code> (factorial) and updates them
+in the <b>returning</b> phase, so each term costs only two multiplications.</p>
+<pre class="code" data-file="taylor.c">
+#include &lt;stdio.h&gt;
+
+double e(int x, int n) {
+    static double p = 1, f = 1;
+    double r;
+    if (n == 0) return 1;
+    r = e(x, n - 1);     // sum of the first n terms
+    p = p * x;           // x^n
+    f = f * n;           // n!
+    return r + p / f;
+}
+
+int main(void) {
+    printf("%lf\n", e(1, 10));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2.718282</pre>
+<p>Multiplications: about <code>2n</code> here, but the naive method (power and factorial from scratch for every term) needs
+<code>2(1 + 2 + … + n) = n(n+1)</code> → <span class="cx bad">O(n²)</span>. With static p, f it is <span class="cx good">O(n)</span>.</p>
+
+<h2 id="horner">13. Taylor series using Horner's rule</h2>
+<p>Take common factors out again and again:</p>
+<pre class="code" data-lang="shell">
+1 + x/1 + x²/(1·2) + x³/(1·2·3) + x⁴/(1·2·3·4)
+= 1 + x/1 [ 1 + x/2 [ 1 + x/3 [ 1 + x/4 ] ] ]
+</pre>
+<p>Work from the inside out: start with <code>s = 1</code>, then for <code>n</code> down to 1 do <code>s = 1 + x*s/n</code>.
+Only <span class="cx good">O(n)</span> multiplications/divisions in total.</p>
+<pre class="code" data-file="horner.c">
+#include &lt;stdio.h&gt;
+
+double eRec(int x, int n) {          // recursive Horner
+    static double s = 1;
+    if (n == 0) return s;
+    s = 1 + x * s / n;
+    return eRec(x, n - 1);           // tail recursion
+}
+
+double eLoop(int x, int n) {         // iterative Horner
+    double s = 1;
+    for (; n &gt; 0; n--)
+        s = 1 + x * s / n;
+    return s;
+}
+
+int main(void) {
+    printf("%lf %lf\n", eRec(1, 10), eLoop(1, 10));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2.718282 2.718282</pre>
+
+<h2 id="taylor-iter">14. Taylor series iterative</h2>
+<p>The course's iterative version (term by term, not Horner): keep <code>num</code> and <code>den</code> and add
+<code>num/den</code> each loop.</p>
+<pre class="code" data-file="taylor_iter.c">
+#include &lt;stdio.h&gt;
+
+double e(int x, int n) {
+    double s = 1, num = 1, den = 1;
+    for (int i = 1; i &lt;= n; i++) {
+        num *= x;
+        den *= i;
+        s += num / den;
+    }
+    return s;
+}
+
+int main(void) {
+    printf("%lf\n", e(1, 10));
+    printf("%lf\n", e(2, 15));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2.718282
+7.389056</pre>
+
+<!-- ============================================================ -->
+<h2 id="fib">15. Fibonacci using recursion and memoization</h2>
+<p><code>0 1 1 2 3 5 8 13 …</code>: <code>fib(n) = fib(n−2) + fib(n−1)</code>, <code>fib(0) = 0</code>, <code>fib(1) = 1</code>.</p>
+<pre class="code" data-file="fib.c">
+#include &lt;stdio.h&gt;
+
+int F[50];                 // memo table, -1 = not computed yet
+int calls = 0;
+
+int rfib(int n) {          // plain tree recursion: O(2^n)
+    calls++;
+    if (n &lt;= 1) return n;
+    return rfib(n - 2) + rfib(n - 1);
+}
+
+int mfib(int n) {          // memoization: O(n)
+    calls++;
+    if (n &lt;= 1) { F[n] = n; return n; }
+    if (F[n - 2] == -1) F[n - 2] = mfib(n - 2);
+    if (F[n - 1] == -1) F[n - 1] = mfib(n - 1);
+    F[n] = F[n - 2] + F[n - 1];
+    return F[n];
+}
+
+int ifib(int n) {          // loop: O(n) time, O(1) space
+    int t0 = 0, t1 = 1, s = n;
+    for (int i = 2; i &lt;= n; i++) {
+        s = t0 + t1;
+        t0 = t1;
+        t1 = s;
+    }
+    return s;
+}
+
+int main(void) {
+    int r = rfib(10);
+    printf("rfib(10) = %d, calls = %d\n", r, calls);
+    for (int i = 0; i &lt; 50; i++) F[i] = -1;
+    calls = 0;
+    r = mfib(10);
+    printf("mfib(10) = %d, calls = %d\n", r, calls);
+    printf("ifib(10) = %d\n", ifib(10));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>rfib(10) = 55, calls = 177
+mfib(10) = 55, calls = 11
+ifib(10) = 55</pre>
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="Fibonacci recursion tree for fib(5) with repeated calls">
+    <g font-size="13">
+      <rect x="295" y="5" width="50" height="24" rx="5" class="svg-box"/><text x="305" y="22" class="svg-ink mono">f5</text>
+      <path d="M320 29 L170 55" class="svg-line"/><path d="M320 29 L470 55" class="svg-line"/>
+      <rect x="145" y="55" width="50" height="24" rx="5" class="svg-mark"/><text x="155" y="72" class="svg-ink mono">f3</text>
+      <rect x="445" y="55" width="50" height="24" rx="5" class="svg-box"/><text x="455" y="72" class="svg-ink mono">f4</text>
+      <path d="M170 79 L100 105" class="svg-line"/><path d="M170 79 L240 105" class="svg-line"/>
+      <path d="M470 79 L380 105" class="svg-line"/><path d="M470 79 L560 105" class="svg-line"/>
+      <rect x="80" y="105" width="40" height="22" rx="5" class="svg-box"/><text x="87" y="121" class="svg-ink mono">f1</text>
+      <rect x="220" y="105" width="40" height="22" rx="5" class="svg-mark"/><text x="227" y="121" class="svg-ink mono">f2</text>
+      <rect x="355" y="105" width="50" height="22" rx="5" class="svg-mark"/><text x="365" y="121" class="svg-ink mono">f2</text>
+      <rect x="535" y="105" width="50" height="22" rx="5" class="svg-mark"/><text x="545" y="121" class="svg-ink mono">f3</text>
+      <path d="M240 127 L215 150" class="svg-line"/><path d="M240 127 L265 150" class="svg-line"/>
+      <path d="M380 127 L355 150" class="svg-line"/><path d="M380 127 L405 150" class="svg-line"/>
+      <path d="M560 127 L525 150" class="svg-line"/><path d="M560 127 L595 150" class="svg-line"/>
+      <text x="200" y="165" class="svg-muted mono">f0  f1</text><text x="340" y="165" class="svg-muted mono">f0  f1</text>
+      <text x="505" y="165" class="svg-muted mono">f1  f2 …</text>
+      <text x="20" y="192" class="svg-muted">Highlighted calls repeat: f3 twice, f2 three times. Memoization computes each once → n+1 calls.</text>
+    </g>
+  </svg>
+  <figcaption>Excessive recursion: the same sub-problem is solved again and again. Store results in <code>F[]</code>.</figcaption>
+</figure>
+<p><mark>Memoization = store the result of a call in a table the first time, look it up next time.</mark> It turns
+<span class="cx bad">O(2ⁿ)</span> into <span class="cx good">O(n)</span>. This is the top-down form of dynamic programming.</p>
+
+<!-- ============================================================ -->
+<h2 id="ncr">16. nCr using recursion (Pascal's triangle)</h2>
+<p><code>nCr = n! / (r! (n−r)!)</code> = number of ways to choose r things from n. Using the formula needs three factorials:
+<span class="cx">O(n)</span>. Bari's recursive way uses <b>Pascal's triangle</b>: each number is the sum of the two above it.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 175" role="img" aria-label="Pascal's triangle rows 0 to 4">
+    <g font-size="15">
+      <text x="310" y="25" class="svg-ink mono">1</text>
+      <text x="280" y="55" class="svg-ink mono">1</text><text x="340" y="55" class="svg-ink mono">1</text>
+      <text x="250" y="85" class="svg-ink mono">1</text><text x="310" y="85" class="svg-ink mono">2</text><text x="370" y="85" class="svg-ink mono">1</text>
+      <text x="220" y="115" class="svg-ink mono">1</text><rect x="270" y="98" width="28" height="24" rx="4" class="svg-mark"/><text x="278" y="115" class="svg-ink mono">3</text><rect x="330" y="98" width="28" height="24" rx="4" class="svg-mark"/><text x="338" y="115" class="svg-ink mono">3</text><text x="400" y="115" class="svg-ink mono">1</text>
+      <text x="190" y="145" class="svg-ink mono">1</text><text x="250" y="145" class="svg-ink mono">4</text><rect x="300" y="128" width="28" height="24" rx="4" class="svg-box"/><text x="308" y="145" class="svg-ink mono">6</text><text x="370" y="145" class="svg-ink mono">4</text><text x="430" y="145" class="svg-ink mono">1</text>
+      <text x="20" y="25" class="svg-muted mono">n=0</text><text x="20" y="55" class="svg-muted mono">n=1</text><text x="20" y="85" class="svg-muted mono">n=2</text><text x="20" y="115" class="svg-muted mono">n=3</text><text x="20" y="145" class="svg-muted mono">n=4</text>
+      <text x="460" y="145" class="svg-muted">4C2 = 3C1 + 3C2 = 6</text>
+      <text x="20" y="170" class="svg-muted">Edges are 1: nC0 = nCn = 1 (base case)</text>
+    </g>
+  </svg>
+  <figcaption><code>nCr = (n−1)C(r−1) + (n−1)Cr</code>.</figcaption>
+</figure>
+<pre class="code" data-file="ncr.c">
+#include &lt;stdio.h&gt;
+
+int fact(int n) { return n == 0 ? 1 : fact(n - 1) * n; }
+
+int C(int n, int r) {              // formula: O(n)
+    return fact(n) / (fact(r) * fact(n - r));
+}
+
+int NCR(int n, int r) {            // Pascal: tree recursion, O(2^n)
+    if (r == 0 || n == r) return 1;
+    return NCR(n - 1, r - 1) + NCR(n - 1, r);
+}
+
+int main(void) {
+    printf("%d %d\n", C(5, 2), NCR(5, 2));
+    for (int n = 0; n &lt;= 4; n++) {        // print the triangle
+        for (int r = 0; r &lt;= n; r++) printf("%d ", NCR(n, r));
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>10 10
+1
+1 1
+1 2 1
+1 3 3 1
+1 4 6 4 1</pre>
+
+<!-- ============================================================ -->
+<h2 id="hanoi">17. Tower of Hanoi</h2>
+<p>Three towers A, B, C. Move n disks from A to C using B, moving one disk at a time and never putting a bigger disk on a
+smaller one. Bari's thinking: <b>solve for 1, then 2, then assume n−1 is solved</b>:</p>
+<ol>
+  <li>Move n−1 disks from A to B using C. <code>TOH(n−1, A, C, B)</code></li>
+  <li>Move the biggest disk from A to C. <code>printf("(A,C)")</code></li>
+  <li>Move n−1 disks from B to C using A. <code>TOH(n−1, B, A, C)</code></li>
+</ol>
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Tower of Hanoi three steps">
+    <g font-size="13">
+      <path d="M60 110 H580" class="svg-line"/>
+      <path d="M130 110 V30" class="svg-line"/><path d="M320 110 V30" class="svg-line"/><path d="M510 110 V30" class="svg-line"/>
+      <rect x="80" y="90" width="100" height="18" rx="4" class="svg-mark"/><text x="113" y="104" class="svg-ink mono">n</text>
+      <rect x="280" y="90" width="80" height="18" rx="4" class="svg-box"/><rect x="290" y="70" width="60" height="18" rx="4" class="svg-box"/>
+      <text x="295" y="62" class="svg-ink mono">n−1</text>
+      <text x="120" y="130" class="svg-ink mono">A</text><text x="315" y="130" class="svg-ink mono">B</text><text x="505" y="130" class="svg-ink mono">C</text>
+      <path d="M180 85 C 300 20, 420 20, 500 85" class="svg-line"/>
+      <text x="390" y="35" class="svg-muted">step 2: n from A to C</text>
+      <text x="20" y="20" class="svg-muted">after step 1: n−1 disks sit on B</text>
+    </g>
+  </svg>
+  <figcaption>The picture after step 1. Step 2 moves the big disk; step 3 brings the n−1 disks on top of it.</figcaption>
+</figure>
+<pre class="code" data-file="toh.c">
+#include &lt;stdio.h&gt;
+
+void TOH(int n, int A, int B, int C) {   // move n disks from A to C using B
+    if (n &gt; 0) {
+        TOH(n - 1, A, C, B);
+        printf("(%d,%d) ", A, C);
+        TOH(n - 1, B, A, C);
+    }
+}
+
+int main(void) {
+    TOH(3, 1, 2, 3);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>(1,3) (1,2) (3,2) (1,3) (2,1) (2,3) (1,3)</pre>
+<p>Recurrence: <code>T(n) = 2T(n−1) + 1</code> → <code>2ⁿ − 1</code> moves → <span class="cx bad">O(2ⁿ)</span>.
+3 disks = 7 moves, 4 disks = 15, 64 disks (the legend) = 1.8 × 10¹⁹ moves.</p>
+
+<h3>Try it: Tower of Hanoi animation</h3>
+<div class="viz" id="viz-hanoi">
+  <p class="viz-title">Tower of Hanoi</p>
+  <div class="viz-controls">
+    <label>disks <input id="vh-n" type="number" value="3" min="1" max="6" style="width:4rem"></label>
+    <button id="vh-reset">Reset</button><button id="vh-step">Step ▶</button><button id="vh-play">Play</button>
+  </div>
+  <div class="viz-stage" id="vh-stage" style="justify-content:space-around;align-items:flex-end;min-height:190px"></div>
+  <div class="viz-log" id="vh-log"></div>
+</div>
+
+<h3>C++ version with a move counter</h3>
+<pre class="code" data-file="toh.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Hanoi {
+    int moves = 0;
+public:
+    void solve(int n, char from, char via, char to) {
+        if (n == 0) return;
+        solve(n - 1, from, to, via);
+        cout &lt;&lt; "disk " &lt;&lt; n &lt;&lt; ": " &lt;&lt; from &lt;&lt; " -&gt; " &lt;&lt; to &lt;&lt; "\n";
+        moves++;
+        solve(n - 1, via, from, to);
+    }
+    int count() const { return moves; }
+};
+
+int main() {
+    Hanoi h;
+    h.solve(2, 'A', 'B', 'C');
+    cout &lt;&lt; "moves = " &lt;&lt; h.count() &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output" data-open>disk 1: A -&gt; B
+disk 2: A -&gt; C
+disk 1: B -&gt; C
+moves = 3</pre>
+
+<!-- ============================================================ -->
+<h2 id="quiz-solutions">18. Quiz 1 solutions (how to trace them)</h2>
+<p>The course quiz (in 📝 Quiz below) is full of GATE-style "what does it print" questions. Bari's method for each:</p>
+<ul>
+  <li><b>Static variable?</b> Draw it once, outside the tree, and update it as you go.</li>
+  <li><b>Pass by reference (<code>int &amp;x</code>)?</b> All calls share x, so use its <i>final</i> value in the returning phase.</li>
+  <li><b>Loop with recursive calls inside?</b> Build a table bottom-up: fun(1), fun(2), … then fun(n).</li>
+  <li><b>printf after the call?</b> It prints in reverse order of calls.</li>
+</ul>
+<pre class="code" data-file="quiz4.c">
+#include &lt;stdio.h&gt;
+
+int fun(int n) {
+    int x = 1, k;
+    if (n == 1) return x;
+    for (k = 1; k &lt; n; ++k)
+        x = x + fun(k) * fun(n - k);
+    return x;
+}
+
+int main(void) {
+    for (int n = 1; n &lt;= 5; n++) printf("fun(%d) = %d\n", n, fun(n));
+    return 0;
+}
+</pre>
+<pre class="output">fun(1) = 1
+fun(2) = 2
+fun(3) = 5
+fun(4) = 15
+fun(5) = 51</pre>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Sum of digits and reverse print</h3>
+  <p>Write <code>digitSum(n)</code> recursively (e.g. 2048 → 14) and <code>printReverse(n)</code> that prints the digits
+  from last to first (2048 → 8 4 0 2). Then use the returning phase to print them first to last.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+int digitSum(int n) {
+    if (n == 0) return 0;
+    return digitSum(n / 10) + n % 10;
+}
+
+void printReverse(int n) {      // calling phase prints
+    if (n == 0) return;
+    printf("%d ", n % 10);
+    printReverse(n / 10);
+}
+
+void printForward(int n) {      // returning phase prints
+    if (n == 0) return;
+    printForward(n / 10);
+    printf("%d ", n % 10);
+}
+
+int main(void) {
+    printf("%d\n", digitSum(2048));
+    printReverse(2048); printf("\n");
+    printForward(2048); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output">14
+8 4 0 2
+2 0 4 8</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Recursive binary search and array sum</h3>
+  <p>Write <code>sumArr(A, n)</code> = sum of the first n elements, and recursive binary search on a sorted array.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+
+int sumArr(int A[], int n) {                 // O(n)
+    if (n == 0) return 0;
+    return sumArr(A, n - 1) + A[n - 1];
+}
+
+int bsearch_rec(int A[], int l, int h, int key) {   // O(log n)
+    if (l &gt; h) return -1;
+    int mid = (l + h) / 2;
+    if (A[mid] == key) return mid;
+    if (key &lt; A[mid]) return bsearch_rec(A, l, mid - 1, key);
+    return bsearch_rec(A, mid + 1, h, key);
+}
+
+int main(void) {
+    int A[] = {3, 6, 8, 12, 15, 20, 27};
+    printf("sum = %d\n", sumArr(A, 7));
+    printf("index of 15 = %d\n", bsearch_rec(A, 0, 6, 15));
+    printf("index of 5 = %d\n", bsearch_rec(A, 0, 6, 5));
+    return 0;
+}
+</pre>
+<pre class="output">sum = 91
+index of 15 = 4
+index of 5 = -1</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Climbing stairs with memoization</h3>
+  <p>You can climb 1 or 2 steps at a time. How many ways to climb n steps? Write it with memoization and count calls for n = 30.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+long long ways(int n, vector&lt;long long&gt; &amp;memo) {
+    if (n &lt;= 1) return 1;                 // 0 or 1 step: one way
+    if (memo[n] != -1) return memo[n];
+    return memo[n] = ways(n - 1, memo) + ways(n - 2, memo);
+}
+
+int main() {
+    int n = 30;
+    vector&lt;long long&gt; memo(n + 1, -1);
+    cout &lt;&lt; "ways(" &lt;&lt; n &lt;&lt; ") = " &lt;&lt; ways(n, memo) &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">ways(30) = 1346269</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/fibonacci-number/">LeetCode 509 · Fibonacci Number</a></td><td class="diff-e">Easy</td><td>Recursion → memo → two variables</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/climbing-stairs/">LeetCode 70 · Climbing Stairs</a></td><td class="diff-e">Easy</td><td>Fibonacci in disguise</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/power-of-two/">LeetCode 231 · Power of Two</a></td><td class="diff-e">Easy</td><td>Recursive divide by 2, or <code>n &amp; (n-1)</code></td></tr>
+  <tr><td><a href="https://leetcode.com/problems/powx-n/">LeetCode 50 · Pow(x, n)</a></td><td class="diff-m">Medium</td><td>Bari's squaring power; careful with negative n</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/pascals-triangle/">LeetCode 118 · Pascal's Triangle</a></td><td class="diff-e">Easy</td><td>nCr = (n−1)C(r−1) + (n−1)Cr</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/k-th-symbol-in-grammar/">LeetCode 779 · K-th Symbol in Grammar</a></td><td class="diff-m">Medium</td><td>Recurse on the parent position</td></tr>
+  <tr><td><a href="https://www.geeksforgeeks.org/problems/tower-of-hanoi-1587115621/1">GFG · Tower Of Hanoi</a></td><td class="diff-m">Medium</td><td>Print moves, return 2ⁿ − 1</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Course Q1: <code>int f(int n){ static int i = 1; if (n &gt;= 5) return n; n = n + i; i++; return f(n); }</code> What does <code>f(1)</code> return?</p>
+  <ol class="opts"><li>5</li><li>6</li><li data-correct>7</li><li>8</li></ol>
+  <p class="why">n: 1 → 1+1 = 2 (i becomes 2) → 2+2 = 4 (i = 3) → 4+3 = 7 (i = 4) → 7 ≥ 5, return 7. The static i keeps growing.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q2: <code>foo(int n, int sum)</code> adds the last digit k to sum, calls <code>foo(n/10, sum)</code>, then prints k. main calls <code>foo(2048, 0)</code> and then prints sum. Output?</p>
+  <ol class="opts"><li>8, 4, 0, 2, 14</li><li>8, 4, 0, 2, 0</li><li>2, 0, 4, 8, 14</li><li data-correct>2, 0, 4, 8, 0</li></ol>
+  <p class="why">printf comes after the call, so digits print in returning order 2 0 4 8. sum is passed by value, so main's sum is still 0.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q3: <code>int f(int &amp;x, int c){ c = c - 1; if (c == 0) return 1; x = x + 1; return f(x, c) * x; }</code> with p = 5, what is <code>f(p, p)</code>?</p>
+  <ol class="opts"><li>3024</li><li data-correct>6561</li><li>55440</li><li>161051</li></ol>
+  <p class="why">x is by reference: it becomes 6, 7, 8, 9 on the way down (4 increments). On the way back every multiply uses the final x = 9: 1 × 9 × 9 × 9 × 9 = 6561.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q4: <code>fun(n)</code> returns <code>1 + Σ fun(k)·fun(n−k)</code> for k = 1..n−1, and fun(1) = 1. What is fun(5)?</p>
+  <ol class="opts"><li>52</li><li data-correct>51</li><li>50</li><li>49</li></ol>
+  <p class="why">Bottom-up: fun(2) = 2, fun(3) = 1+2+2 = 5, fun(4) = 1+5+4+5 = 15, fun(5) = 1+15+10+10+15 = 51.</p>
+</div>
+<div class="quiz">
+  <p class="q">Course Q5: <code>count(n)</code> prints n, prints static d, d++, calls count(n−1) if n &gt; 1, then prints d. Output of count(3)?</p>
+  <ol class="opts"><li data-correct>3 1 2 2 1 3 4 4 4</li><li>3 1 2 1 1 1 2 2 2</li><li>3 1 2 2 1 3 4</li><li>3 1 2 1 1 1 2</li></ol>
+  <p class="why">Calling phase prints (3,1) (2,2) (1,3) and d reaches 4. Each of the three calls then prints d = 4 while returning.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which function is tail recursive?</p>
+  <ol class="opts"><li><code>return f(n-1) + n;</code></li><li data-correct><code>printf(...); f(n-1);</code></li><li><code>f(n-1); printf(...);</code></li><li><code>return n * f(n-1);</code></li></ol>
+  <p class="why">Tail recursion means nothing happens after the call returns. In the others an addition, a print or a multiplication is still pending.</p>
+</div>
+<div class="quiz">
+  <p class="q">Time complexity of <code>void f(int n){ if(n&gt;0){ f(n-1); f(n-1); } }</code>?</p>
+  <ol class="opts"><li>O(n)</li><li>O(n²)</li><li data-correct>O(2ⁿ)</li><li>O(log n)</li></ol>
+  <p class="why">T(n) = 2T(n−1) + 1 gives 2ⁿ⁺¹ − 1 calls.</p>
+</div>
+<div class="quiz">
+  <p class="q">Why does memoized Fibonacci run in O(n)?</p>
+  <ol class="opts"><li>It uses a loop</li><li data-correct>Each fib(k) is computed once and then looked up</li><li>It uses static variables</li><li>The stack is not used</li></ol>
+  <p class="why">There are only n+1 different sub-problems; the table stores each answer the first time.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Topic</th><th>Key fact</th><th>Time / space</th></tr>
+    <tr><td>Phases</td><td>Before the call = calling phase, after the call = returning phase</td><td>—</td></tr>
+    <tr><td>Stack</td><td>One activation record per active call</td><td>space = max depth</td></tr>
+    <tr><td>Static / global</td><td>One shared copy, not in the stack, not reset between calls</td><td>—</td></tr>
+    <tr><td>Tail</td><td>Call is last; converts to a loop</td><td>O(n) / O(n) (loop O(1))</td></tr>
+    <tr><td>Head</td><td>Call is first; work in returning phase</td><td>O(n) / O(n)</td></tr>
+    <tr><td>Tree</td><td>More than one call; <code>T(n)=2T(n−1)+1</code></td><td>O(2ⁿ) / O(n)</td></tr>
+    <tr><td>Indirect / nested</td><td>A↔B calls; <code>f(f(n+11))</code> (= 91 for n ≤ 100)</td><td>—</td></tr>
+    <tr><td>Sum, factorial</td><td><code>s(n)=s(n−1)+n</code>, <code>f(n)=f(n−1)·n</code></td><td>O(n) (sum has O(1) formula)</td></tr>
+    <tr><td>Power</td><td>Square when even: <code>p(m·m, n/2)</code></td><td>O(log n)</td></tr>
+    <tr><td>Taylor eˣ</td><td>Static p, f: O(n); Horner <code>s = 1 + x·s/n</code></td><td>O(n)</td></tr>
+    <tr><td>Fibonacci</td><td>Plain O(2ⁿ); memo / loop O(n)</td><td>loop space O(1)</td></tr>
+    <tr><td>nCr</td><td><code>C(n,r) = C(n−1,r−1) + C(n−1,r)</code>, base r=0 or r=n</td><td>formula O(n)</td></tr>
+    <tr><td>Tower of Hanoi</td><td><code>TOH(n−1,A,C,B); move A→C; TOH(n−1,B,A,C)</code></td><td>2ⁿ − 1 moves, O(2ⁿ)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  // ---------- call stack + recursion tree stepper ----------
+  const $ = (id) => document.getElementById(id);
+  let ev = [], nodes = [], pos = 0, timer = null;
+
+  function build(kind, n) {
+    ev = []; nodes = [];
+    const memo = {};
+    function call(label, parent, body) {
+      const id = nodes.length;
+      nodes.push({ id, label, parent, kids: [] });
+      if (parent >= 0) nodes[parent].kids.push(id);
+      ev.push({ t: 'call', id });
+      const r = body(id);
+      ev.push({ t: 'ret', id, val: r });
+      return r;
+    }
+    const out = (id, v) => ev.push({ t: 'out', id, v });
+    const f = {
+      tail: (k, p) => call(`fun1(${k})`, p, (id) => { if (k > 0) { out(id, k); f.tail(k - 1, id); } }),
+      head: (k, p) => call(`fun2(${k})`, p, (id) => { if (k > 0) { f.head(k - 1, id); out(id, k); } }),
+      tree: (k, p) => call(`fun(${k})`, p, (id) => { if (k > 0) { out(id, k); f.tree(k - 1, id); f.tree(k - 1, id); } }),
+      fact: (k, p) => call(`fact(${k})`, p, (id) => (k === 0 ? 1 : f.fact(k - 1, id) * k)),
+      fib: (k, p) => call(`fib(${k})`, p, (id) => (k <= 1 ? k : f.fib(k - 2, id) + f.fib(k - 1, id))),
+      mfib: (k, p) => call(`fib(${k})`, p, (id) => {
+        if (k <= 1) return (memo[k] = k);
+        const a = k - 2 in memo ? (ev.push({ t: 'memo', id, k: k - 2, v: memo[k - 2] }), memo[k - 2]) : f.mfib(k - 2, id);
+        const b = k - 1 in memo ? (ev.push({ t: 'memo', id, k: k - 1, v: memo[k - 1] }), memo[k - 1]) : f.mfib(k - 1, id);
+        return (memo[k] = a + b);
+      }),
+    };
+    f[kind](n, -1);
+  }
+
+  function layout() {
+    let leaf = 0;
+    const place = (id, d) => {
+      const nd = nodes[id]; nd.d = d;
+      if (!nd.kids.length) nd.x = leaf++;
+      else { nd.kids.forEach((c) => place(c, d + 1)); nd.x = (nodes[nd.kids[0]].x + nodes[nd.kids[nd.kids.length - 1]].x) / 2; }
+    };
+    place(0, 0);
+    return leaf;
+  }
+
+  function render() {
+    const st = nodes.map(() => 0), stack = [], outs = [];
+    let msg = 'Press Step to make the first call.';
+    for (let i = 0; i < pos; i++) {
+      const e = ev[i], nd = nodes[e.id];
+      if (e.t === 'call') { stack.push(e.id); st[e.id] = 1; msg = `call ${nd.label}: push a new frame`; }
+      else if (e.t === 'ret') { stack.pop(); st[e.id] = 2; msg = `${nd.label} ends${e.val !== undefined ? ' and returns ' + e.val : ''}: pop its frame`; }
+      else if (e.t === 'out') { outs.push(e.v); msg = `${nd.label} prints ${e.v}`; }
+      else if (e.t === 'memo') { msg = `${nd.label}: F[${e.k}] = ${e.v} already in table, no call`; }
+    }
+    $('vs-frames').innerHTML = stack.slice().reverse().map((id, i) =>
+      `<div class="cell${i === 0 ? ' hl' : ''}" style="padding:0 .5rem">${nodes[id].label}</div>`).join('') +
+      '<div class="cell dim" style="padding:0 .5rem">main</div>';
+    const leaves = layout(), W = Math.max(leaves * 62, 200), depth = Math.max(...nodes.map((n) => n.d)) + 1, H = depth * 52 + 10;
+    const X = (nd) => 31 + nd.x * 62, Y = (nd) => 22 + nd.d * 52;
+    let svg = '';
+    nodes.forEach((nd) => { if (nd.parent >= 0 && st[nd.id]) svg += `<path d="M${X(nodes[nd.parent])} ${Y(nodes[nd.parent]) + 12} L${X(nd)} ${Y(nd) - 12}" class="svg-line"/>`; });
+    nodes.forEach((nd) => {
+      if (!st[nd.id]) return;
+      svg += `<rect x="${X(nd) - 29}" y="${Y(nd) - 12}" width="58" height="24" rx="5" class="${st[nd.id] === 1 ? 'svg-mark' : 'svg-box'}"/>` +
+        `<text x="${X(nd)}" y="${Y(nd) + 4}" text-anchor="middle" font-size="11" class="svg-ink mono">${nd.label}</text>`;
+    });
+    const t = $('vs-tree'); t.setAttribute('viewBox', `0 0 ${W} ${H}`); t.setAttribute('width', W); t.setAttribute('height', H); t.innerHTML = svg;
+    const calls = ev.slice(0, pos).filter((e) => e.t === 'call').length;
+    $('vs-out').textContent = `output: ${outs.join(' ')}   ·   calls so far: ${calls} / ${nodes.length}   ·   stack depth: ${stack.length}`;
+    $('vs-log').textContent = pos >= ev.length ? `Done. ${msg}` : msg;
+  }
+
+  function reset() {
+    clearInterval(timer); timer = null; $('vs-play').textContent = 'Play';
+    const kind = $('vs-fn').value, lim = { tail: 6, head: 6, tree: 4, fact: 6, fib: 5, mfib: 6 }[kind];
+    let n = Math.max(0, Math.min(lim, parseInt($('vs-n').value, 10) || 0));
+    $('vs-n').value = n;
+    build(kind, n); pos = 0; render();
+  }
+  $('vs-reset').onclick = reset;
+  $('vs-fn').onchange = reset;
+  $('vs-n').onchange = reset;
+  $('vs-step').onclick = () => { if (pos < ev.length) { pos++; render(); } };
+  $('vs-back').onclick = () => { if (pos > 0) { pos--; render(); } };
+  $('vs-play').onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; $('vs-play').textContent = 'Play'; return; }
+    if (pos >= ev.length) pos = 0;
+    $('vs-play').textContent = 'Pause';
+    timer = setInterval(() => { if (pos >= ev.length) { clearInterval(timer); timer = null; $('vs-play').textContent = 'Play'; return; } pos++; render(); }, 600);
+  };
+  reset();
+
+  // ---------- Tower of Hanoi ----------
+  let pegs, moves, mi, ht = null, hn;
+  function hReset() {
+    clearInterval(ht); ht = null; $('vh-play').textContent = 'Play';
+    hn = Math.max(1, Math.min(6, parseInt($('vh-n').value, 10) || 3)); $('vh-n').value = hn;
+    pegs = [[], [], []]; for (let d = hn; d >= 1; d--) pegs[0].push(d);
+    moves = []; (function toh(n, a, b, c) { if (n > 0) { toh(n - 1, a, c, b); moves.push([n, a, c]); toh(n - 1, b, a, c); } })(hn, 0, 1, 2);
+    mi = 0; hDraw(-1); $('vh-log').textContent = `${hn} disks need 2^${hn} − 1 = ${moves.length} moves.`;
+  }
+  function hDraw(last) {
+    $('vh-stage').innerHTML = pegs.map((p, i) =>
+      `<div style="display:flex;flex-direction:column-reverse;align-items:center;gap:3px;min-width:30%;border-bottom:3px solid var(--muted);padding-bottom:4px;min-height:170px">` +
+      `<div style="order:-1;font:700 13px var(--mono);color:var(--muted)">${'ABC'[i]}</div>` +
+      p.map((d) => `<div class="cell${d === last ? ' hl' : ''}" style="height:1.4rem;min-width:0;width:${18 + d * 14}%;font-size:12px">${d}</div>`).join('') + '</div>').join('');
+  }
+  function hStep() {
+    if (mi >= moves.length) return false;
+    const [d, a, c] = moves[mi++]; pegs[c].push(pegs[a].pop()); hDraw(d);
+    $('vh-log').textContent = `move ${mi}/${moves.length}: disk ${d} from ${'ABC'[a]} to ${'ABC'[c]}` + (mi === moves.length ? '  ✓ solved' : '');
+    return true;
+  }
+  $('vh-reset').onclick = hReset; $('vh-n').onchange = hReset;
+  $('vh-step').onclick = hStep;
+  $('vh-play').onclick = () => {
+    if (ht) { clearInterval(ht); ht = null; $('vh-play').textContent = 'Play'; return; }
+    if (mi >= moves.length) hReset();
+    $('vh-play').textContent = 'Pause';
+    ht = setInterval(() => { if (!hStep()) { clearInterval(ht); ht = null; $('vh-play').textContent = 'Play'; } }, 650);
+  };
+  hReset();
+})();
+</script>
+</body>
+</html>
