@@ -54,4 +54,11 @@ Markup the app enhances:
 - Mark extras not in the video with "🔍 Not in the video" (STL equivalents, interview tricks, edge cases).
 
 ## Progress
-- 2026-12-01: site built; all 23 sections written from transcripts available at that time + course PDFs/code.
+- 2026-12-01: site built and live (https://atanu.tech/DSA-Notes/). All 23 sections written from course PDFs/code/quizzes
+  (transcripts did not exist yet), 250+ programs verified by the checker.
+- Checked against the full video transcripts the same evening: s01, s02, s03, s04, s05, s06, s14, s15, s16, s17, s18, s19, s20, s21, s22.
+- **Still to check against transcripts**: s07 (course 08), s08 (09), s09 (10), s10 (11), s11 (12), s12 (13), s13 (14).
+  Transcribe first if `transcripts/sNN` is missing, then for each page: read every transcript, add the instructor's
+  examples/traces/warnings, fix what disagrees, keep the checker passing.
+- Known small doubts: s04 Hanoi legend (he says 16 golden discs, page says 64); s17 last red-black deletion row
+  reconstructed from an unclear transcript; s20 ideal-hashing key 9 vs 18 unclear in transcript.
