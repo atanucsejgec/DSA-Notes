@@ -84,7 +84,8 @@ Insert 20, 10, 30 and you get a nice balanced tree. Search time = height, so we 
 bf = height of left subtree − height of right subtree   =  hl − hr
 </pre>
 <p>A BST is an <mark>AVL tree when every node has bf ∈ {−1, 0, +1}</mark>, that is <code>|bf| ≤ 1</code>.
-If some node gets bf = +2 or −2, that node is <b>imbalanced</b> and we must rotate.</p>
+If some node gets bf = +2 or −2, that node is <b>imbalanced</b> and we must rotate. If even one node is imbalanced,
+the whole tree is called imbalanced.</p>
 
 <ul>
   <li><b>bf = +1</b>: left side is one taller (left-heavy, still OK)</li>
@@ -128,6 +129,15 @@ If some node gets bf = +2 or −2, that node is <b>imbalanced</b> and we must ro
   <figcaption>Balance factor of every node must be -1, 0 or +1. A node with |bf| = 2 (marked) is where we rotate.</figcaption>
 </figure>
 
+<div class="box warn"><span class="box-title">⚠️ Two mistakes Sir warns about</span>
+  <ul>
+    <li><b>Count height (levels), not nodes.</b> A left subtree with 4 nodes in a chain of 3 levels has height 3, not 4.</li>
+    <li><b>You will never see bf = 3 or −3 in a real AVL tree.</b> As soon as a node reaches ±2 you rotate, so it never
+    gets worse. A drawing with bf 3 is an invalid example. If you skipped a rotation and kept inserting, bf could reach
+    −3, −4 …; that must never happen.</li>
+  </ul>
+</div>
+
 <div class="box info"><span class="box-title">📏 Height convention used in this course</span>
   <p>In the code, a <b>leaf has height 1</b> and an empty (NULL) subtree has height 0. In the whiteboard lectures Sir
   sometimes counts height from 0 (leaf = 0). It does not matter for bf, because bf is a <i>difference</i> of heights.
@@ -151,6 +161,14 @@ If some node gets bf = +2 or −2, that node is <b>imbalanced</b> and we must ro
 <p>Sir's way to remember: <b>always look at only 3 nodes</b> — the imbalanced node, its child and grandchild on the
 path of insertion. Out of these three, the <mark>middle value becomes the new root</mark> of that part, the smaller goes
 left and the bigger goes right.</p>
+
+<p><b>What "rotation" means</b> (Sir's analogy): imagine the path is a thread. Hold the imbalanced node with your finger
+and pull the thread to one side; everything turns around your finger. In LL, pulling 30 to the right brings 20 up
+into 30's place and 10 moves up a little. The node at the rotated position always ends with <b>bf 0</b> (it was 2).</p>
+<p><b>Names:</b> he names a rotation after its imbalance (LL imbalance → LL rotation). Others call LL a <i>right</i> or
+<i>clockwise</i> rotation, and RR a <i>left</i> or <i>anticlockwise</i> one. There is no standard name; he uses LL/RR/LR/RL
+because they make the bigger cases easier to explain. <mark>A rotation always involves just 3 nodes</mark>, even in a tree
+with a thousand nodes.</p>
 
 <h3>LL rotation</h3>
 <figure class="diagram">
@@ -276,6 +294,14 @@ left and the bigger goes right.</p>
   </svg>
   <figcaption>RL imbalance: 10 has bf -2 and its right child 30 has bf 1. The grandchild 20 becomes the root.</figcaption>
 </figure>
+
+<p><b>Single vs double:</b> LL and RR are <b>single</b> rotations; LR and RL are <b>double</b> rotations. A double
+rotation still counts as <b>one</b> rotation that has two steps ("the person is one, only his size is double"). The
+direct method for LR / RL: send the newly inserted (middle) node up to the imbalanced node's place, and the old root
+slides down to the right (LR) or left (RL).</p>
+<p><b>The idea behind AVL</b>: 3 keys can form 2n!/(n!(n+1)!) = <b>5</b> different BSTs (the Catalan number). Four of them
+have height 2 (a chain), only one has the minimum height 1. All 4 rotations simply turn one of the four tall shapes
+into that one short shape: every rotation ends with the same picture, middle key on top.</p>
 
 <div class="box tip"><span class="box-title">💡 Only one rotation per insert</span>
   <p>After an insertion, rotating at the lowest imbalanced node brings that subtree back to the <b>same height it had
@@ -472,6 +498,19 @@ left and the bigger goes right.</p>
   <figcaption>General RL: mirror of LR. CL goes to A's right, CR goes to B's left.</figcaption>
 </figure>
 
+<p><b>Only look 2 steps down.</b> From the imbalanced node, follow the insertion path just two steps: those 3 nodes decide
+the rotation. Whatever lies below the grandchild does not matter. Sir's examples:</p>
+<ul>
+  <li><b>LL on a bigger tree:</b> a balanced 9-node tree with root 20 (left child 10, whose left is 5; right child 30) gets
+  key 4 under 5. The root becomes imbalanced; from it the path goes left, left → LL. 10 moves up to the root, 20 goes
+  down to the right, and 10's old right subtree (25 with its right child) becomes 20's left subtree, untouched. Inserting
+  6 instead of 4 would also be LL: only the first two steps count.</li>
+  <li><b>LR on a bigger tree:</b> insert 27 into a balanced tree with root 40; the path from 40 is left (20), right (30),
+  then further down. 40 gets bf 2, 20 gets −1 → LR. 30 becomes the root, 40 goes right, 20 stays left with 10 and 5;
+  30's left subtree (25 → 27) goes to 20's right, 30's right subtree (35) becomes 40's left. After the rotation the
+  node at the rotated position has bf 0.</li>
+</ul>
+<p>He shows the formulas for LL and LR only and leaves RR and RL as an exercise (they are the mirrors drawn above).</p>
 <p>How to check yourself: write the inorder sequence before and after. For LR it is
 <code>BL B CL C CR A AR</code> in both pictures. If the inorder changes, your rotation is wrong.</p>
 
@@ -650,6 +689,12 @@ Root = 25, height = 3</pre>
 <p>LRRotation moves two subtrees: <code>plr-&gt;lchild</code> goes to <code>pl-&gt;rchild</code> and
 <code>plr-&gt;rchild</code> goes to <code>p-&gt;lchild</code>; then plr takes pl on its left and p on its right.
 Heights are updated bottom-up: pl, p, then plr.</p>
+<p><b>How he tests it in the video:</b> he writes LLRotation first and leaves the other three as dummy functions that
+<code>return NULL</code> (so the program compiles without warnings), inserts <code>10, 5, 2</code> and checks in the
+debugger that the root became 5 (height 2, left 2, right 10). For LRRotation he inserts <code>50, 10, 20</code> and checks
+the root is 20 with children 10 and 50. RR and RL are left to you: swap left and right everywhere. In VS Code do the same
+with a breakpoint after the inserts and look at <code>root</code> in the Variables panel. He counts a leaf's height as 1
+in the code ("you can start from 0 also, that's your choice"); <code>NodeHeight</code> returns the larger child height + 1.</p>
 
 <div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
   <ul>
@@ -667,7 +712,21 @@ changes a fixed number of pointers: <span class="cx good">O(1)</span>.</p>
 
 <!-- ============================================================ -->
 <h2 id="generate">5. Generating an AVL tree</h2>
-<p>Sir's example: insert <code>40, 20, 10, 25, 30, 22, 50</code> one by one. After each insert, find the lowest
+<p><b>The board example in the video</b>: insert <code>10, 20, 30, 25, 28, 27, 5</code>.</p>
+<table>
+  <tr><th>Insert</th><th>What happens</th></tr>
+  <tr><td>10, 20</td><td>10 bf = −1. Fine.</td></tr>
+  <tr><td>30</td><td>10 bf = −2, 20 bf = −1 → <b>RR at 10</b>: 20(10, 30)</td></tr>
+  <tr><td>25</td><td>Left of 30. bf: 30 = 1, 20 = −1. Fine.</td></tr>
+  <tr><td>28</td><td>Right of 25. Two nodes become imbalanced: 30 (bf 2) and 20 (bf −2). Fix the <b>first imbalanced ancestor</b> from the new node, 30: 30 bf 2, 25 bf −1 → <b>LR at 30</b>: 28 takes its place. 20(10, 28(25, 30)), now 20 is balanced too.</td></tr>
+  <tr><td>27</td><td>Right of 25. 20 bf −2, 28 bf 1 → <b>RL at 20</b>: 25 becomes root; 25's right child 27 becomes the left child of 28. 25(20(10), 28(27, 30))</td></tr>
+  <tr><td>5</td><td>Left of 10. 20 bf 2, 10 bf 1 → <b>LL at 20</b>: 25(10(5, 20), 28(27, 30))</td></tr>
+</table>
+<p>Count: <b>4 rotations</b> for 7 keys (RR and LL single, LR and RL double). Final height 2 (counting from 0), the minimum
+possible. The same keys in a plain BST give a chain-like tree of height 5: searching 27 needs <b>6 comparisons</b>
+instead of at most 3. Sir's last point: if you count height from 1, the height equals the maximum number of comparisons;
+heights and levels are only for analysis, so starting from 0 or 1 are both fine.</p>
+<p>Another example: insert <code>40, 20, 10, 25, 30, 22, 50</code> one by one. After each insert, find the lowest
 node with bf = ±2 and apply the right rotation.</p>
 
 <table>
@@ -791,6 +850,11 @@ That gives six cases (Sir's names):</p>
 
 <p>The <b>0</b> cases never happen during insertion (a freshly grown child always has bf ±1), so they are new for
 deletion. For L0, LL is the usual choice: it gives bf −1 at the new root and +1 at the old root, still valid.</p>
+<p>Sir's words: "don't panic with these six rotations, they are not new". The six names only tell you <b>which of the
+four insertion rotations</b> to use. For L0 (and R0) you really have a choice: in his example LL lifts 10, LR lifts 20,
+and both give a valid AVL tree. One difference from insertion: in the 0 cases the node at the rotated position does
+<b>not</b> end with bf 0, because the heavy child's two sides were already equal. He works out L1, L−1, L0 (deleting
+from the right) and leaves R1, R−1, R0 as your exercise.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 778 208" role="img" aria-label="L0 deletion rotation" style="max-width:1011px">
@@ -1019,8 +1083,15 @@ N(h) = N(h−1) + N(h−2) + 1        N(1) = 1, N(2) = 2
 h :  1  2  3  4  5   6   7   8
 N :  1  2  4  7  12  20  33  54
 </pre>
+<p>Sir builds this table by drawing the thinnest trees (heights counted from 1, and N(0) = 0, N(1) = 1 as the two
+starting values). His trap: for height 3 you might draw a chain of 3 nodes, but the root then has bf 2. It is not an
+AVL tree; you need a 4th node on the other side. So N(3) = 4, not 3. The pattern: 4 + 7 + 1 = 12, 7 + 12 + 1 = 20.</p>
+<p><b>Reading the table backwards</b> gives the maximum height for n nodes: the numbers are the <i>minimum</i> nodes for
+each height, so 12 to 19 nodes → max height 5, 20 to 32 nodes → max height 6 (13, 15 or 19 nodes: still 5).
+Minimum height comes from the maximum-nodes formula: ⌈log₂(n + 1)⌉. Same trick as for binary trees: swap min and max.</p>
 <p>This is just like Fibonacci (N(h) = F(h+2) − 1). Fibonacci grows like φ<sup>h</sup> with φ ≈ 1.618, so
-n ≥ φ<sup>h</sup> roughly, which gives <mark>h ≤ 1.44 log₂ n</mark>. An AVL tree is at most about 44% taller than a
+n ≥ φ<sup>h</sup> roughly, which gives <mark>h ≤ 1.44 log₂ n</mark> (Sir writes the derived bound as about 1.44 log₂ n + 2; the ratio of two
+consecutive Fibonacci numbers is ≈ 1.6, which is why Fibonacci is called a "balanced" series, and AVL trees follow it). An AVL tree is at most about 44% taller than a
 perfect tree. That is why every operation is <span class="cx good">O(log n)</span>.</p>
 
 <figure class="diagram">

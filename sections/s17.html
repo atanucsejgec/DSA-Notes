@@ -51,7 +51,11 @@ more than one key.</p>
   <li>Keys inside a node are sorted. In a node <code>[a | b]</code>: left subtree &lt; a, middle subtree between a and b, right subtree &gt; b.</li>
   <li><mark>All leaves are at the same level.</mark> The tree is always perfectly height-balanced.</li>
   <li>Every node except the root is at least half full: ⌈3/2⌉ = 2 children (1 key) minimum.</li>
+  <li>It is a search tree, so <b>no duplicates</b>: if the key is already there, it is not inserted.</li>
 </ul>
+<p>Trees whose nodes hold several keys are called <b>multi-way (m-way) search trees</b>, m = degree. A 2-3 tree is the
+m-way search tree of degree 3 with the two B-tree rules added (all leaves on one level, every node at least ⌈m/2⌉
+children), which is what keeps it balanced.</p>
 
 <h3>Insertion: always in a leaf, split when full</h3>
 <p>Search for the key like in a BST and put it in the leaf where the search ends. If the leaf now has <b>3 keys</b> it
@@ -91,11 +95,18 @@ If the parent overflows too, split it as well. If the root splits, a new root is
 leaf, then delete from that leaf. So deletion always happens in a leaf. Now:</p>
 <ol>
   <li><b>Leaf still has 1 key</b> → done.</li>
-  <li><b>Leaf becomes empty and a near sibling has 2 keys → borrow.</b> The sibling's key goes up into the parent and
+  <li><b>Leaf becomes empty and a near sibling has 2 keys → borrow.</b> Always try borrowing first; merge only when no sibling can lend. The sibling's key goes up into the parent and
   the parent's key comes down into the empty node (like a rotation).</li>
   <li><b>Sibling has only 1 key → merge.</b> The parent key comes down and joins the sibling. The parent loses a key;
-  if the parent becomes empty, repeat the same fix one level up. If the root becomes empty, the tree loses a level.</li>
+  if the parent becomes empty, repeat the same fix one level up (it cascades, like splits did at insertion). If the root becomes empty, the tree loses a level.
+  You may merge with the left or the right sibling; both are correct. Merging is the opposite of splitting.</li>
 </ol>
+<p>When an internal node loses a key during borrowing or merging, its children move with the keys: the child of the key
+that goes up is handed over to the node that receives the key coming down. Keys left in a node slide left so the first
+slot is never empty. In the lecture he grows the tree with one more key, <b>90</b> (it joins <code>[80]</code>), and then shrinks it
+by deleting 90 (simple), 80 (merge), 60 (borrow), 20, 50 (internal: in-order predecessor or successor takes its place) and
+40 (merges cascading up to the root), so he shows every case. Replay those deletions yourself on paper; just watching does
+not stick.</p>
 <figure class="diagram">
   <svg viewBox="0 0 370 182" style="max-width:370px" role="img" aria-label="after deleting 80 with merge"><path d="M272 106 L316 136" class="svg-line"/><path d="M272 106 L229 136" class="svg-line"/><path d="M98 106 L141 136" class="svg-line"/><path d="M98 106 L54 136" class="svg-line"/><path d="M185 44 L272 74" class="svg-line"/><path d="M185 44 L98 74" class="svg-line"/><rect x="168" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="185" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="81" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="98" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="37" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="54" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="125" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="141" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="256" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="272" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="212" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="229" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="278" y="137" width="76" height="30" rx="5" class="svg-box"/><text x="316" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">60 | 70</text></svg>
   <svg viewBox="0 0 200 182" style="max-width:200px" role="img" aria-label="after deleting 40 with borrow"><path d="M145 106 L168 136" class="svg-line"/><path d="M145 106 L122 136" class="svg-line"/><path d="M55 106 L78 136" class="svg-line"/><path d="M55 106 L32 136" class="svg-line"/><path d="M100 44 L145 74" class="svg-line"/><path d="M100 44 L55 74" class="svg-line"/><rect x="84" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="100" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="38" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="55" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="16" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="32" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="61" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="78" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="128" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="145" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><rect x="106" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="122" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="151" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="168" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">70</text></svg>
@@ -113,6 +124,11 @@ leaf, then delete from that leaf. So deletion always happens in a leaf. Now:</p>
 <p>Search, insert and delete each walk one root-to-leaf path and do O(1) work per level (split, borrow or merge):
 <span class="cx good">O(log n)</span>.</p>
 
+<p><b>Why 2-3 trees?</b> (his closing points) They are the smallest B-tree, used to study B-trees on paper, because a big
+degree is too hard to draw. B-trees are what databases use. A node holding several keys is also faster to search: getting
+to a node follows a pointer (<i>indirect</i> access), but once there, all its keys are read directly, one after the
+other. And the height is much smaller than a plain BST for the same keys.</p>
+
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Do not create a new child below a leaf when it is full. A 2-3 tree <b>never</b> grows downward. New keys always go
   into an existing leaf, and only a root split adds a level.</p>
@@ -122,9 +138,14 @@ leaf, then delete from that leaf. So deletion always happens in a leaf. Now:</p>
 <h2 id="two-three-four">2. 2-3-4 trees</h2>
 <p>A <b>2-3-4 tree</b> is a B-tree of degree 4. Every node has <b>1, 2 or 3 keys</b> and so <b>2, 3 or 4 children</b>.
 All the rules are the same as 2-3 trees: insert in a leaf, split when it overflows, all leaves on one level.</p>
-<p>A node with 3 keys is <b>full</b> (a 4-node). When a 4th key arrives, split it. We send the <mark>middle of the old three
-keys</mark> up and the new key joins the correct half. (Either middle key gives a valid tree; this choice matches what
-the red-black tree does later.)</p>
+<p>A node with 3 keys is <b>full</b> (a 4-node). When a 4th key arrives, split it. The new thing compared with 2-3 trees:
+now there are <b>4 keys</b> (even), so they cannot be split evenly. One goes up and the other three are shared 1 + 2,
+so the split is either <b>left-biased</b> (2 keys left, 1 right) or <b>right-biased</b> (1 key left, 2 right).
+<mark>The instructor uses a right-biased split: of the 4 sorted keys, the <b>2nd</b> one goes up, the 1st stays on the left,
+the 3rd and 4th go to the right.</mark> Example: <code>[10 | 20 | 30]</code> + 40 → <b>20</b> goes up, left <code>[10]</code>,
+right <code>[30 | 40]</code>. (Left-biased would push 30 up instead; both give valid trees, but use his rule so your
+answers match the video. It is also exactly what the red-black tree does later, where he calls it "not exactly middle,
+right biased".)</p>
 
 <p>Trace: insert <code>10, 20, 30, …, 100</code>.</p>
 <table>
@@ -145,6 +166,17 @@ the red-black tree does later.)</p>
 between log<sub>4</sub>(n+1) − 1 and log<sub>2</sub>(n+1) − 1. Operations are <span class="cx good">O(log n)</span>.</p>
 <p><b>Deletion</b> is the same as for 2-3 trees: delete from a leaf; if a node becomes empty, <b>borrow</b> from a sibling
 that has 2 or 3 keys, otherwise <b>merge</b> with a sibling and pull the parent key down.</p>
+<p>The instructor's deletion examples on the tree above (root <code>[40]</code>; <code>[20]</code> over <code>[10] [30]</code>;
+<code>[60 | 80]</code> over <code>[50] [70] [90 | 100]</code>):</p>
+<table>
+  <tr><th>Delete</th><th>What happens</th></tr>
+  <tr><td>100</td><td>Leaf <code>[90 | 100]</code> → <code>[90]</code>. One key left is enough (a node with 1 key can have 2 children). Done. (He then puts 100 back.)</td></tr>
+  <tr><td>70</td><td>Leaf becomes empty. Left sibling <code>[50]</code> has only 1 key, right sibling <code>[90 | 100]</code> has 2 → <b>borrow via the parent</b>: 80 comes down into the empty leaf, 90 goes up. Parent <code>[60 | 90]</code>, leaves <code>[50] [80] [100]</code>.</td></tr>
+  <tr><td>30</td><td>Leaf empty, sibling <code>[10]</code> has 1 key → <b>merge</b>: 20 comes down, leaf <code>[10 | 20]</code>. Now the parent is empty; its sibling <code>[60 | 90]</code> has 2 keys → borrow through the root: 40 comes down, 60 goes up into the root, and 60's left child <code>[50]</code> moves over to become the right child of 40. Tree: <code>[60]</code>; <code>[40]</code> over <code>[10 | 20] [50]</code>; <code>[90]</code> over <code>[80] [100]</code>.</td></tr>
+  <tr><td>80</td><td>Leaf empty, sibling <code>[100]</code> has 1 key → merge: 90 comes down, <code>[90 | 100]</code>. The parent is empty and its sibling <code>[40]</code> has 1 key → merge again: 60 comes down, <code>[40 | 60]</code> over <code>[10 | 20] [50] [90 | 100]</code>. The root is empty and is removed: the height drops by one.</td></tr>
+</table>
+<p>As with 2-3 trees, the height of a 2-3-4 tree is always <span class="cx good">O(log n)</span>. His advice: take the keys
+and do the insertions and deletions yourself once on paper; after that you remember them and can program them.</p>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p>Real databases and file systems (MySQL InnoDB, PostgreSQL indexes, NTFS, ext4 directories) use <b>B-trees / B+ trees</b>
@@ -211,7 +243,38 @@ parent is also red, we have a <b>red-red conflict</b>. Look at the <b>uncle</b> 
   10 and 30 red. Right: an LR shape (20 is the right child of a left child): first rotate at 10, then at 30, giving the same middle picture.</figcaption>
 </figure>
 
-<h3>Full trace (the lecture's keys)</h3>
+<p><b>Names used in the video:</b> LL and RR rotations are called <b>zig-zig</b> (single rotation); LR and RL are called
+<b>zig-zag</b> (double rotation). He advises thinking in the AVL names (LL, RR, LR, RL): look at the direction of the
+red-red pair and you know which rotation to do. Some books colour the <em>edges</em> instead of the nodes; the course
+colours nodes. NULLs count as black, so a missing uncle is a black uncle.</p>
+
+<h3>The video's trace: 10, 20, 30, 50, 40, 60, 70, 80, 4, 8</h3>
+<p>This is the key list the instructor builds on the board (lecture "Red-Black Tree creation"), and in lecture 6 he
+repeats the same keys side by side with a 2-3-4 tree (last column).</p>
+<table>
+  <tr><th>Insert</th><th>Red-black step</th><th>2-3-4 tree (right-biased split)</th></tr>
+  <tr><td>10</td><td>New node red, but it is the root → black</td><td><code>[10]</code></td></tr>
+  <tr><td>20</td><td>Red right child of black 10: no conflict</td><td><code>[10 | 20]</code></td></tr>
+  <tr><td>30</td><td>Red-red 20–30, uncle NULL (black) → <b>RR (zig-zig) rotation</b>: 20B, children 10R, 30R</td><td><code>[10 | 20 | 30]</code>: black middle, red sides</td></tr>
+  <tr><td>50</td><td>Red-red 30–50, uncle 10 red → <b>recolour</b>: 10, 30 black, 20 red, but 20 is root → black again</td><td>Full → split, 20 up: <code>[20]</code> over <code>[10]</code> <code>[30 | 50]</code></td></tr>
+  <tr><td>40</td><td>40 is left child of red 50, uncle NULL → <b>RL (zig-zag) rotation</b>: 40B with 30R, 50R</td><td><code>[30 | 40 | 50]</code></td></tr>
+  <tr><td>60</td><td>Red-red 50–60, uncle 30 red → <b>recolour</b>: 30, 50 black, 40 red (parent 20 black: ok)</td><td>Split, 40 up: <code>[20 | 40]</code> over <code>[10] [30] [50 | 60]</code></td></tr>
+  <tr><td>70</td><td>Red-red 60–70, uncle NULL → <b>RR rotation</b>: 60B with 50R, 70R</td><td><code>[50 | 60 | 70]</code></td></tr>
+  <tr><td>80</td><td>Red-red 70–80, uncle 50 red → <b>recolour</b>: 50, 70 black, 60 red. Now red-red 40–60, uncle 10 black → <b>RR rotation at 20</b>: 40 becomes the black root, 20R (children 10B, 30B), 60R (children 50B, 70B)</td><td>Split, 60 up: <code>[20 | 40 | 60]</code> over <code>[10] [30] [50] [70 | 80]</code></td></tr>
+  <tr><td>4</td><td>Red left child of black 10: no conflict</td><td>(he leaves 4 and 8 out of the 2-3-4 part as practice)</td></tr>
+  <tr><td>8</td><td>8 is right child of red 4, uncle NULL → <b>LR (zig-zag) rotation</b> at 10: 8B with 4R, 10R</td><td></td></tr>
+</table>
+<p>Final tree: <code>40B</code>; left <code>20R</code> with <code>8B</code> (4R, 10R) and <code>30B</code>; right <code>60R</code>
+with <code>50B</code> and <code>70B</code> (80R). His check: count black nodes on every root-to-NULL path. Always 2
+(3 with the NULL). Note that at 80 the new node was inserted at the bottom but the rotation happened higher up, at 20,
+because the recolour pushed the conflict upward.</p>
+<div class="box tip"><span class="box-title">💡 Tip from the lecture</span>
+  <p>Do not expect the black count to always be 3; it grows with the tree. And to see why the height is at most
+  2 log n: <b>ignore the red nodes</b> and the tree has height about log n; the reds can at most double it.
+  He also says you do not have to memorise the rules: build a tree by hand once and they come back by themselves.</p>
+</div>
+
+<h3>Bigger trace (keys from the course slides)</h3>
 <p>Insert <code>10, 18, 7, 15, 16, 30, 25, 40, 60, 2, 1, 70</code>:</p>
 <table>
   <tr><th>Insert</th><th>Conflict?</th><th>Action</th></tr>
@@ -406,6 +469,10 @@ tree = height of the 2-3-4 tree (+1).</p>
   <figcaption>The red-black tree from inserting 10 … 100 (top) and the 2-3-4 tree from section 2 (bottom).
   Glue 80 to 60 and 100 to 90 and they are the same tree.</figcaption>
 </figure>
+<p>The instructor's general rule for converting: <mark>a key that starts its own 2-3-4 node is <b>black</b>; a key
+that sits inside an existing node next to another key is <b>red</b></mark>. So in a 3-key node the middle key is black and
+the left and right keys are red ("we belong to the middle one"). A red-black tree with no red nodes at all is a 2-3-4
+tree made only of 1-key nodes.</p>
 <p>This also explains rule 4 and rule 5. Two reds in a row would mean a node with 4+ keys (not allowed).
 All leaves of a 2-3-4 tree are on one level, which is exactly "same number of black nodes on every path".</p>
 
@@ -432,6 +499,11 @@ All leaves of a 2-3-4 tree are on one level, which is exactly "same number of bl
 
 <!-- ============================================================ -->
 <h2 id="rb-delete">7. Red-black deletion cases</h2>
+<p>The instructor's starting point: in a BST, the node that is <b>physically</b> removed is always a <b>leaf or a node
+with exactly one child</b>. When you delete a node with two children, its in-order predecessor (or successor) is copied
+in, and that predecessor has no right child (else it would not be the predecessor). So red-black deletion is always
+worked out at the bottom of the tree. Textbooks list 6 or 8 cases; he says "there are no cases": only ask
+<b>is the removed node red or black</b>, and if black, <b>what colour is the sibling and its children</b>.</p>
 <p>Step 1 is a normal BST delete. If the node has two children, copy its in-order predecessor (or successor) into it and
 delete that node instead. So the node really removed has <b>at most one child</b>. Then:</p>
 <ol>
@@ -451,10 +523,31 @@ delete that node instead. So the node really removed has <b>at most one child</b
 </ol>
 <p>Short version from the lecture: <mark>red removed → nothing; black removed → sibling red: rotate; sibling black: recolour
 if its children are black, rotate if it has a red child.</mark></p>
+<p>Why red is free: the red-black rules count only <b>black</b> nodes on each path, so removing a red node never changes a
+black height. Why black is the problem: the NULL that takes its place is black already, and it must also carry the
+removed node's black. It is "black twice" = <b>double black</b>.</p>
 <p><b>Complexity:</b> <span class="cx good">O(log n)</span> time; at most <b>3 rotations</b>, recolouring may climb up.</p>
 
 <!-- ============================================================ -->
 <h2 id="rb-delete-ex">8. Red-black deletion examples</h2>
+<h3>The video's example</h3>
+<p>He uses a tree with keys 10 … 120 (black height 3 counting NULL) and deletes one key after another, checking the black
+count on every path after each step:</p>
+<table>
+  <tr><th>Delete</th><th>What happens</th></tr>
+  <tr><td>90</td><td>Red leaf → just delete. (He puts it back.)</td></tr>
+  <tr><td>100</td><td>Two children → replace by in-order predecessor 90 (or successor 110, your choice; a program can always pick one side, or pick by height). The node physically removed is red 90 → nothing else.</td></tr>
+  <tr><td>110</td><td>No predecessor below it, so successor 120 takes its place; the removed node is red → done.</td></tr>
+  <tr><td>80</td><td>Black leaf → its NULL becomes <b>double black</b>. Sibling 120 is black with NULL (black) children → <b>recolour</b>: 120 red, and the parent, which was red, becomes black and absorbs the extra black.</td></tr>
+  <tr><td>120</td><td>Red → just delete.</td></tr>
+  <tr><td>90</td><td>Black leaf → double black, sibling (40) is <b>red</b> → rotation at the parent: 40 moves up; the sibling's black child that crosses over becomes red. 40 has become the root, so it is coloured black. The crossing creates a new red-red pair, so a second (LR, zig-zag) rotation is needed.</td></tr>
+</table>
+<div class="box warn"><span class="box-title">⚠️ Warning from the lecture</span>
+  <p>With a <b>red sibling</b> one rotation may not be the end: check again for a new red-red pair or a remaining double
+  black and rotate again if needed (like AVL deletion, which can also need several rotations). And whenever a red node
+  ends up as the root, make it black.</p>
+</div>
+
 <h3>Example A: sibling black with black children → recolour</h3>
 <figure class="diagram">
   <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="delete 10 start"><path d="M56 44 L79 74" class="svg-line"/><path d="M56 44 L33 74" class="svg-line"/><circle cx="56" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="79" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">30</text></svg>
@@ -492,6 +585,11 @@ continue as in example C.</p>
   <tr><td>Double black moves up to a black parent</td><td>Parent became empty after merge; fix it one level up</td></tr>
   <tr><td>Sibling red → rotation first</td><td>Nothing changes in the 2-3-4 tree; it only changes which red-black shape represents the parent 3-node, so the real sibling becomes visible</td></tr>
 </table>
+<p>His examples in lecture 9 (tree 30 with red 50 under it, 10 with red 20 …): deleting red 20 = removing one key from
+<code>[10 | 20]</code>, the node keeps 10. Deleting 30 (two children) = the 2-3-4 node becomes empty and borrows 20 or
+40 from a neighbour; when 40 comes up, black 40's red child 45 takes 40's place and turns black, exactly like 45 being
+left alone in its 2-3-4 node. Deleting black 10 whose black sibling has red children → RL rotation, 30 moves up = 2-3-4
+<b>borrow</b> (no merge needed). Red-black trees "are designed keeping 2-3-4 trees in mind".</p>
 <p>So: <mark>rotation = borrow, recolour = merge</mark> for deletion, and <mark>rotation = fill a 3-node, recolour = split
 a 4-node</mark> for insertion.</p>
 
@@ -751,7 +849,7 @@ int main(void) {
   <table>
     <tr><th>Tree</th><th>Rule</th><th>Operations</th></tr>
     <tr><td>2-3 tree</td><td>1–2 keys, 2–3 children, all leaves same level</td><td>insert: overflow → split, middle up; delete: borrow or merge; all <span class="cx good">O(log n)</span></td></tr>
-    <tr><td>2-3-4 tree</td><td>1–3 keys, 2–4 children, all leaves same level</td><td>same as 2-3; <span class="cx good">O(log n)</span></td></tr>
+    <tr><td>2-3-4 tree</td><td>1–3 keys, 2–4 children, all leaves same level</td><td>same as 2-3; split of 4 keys is right-biased in the course: 2nd key up, 1 left, 2 right; <span class="cx good">O(log n)</span></td></tr>
     <tr><td>2-3 height</td><td colspan="2">min keys 2<sup>h+1</sup>−1, max 3<sup>h+1</sup>−1 (2-3-4 max: 4<sup>h+1</sup>−1)</td></tr>
     <tr><td>Red-black rules</td><td colspan="2">BST · red/black · root black, NULL black · no red-red · same black count on every path</td></tr>
     <tr><td>RB height</td><td colspan="2">log<sub>2</sub>(n+1) ≤ h ≤ 2 log<sub>2</sub>(n+1)</td></tr>
