@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18. Heap · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="18" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 18 · Trees · Course folder "19 - Heap"</p>
+<h1>Heap</h1>
+<p class="lead">A heap is a complete binary tree kept inside a plain array. The biggest (or smallest) element always sits
+at the root, so you can read it in O(1) and remove it in O(log n). That one property gives you heap sort and the
+priority queue, two tools you will use again and again.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Why a heap must be a <b>complete</b> binary tree, and how it is stored in an array (no pointers)</li>
+    <li>Max heap vs min heap</li>
+    <li>Insert = put at the end, then move <b>up</b> (up-heap). Delete = only the root, move the last element to the root, then move it <b>down</b> (down-heap)</li>
+    <li>Creating a heap by inserting one by one: O(n log n)</li>
+    <li>Heap sort: create heap, then delete n times, each deleted max parks in the freed slot</li>
+    <li>Heapify: the faster O(n) way to build a heap</li>
+    <li>A heap is the best data structure for a priority queue</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor codes in an IDE. In VS Code: save as <code>main.c</code> or <code>main.cpp</code> and run
+  <code>gcc main.c -o main &amp;&amp; ./main</code> or <code>g++ main.cpp -o main &amp;&amp; ./main</code> in the terminal
+  (<kbd>Ctrl</kbd>+<kbd>`</kbd>). To watch the heap change, set a breakpoint inside the <code>while</code> loop of
+  <code>Insert</code>/<code>Delete</code>, start gdb (F5) and add <code>*H@8</code> in the Watch panel: it shows the first 8 array cells.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Introduction to heap</h2>
+<p>Before heap, remember how a binary tree is stored in an array (you saw it in the Trees section). For a node at index
+<code>i</code> (array starts from index <b>1</b>, like Abdul Bari does):</p>
+<ul>
+  <li>left child is at <code>2i</code></li>
+  <li>right child is at <code>2i + 1</code></li>
+  <li>parent is at <code>⌊i/2⌋</code> (integer division)</li>
+</ul>
+<p>We fill the array <b>level by level, left to right</b>. If some node is missing, its cell stays empty. These empty
+cells waste space and break the formulas. A tree that has <mark>no gaps when stored in an array is a complete binary tree</mark>:
+every level is full, except maybe the last, and the last level is filled from the left.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 650 230" role="img" aria-label="Complete and non-complete binary trees with their arrays">
+<text x="70" y="14" class="svg-ink mono">complete: no gaps</text><text x="380" y="14" class="svg-ink mono">NOT complete: gaps in array</text><line x1="160" y1="30" x2="85" y2="78" class="svg-line"/>
+<line x1="160" y1="30" x2="235" y2="78" class="svg-line"/>
+<line x1="85" y1="78" x2="48" y2="126" class="svg-line"/>
+<line x1="85" y1="78" x2="122" y2="126" class="svg-line"/>
+<line x1="235" y1="78" x2="198" y2="126" class="svg-line"/>
+<line x1="235" y1="78" x2="272" y2="126" class="svg-line"/>
+<circle cx="160" cy="30" r="15" class="svg-box"/><text x="160" y="35" text-anchor="middle" class="svg-ink mono">A</text>
+<circle cx="85" cy="78" r="15" class="svg-box"/><text x="85" y="83" text-anchor="middle" class="svg-ink mono">B</text>
+<circle cx="235" cy="78" r="15" class="svg-box"/><text x="235" y="83" text-anchor="middle" class="svg-ink mono">C</text>
+<circle cx="48" cy="126" r="15" class="svg-box"/><text x="48" y="131" text-anchor="middle" class="svg-ink mono">D</text>
+<circle cx="122" cy="126" r="15" class="svg-box"/><text x="122" y="131" text-anchor="middle" class="svg-ink mono">E</text>
+<circle cx="198" cy="126" r="15" class="svg-box"/><text x="198" y="131" text-anchor="middle" class="svg-ink mono">F</text>
+<circle cx="272" cy="126" r="15" class="svg-box"/><text x="272" y="131" text-anchor="middle" class="svg-ink mono">G</text><line x1="490" y1="30" x2="415" y2="78" class="svg-line"/>
+<line x1="490" y1="30" x2="565" y2="78" class="svg-line"/>
+<line x1="415" y1="78" x2="452" y2="126" class="svg-line"/>
+<line x1="565" y1="78" x2="528" y2="126" class="svg-line"/>
+<circle cx="490" cy="30" r="15" class="svg-box"/><text x="490" y="35" text-anchor="middle" class="svg-ink mono">A</text>
+<circle cx="415" cy="78" r="15" class="svg-box"/><text x="415" y="83" text-anchor="middle" class="svg-ink mono">B</text>
+<circle cx="565" cy="78" r="15" class="svg-box"/><text x="565" y="83" text-anchor="middle" class="svg-ink mono">C</text>
+<circle cx="452" cy="126" r="15" class="svg-box"/><text x="452" y="131" text-anchor="middle" class="svg-ink mono">E</text>
+<circle cx="528" cy="126" r="15" class="svg-box"/><text x="528" y="131" text-anchor="middle" class="svg-ink mono">F</text><rect x="20" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="38" y="179" text-anchor="middle" class="svg-ink mono">A</text>
+<text x="38" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="58" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="76" y="179" text-anchor="middle" class="svg-ink mono">B</text>
+<text x="76" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="96" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="114" y="179" text-anchor="middle" class="svg-ink mono">C</text>
+<text x="114" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="134" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="152" y="179" text-anchor="middle" class="svg-ink mono">D</text>
+<text x="152" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="172" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="190" y="179" text-anchor="middle" class="svg-ink mono">E</text>
+<text x="190" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="210" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="228" y="179" text-anchor="middle" class="svg-ink mono">F</text>
+<text x="228" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="248" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="266" y="179" text-anchor="middle" class="svg-ink mono">G</text>
+<text x="266" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="350" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="368" y="179" text-anchor="middle" class="svg-ink mono">A</text>
+<text x="368" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="388" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="406" y="179" text-anchor="middle" class="svg-ink mono">B</text>
+<text x="406" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="426" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="444" y="179" text-anchor="middle" class="svg-ink mono">C</text>
+<text x="444" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="464" y="160" width="36" height="28" rx="4" class="svg-mark"/>
+<text x="482" y="179" text-anchor="middle" class="svg-ink mono"></text>
+<text x="482" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="502" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="520" y="179" text-anchor="middle" class="svg-ink mono">E</text>
+<text x="520" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="540" y="160" width="36" height="28" rx="4" class="svg-box"/>
+<text x="558" y="179" text-anchor="middle" class="svg-ink mono">F</text>
+<text x="558" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="578" y="160" width="36" height="28" rx="4" class="svg-mark"/>
+<text x="596" y="179" text-anchor="middle" class="svg-ink mono"></text>
+<text x="596" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+</svg>
+  <figcaption>Left: complete tree, the array is filled without gaps. Right: D and G are missing, so cells 4 and 7 are empty. That is not complete.</figcaption>
+</figure>
+
+<figure class="diagram">
+<svg viewBox="0 0 660 220" role="img" aria-label="Index formulas for a heap stored in an array">
+<line x1="180" y1="30" x2="100" y2="78" class="svg-line"/>
+<line x1="180" y1="30" x2="260" y2="78" class="svg-line"/>
+<line x1="100" y1="78" x2="60" y2="126" class="svg-line"/>
+<line x1="100" y1="78" x2="140" y2="126" class="svg-line"/>
+<line x1="260" y1="78" x2="220" y2="126" class="svg-line"/>
+<line x1="260" y1="78" x2="300" y2="126" class="svg-line"/>
+<circle cx="180" cy="30" r="15" class="svg-box"/><text x="180" y="35" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="197" y="19" class="svg-muted mono" font-size="10">i=1</text>
+<circle cx="100" cy="78" r="15" class="svg-mark"/><text x="100" y="83" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="117" y="67" class="svg-muted mono" font-size="10">i=2</text>
+<circle cx="260" cy="78" r="15" class="svg-box"/><text x="260" y="83" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="277" y="67" class="svg-muted mono" font-size="10">i=3</text>
+<circle cx="60" cy="126" r="15" class="svg-mark"/><text x="60" y="131" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="77" y="115" class="svg-muted mono" font-size="10">i=4</text>
+<circle cx="140" cy="126" r="15" class="svg-mark"/><text x="140" y="131" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="157" y="115" class="svg-muted mono" font-size="10">i=5</text>
+<circle cx="220" cy="126" r="15" class="svg-box"/><text x="220" y="131" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="237" y="115" class="svg-muted mono" font-size="10">i=6</text>
+<circle cx="300" cy="126" r="15" class="svg-box"/><text x="300" y="131" text-anchor="middle" class="svg-ink mono">70</text>
+<text x="317" y="115" class="svg-muted mono" font-size="10">i=7</text><rect x="370" y="40" width="36" height="28" rx="4" class="svg-box"/>
+<text x="388" y="59" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="388" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="408" y="40" width="36" height="28" rx="4" class="svg-mark"/>
+<text x="426" y="59" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="426" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="446" y="40" width="36" height="28" rx="4" class="svg-box"/>
+<text x="464" y="59" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="464" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="484" y="40" width="36" height="28" rx="4" class="svg-mark"/>
+<text x="502" y="59" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="502" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="522" y="40" width="36" height="28" rx="4" class="svg-mark"/>
+<text x="540" y="59" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="540" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="560" y="40" width="36" height="28" rx="4" class="svg-box"/>
+<text x="578" y="59" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="578" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="598" y="40" width="36" height="28" rx="4" class="svg-box"/>
+<text x="616" y="59" text-anchor="middle" class="svg-ink mono">70</text>
+<text x="616" y="82" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><text x="370" y="120" class="svg-ink mono">node at i = 2 (value 20)</text><text x="370" y="142" class="svg-muted mono">left child  = 2i   = 4 → 40</text><text x="370" y="164" class="svg-muted mono">right child = 2i+1 = 5 → 50</text><text x="370" y="186" class="svg-muted mono">parent      = ⌊i/2⌋ = 1 → 10</text>
+</svg>
+  <figcaption>The index formulas. With 1-based indexing, the children of <code>i</code> are <code>2i</code> and <code>2i+1</code>, the parent is <code>i/2</code>.</figcaption>
+</figure>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: 0-based formulas</span>
+  <p>In C++ with <code>vector</code> (and in every interview), the array starts at index 0. Then left = <code>2i+1</code>,
+  right = <code>2i+2</code>, parent = <code>(i-1)/2</code>. The course's C++ code files use this form (they write the parent as
+  <code>i%2==0 ? i/2-1 : i/2</code>, which is the same as <code>(i-1)/2</code> for <code>i &gt; 0</code>).</p>
+</div>
+
+<p>A complete binary tree with n nodes always has height <span class="cx good">O(log n)</span>, exactly
+<code>⌊log₂ n⌋</code>. The tree can never become a long chain. That is why every heap operation is fast.</p>
+
+<h3>Max heap and min heap</h3>
+<p>A <b>heap</b> is a complete binary tree in which every node has a value</p>
+<ul>
+  <li><b>greater than or equal to</b> all its descendants → <b>max heap</b> (biggest at the root)</li>
+  <li><b>smaller than or equal to</b> all its descendants → <b>min heap</b> (smallest at the root)</li>
+</ul>
+<figure class="diagram">
+<svg viewBox="0 0 650 170" role="img" aria-label="A max heap and a min heap">
+<text x="110" y="14" class="svg-ink mono">max heap</text><text x="440" y="14" class="svg-ink mono">min heap</text><line x1="160" y1="30" x2="85" y2="78" class="svg-line"/>
+<line x1="160" y1="30" x2="235" y2="78" class="svg-line"/>
+<line x1="85" y1="78" x2="48" y2="126" class="svg-line"/>
+<line x1="85" y1="78" x2="122" y2="126" class="svg-line"/>
+<line x1="235" y1="78" x2="198" y2="126" class="svg-line"/>
+<line x1="235" y1="78" x2="272" y2="126" class="svg-line"/>
+<circle cx="160" cy="30" r="15" class="svg-box"/><text x="160" y="35" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="85" cy="78" r="15" class="svg-box"/><text x="85" y="83" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="235" cy="78" r="15" class="svg-box"/><text x="235" y="83" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="48" cy="126" r="15" class="svg-box"/><text x="48" y="131" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="122" cy="126" r="15" class="svg-box"/><text x="122" y="131" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="198" cy="126" r="15" class="svg-box"/><text x="198" y="131" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="272" cy="126" r="15" class="svg-box"/><text x="272" y="131" text-anchor="middle" class="svg-ink mono">16</text><line x1="490" y1="30" x2="415" y2="78" class="svg-line"/>
+<line x1="490" y1="30" x2="565" y2="78" class="svg-line"/>
+<line x1="415" y1="78" x2="378" y2="126" class="svg-line"/>
+<line x1="415" y1="78" x2="452" y2="126" class="svg-line"/>
+<line x1="565" y1="78" x2="528" y2="126" class="svg-line"/>
+<line x1="565" y1="78" x2="602" y2="126" class="svg-line"/>
+<circle cx="490" cy="30" r="15" class="svg-box"/><text x="490" y="35" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="415" cy="78" r="15" class="svg-box"/><text x="415" y="83" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="565" cy="78" r="15" class="svg-box"/><text x="565" y="83" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="378" cy="126" r="15" class="svg-box"/><text x="378" y="131" text-anchor="middle" class="svg-ink mono">35</text>
+<circle cx="452" cy="126" r="15" class="svg-box"/><text x="452" y="131" text-anchor="middle" class="svg-ink mono">40</text>
+<circle cx="528" cy="126" r="15" class="svg-box"/><text x="528" y="131" text-anchor="middle" class="svg-ink mono">32</text>
+<circle cx="602" cy="126" r="15" class="svg-box"/><text x="602" y="131" text-anchor="middle" class="svg-ink mono">25</text><text x="20" y="160" class="svg-muted mono">every parent ≥ its children</text><text x="350" y="160" class="svg-muted mono">every parent ≤ its children</text>
+</svg>
+  <figcaption>Duplicates are allowed. There is no rule between left and right child (that is the big difference from a BST).</figcaption>
+</figure>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>A heap is <b>not</b> sorted and it is <b>not</b> a search tree. In the max heap above, 15 (left side) is smaller than
+  20 (right side) but 16 (right side) is also smaller than 30. Searching for a value in a heap takes
+  <span class="cx bad">O(n)</span>. Only the root is special.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="insert">2. Inserting in a heap</h2>
+<p>The new element must go at the <b>first free place in the array</b> (index n+1), otherwise the tree would not stay complete.
+Then it may be bigger than its parent, so we compare it with its parent and move it up until it fits.
+This is called <b>up-heap</b> (or sift-up / bubble-up). Movement is from <b>leaf towards root</b>.</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 660 510" role="img" aria-label="Inserting 60 into a max heap step by step">
+<line x1="165" y1="40" x2="85" y2="84" class="svg-line"/>
+<line x1="165" y1="40" x2="245" y2="84" class="svg-line"/>
+<line x1="85" y1="84" x2="45" y2="128" class="svg-line"/>
+<line x1="85" y1="84" x2="125" y2="128" class="svg-line"/>
+<line x1="245" y1="84" x2="205" y2="128" class="svg-line"/>
+<line x1="245" y1="84" x2="285" y2="128" class="svg-line"/>
+<line x1="45" y1="128" x2="25" y2="172" class="svg-line"/>
+<circle cx="165" cy="40" r="14" class="svg-box"/><text x="165" y="45" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="85" cy="84" r="14" class="svg-box"/><text x="85" y="89" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="245" cy="84" r="14" class="svg-box"/><text x="245" y="89" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="45" cy="128" r="14" class="svg-box"/><text x="45" y="133" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="125" cy="128" r="14" class="svg-box"/><text x="125" y="133" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="205" cy="128" r="14" class="svg-box"/><text x="205" y="133" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="285" cy="128" r="14" class="svg-box"/><text x="285" y="133" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="25" cy="172" r="14" class="svg-mark"/><text x="25" y="177" text-anchor="middle" class="svg-ink mono">60</text><text x="20" y="20" class="svg-ink mono">1. add 60 at index 8</text><rect x="25" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="41" y="219" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="41" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="59" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="75" y="219" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="75" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="93" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="109" y="219" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="109" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="127" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="143" y="219" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="143" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="161" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="177" y="219" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="177" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="195" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="211" y="219" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="211" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="229" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="245" y="219" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="245" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+<rect x="263" y="200" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="279" y="219" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="279" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><line x1="495" y1="40" x2="415" y2="84" class="svg-line"/>
+<line x1="495" y1="40" x2="575" y2="84" class="svg-line"/>
+<line x1="415" y1="84" x2="375" y2="128" class="svg-line"/>
+<line x1="415" y1="84" x2="455" y2="128" class="svg-line"/>
+<line x1="575" y1="84" x2="535" y2="128" class="svg-line"/>
+<line x1="575" y1="84" x2="615" y2="128" class="svg-line"/>
+<line x1="375" y1="128" x2="355" y2="172" class="svg-line"/>
+<circle cx="495" cy="40" r="14" class="svg-box"/><text x="495" y="45" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="415" cy="84" r="14" class="svg-box"/><text x="415" y="89" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="575" cy="84" r="14" class="svg-box"/><text x="575" y="89" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="375" cy="128" r="14" class="svg-mark"/><text x="375" y="133" text-anchor="middle" class="svg-ink mono">60</text>
+<circle cx="455" cy="128" r="14" class="svg-box"/><text x="455" y="133" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="535" cy="128" r="14" class="svg-box"/><text x="535" y="133" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="615" cy="128" r="14" class="svg-box"/><text x="615" y="133" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="355" cy="172" r="14" class="svg-box"/><text x="355" y="177" text-anchor="middle" class="svg-ink mono">15</text><text x="350" y="20" class="svg-ink mono">2. 60 > 15: move up</text><rect x="355" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="371" y="219" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="371" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="389" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="405" y="219" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="405" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="423" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="439" y="219" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="439" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="457" y="200" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="473" y="219" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="473" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="491" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="507" y="219" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="507" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="525" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="541" y="219" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="541" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="559" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="575" y="219" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="575" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+<rect x="593" y="200" width="32" height="28" rx="4" class="svg-box"/>
+<text x="609" y="219" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="609" y="242" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><line x1="165" y1="295" x2="85" y2="339" class="svg-line"/>
+<line x1="165" y1="295" x2="245" y2="339" class="svg-line"/>
+<line x1="85" y1="339" x2="45" y2="383" class="svg-line"/>
+<line x1="85" y1="339" x2="125" y2="383" class="svg-line"/>
+<line x1="245" y1="339" x2="205" y2="383" class="svg-line"/>
+<line x1="245" y1="339" x2="285" y2="383" class="svg-line"/>
+<line x1="45" y1="383" x2="25" y2="427" class="svg-line"/>
+<circle cx="165" cy="295" r="14" class="svg-box"/><text x="165" y="300" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="85" cy="339" r="14" class="svg-mark"/><text x="85" y="344" text-anchor="middle" class="svg-ink mono">60</text>
+<circle cx="245" cy="339" r="14" class="svg-box"/><text x="245" y="344" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="45" cy="383" r="14" class="svg-box"/><text x="45" y="388" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="125" cy="383" r="14" class="svg-box"/><text x="125" y="388" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="205" cy="383" r="14" class="svg-box"/><text x="205" y="388" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="285" cy="383" r="14" class="svg-box"/><text x="285" y="388" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="25" cy="427" r="14" class="svg-box"/><text x="25" y="432" text-anchor="middle" class="svg-ink mono">15</text><text x="20" y="275" class="svg-ink mono">3. 60 > 30: move up</text><rect x="25" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="41" y="474" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="41" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="59" y="455" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="75" y="474" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="75" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="93" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="109" y="474" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="109" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="127" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="143" y="474" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="143" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="161" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="177" y="474" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="177" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="195" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="211" y="474" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="211" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="229" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="245" y="474" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="245" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+<rect x="263" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="279" y="474" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="279" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><line x1="495" y1="295" x2="415" y2="339" class="svg-line"/>
+<line x1="495" y1="295" x2="575" y2="339" class="svg-line"/>
+<line x1="415" y1="339" x2="375" y2="383" class="svg-line"/>
+<line x1="415" y1="339" x2="455" y2="383" class="svg-line"/>
+<line x1="575" y1="339" x2="535" y2="383" class="svg-line"/>
+<line x1="575" y1="339" x2="615" y2="383" class="svg-line"/>
+<line x1="375" y1="383" x2="355" y2="427" class="svg-line"/>
+<circle cx="495" cy="295" r="14" class="svg-mark"/><text x="495" y="300" text-anchor="middle" class="svg-ink mono">60</text>
+<circle cx="415" cy="339" r="14" class="svg-box"/><text x="415" y="344" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="575" cy="339" r="14" class="svg-box"/><text x="575" y="344" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="375" cy="383" r="14" class="svg-box"/><text x="375" y="388" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="455" cy="383" r="14" class="svg-box"/><text x="455" y="388" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="535" cy="383" r="14" class="svg-box"/><text x="535" y="388" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="615" cy="383" r="14" class="svg-box"/><text x="615" y="388" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="355" cy="427" r="14" class="svg-box"/><text x="355" y="432" text-anchor="middle" class="svg-ink mono">15</text><text x="350" y="275" class="svg-ink mono">4. 60 > 50: now root</text><rect x="355" y="455" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="371" y="474" text-anchor="middle" class="svg-ink mono">60</text>
+<text x="371" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="389" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="405" y="474" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="405" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="423" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="439" y="474" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="439" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="457" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="473" y="474" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="473" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="491" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="507" y="474" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="507" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="525" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="541" y="474" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="541" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="559" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="575" y="474" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="575" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+<rect x="593" y="455" width="32" height="28" rx="4" class="svg-box"/>
+<text x="609" y="474" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="609" y="497" text-anchor="middle" class="svg-muted mono" font-size="11">8</text>
+</svg>
+  <figcaption>Insert 60 into the heap 50 30 20 15 10 8 16. It climbs 8 → 4 → 2 → 1. Only the path from the new leaf to the root is touched.</figcaption>
+</figure>
+
+<p>Trace in the array (watch index i):</p>
+<pre class="output" data-open>i=8  parent 4 has 15  60 &gt; 15  → move 15 down to 8,  i = 4
+i=4  parent 2 has 30  60 &gt; 30  → move 30 down to 4,  i = 2
+i=2  parent 1 has 50  60 &gt; 50  → move 50 down to 2,  i = 1
+i=1  root, stop       → H[1] = 60</pre>
+
+<p>Abdul Bari does not swap at each step. He copies the parent down and keeps the new value in <code>temp</code>; only at the end he writes
+<code>temp</code> into its final place. That saves writes.</p>
+
+<p><b>Time:</b> the number of moves is at most the height. Worst case <span class="cx good">O(log n)</span>.
+Best case <span class="cx good">O(1)</span> (the new value is smaller than its parent: no moves at all).</p>
+
+<!-- ============================================================ -->
+<h2 id="insert-code">3. Program to insert in a heap</h2>
+<p>The C version uses 1-based indexing: <code>H[0]</code> is not used. The new key is first written at <code>H[n+1]</code>,
+then <code>Insert</code> moves it up.</p>
+<pre class="code" data-file="insert.c">
+#include &lt;stdio.h&gt;
+
+/* H[1..n] is a max heap. Insert H[n+1] (already placed at the end). */
+void Insert(int H[], int n) {
+    int i = n + 1;          /* index of the new element   */
+    int temp = H[i];
+    while (i &gt; 1 &amp;&amp; temp &gt; H[i / 2]) {
+        H[i] = H[i / 2];    /* move parent down           */
+        i = i / 2;          /* go up one level            */
+    }
+    H[i] = temp;
+}
+
+void Print(int H[], int n) {
+    for (int i = 1; i &lt;= n; i++) printf("%d ", H[i]);
+    printf("\n");
+}
+
+int main(void) {
+    /* index 0 unused: Abdul Bari's 1-based heap */
+    int H[10] = {0, 50, 30, 20, 15, 10, 8, 16};
+    int n = 7;
+    printf("before: "); Print(H, n);
+    H[n + 1] = 60;          /* put new key at the first free slot */
+    Insert(H, n);
+    n++;
+    printf("after : "); Print(H, n);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>before: 50 30 20 15 10 8 16 
+after : 60 50 20 30 10 8 16 15 </pre>
+
+<div class="box tip"><span class="box-title">💡 Tip</span>
+  <p>The loop condition <code>i &gt; 1 &amp;&amp; temp &gt; H[i/2]</code> has two stops: we reached the root, or the parent is already bigger.
+  For a <b>min heap</b> just change <code>temp &gt; H[i/2]</code> to <code>temp &lt; H[i/2]</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="create">4. Creating a heap</h2>
+<p>Given an array like <code>10 20 15 30 40</code>, how do we make it a heap? Idea: the first element alone is already a heap.
+Then "insert" the 2nd element into it, then the 3rd, and so on. We don't need a second array: the part
+<code>H[1..i-1]</code> is the heap, and <code>H[i]</code> is the next element waiting to be inserted.</p>
+<pre class="code" data-file="create.c">
+#include &lt;stdio.h&gt;
+
+void Insert(int H[], int n) {   /* H[1..n-1] is a heap, add H[n] */
+    int i = n, temp = H[n];
+    while (i &gt; 1 &amp;&amp; temp &gt; H[i / 2]) {
+        H[i] = H[i / 2];
+        i = i / 2;
+    }
+    H[i] = temp;
+}
+
+void Print(int H[], int n) {
+    for (int i = 1; i &lt;= n; i++) printf("%d ", H[i]);
+    printf("\n");
+}
+
+int main(void) {
+    int H[] = {0, 10, 20, 15, 30, 40};
+    int n = 5;
+    for (int i = 2; i &lt;= n; i++) {   /* H[1] alone is already a heap */
+        int key = H[i];
+        Insert(H, i);
+        printf("insert %2d -&gt; ", key);
+        Print(H, i);
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 20 -&gt; 20 10 
+insert 15 -&gt; 20 10 15 
+insert 30 -&gt; 30 20 15 10 
+insert 40 -&gt; 40 30 15 10 20 </pre>
+
+<p><b>Time:</b> n inserts, each <span class="cx">O(log n)</span>, so creating a heap this way is
+<span class="cx">O(n log n)</span>. (Section 7 below shows the faster O(n) way.)</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: the course's C++ file</span>
+  <p>The course's code file <i>CreateHeapUsingSTLVector</i> does the same with a <code>vector&lt;int&gt;</code>: <code>emplace_back(key)</code>
+  then the same up-heap loop with 0-based parent <code>(i-1)/2</code>. The class version in section 6 below does exactly that.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="delete">5. Deleting from a heap and heap sort</h2>
+<p>From a heap you can delete <mark>only the root</mark>, i.e. the maximum element (in a max heap). Steps:</p>
+<ol>
+  <li>Take out the root: <code>x = H[1]</code>.</li>
+  <li>Move the <b>last</b> element to the root: <code>H[1] = H[n]</code>, and the heap size becomes n-1. The tree is still complete.</li>
+  <li>The new root is probably too small. Compare it with its <b>bigger child</b>. If the child is bigger, swap. Repeat
+    going down until both children are smaller or you reach a leaf. This is <b>down-heap</b> (sift-down). Movement is from <b>root towards leaf</b>.</li>
+</ol>
+
+<figure class="diagram">
+<svg viewBox="0 0 660 440" role="img" aria-label="Deleting the max from a heap step by step">
+<line x1="165" y1="40" x2="85" y2="86" class="svg-line"/>
+<line x1="165" y1="40" x2="245" y2="86" class="svg-line"/>
+<line x1="85" y1="86" x2="45" y2="132" class="svg-line"/>
+<line x1="85" y1="86" x2="125" y2="132" class="svg-line"/>
+<line x1="245" y1="86" x2="205" y2="132" class="svg-line"/>
+<line x1="245" y1="86" x2="285" y2="132" class="svg-line"/>
+<circle cx="165" cy="40" r="14" class="svg-mark"/><text x="165" y="45" text-anchor="middle" class="svg-ink mono">50</text>
+<circle cx="85" cy="86" r="14" class="svg-box"/><text x="85" y="91" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="245" cy="86" r="14" class="svg-box"/><text x="245" y="91" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="45" cy="132" r="14" class="svg-box"/><text x="45" y="137" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="125" cy="132" r="14" class="svg-box"/><text x="125" y="137" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="205" cy="132" r="14" class="svg-box"/><text x="205" y="137" text-anchor="middle" class="svg-ink mono">8</text>
+<circle cx="285" cy="132" r="14" class="svg-box"/><text x="285" y="137" text-anchor="middle" class="svg-ink mono">16</text><text x="10" y="20" class="svg-ink mono">1. delete root 50</text><rect x="40" y="160" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="56" y="179" text-anchor="middle" class="svg-ink mono">50</text>
+<text x="56" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="74" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="90" y="179" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="90" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="108" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="124" y="179" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="124" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="142" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="158" y="179" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="158" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="176" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="192" y="179" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="192" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="210" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="226" y="179" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="226" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="244" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="260" y="179" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="260" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="495" y1="40" x2="415" y2="86" class="svg-line"/>
+<line x1="495" y1="40" x2="575" y2="86" class="svg-line"/>
+<line x1="415" y1="86" x2="375" y2="132" class="svg-line"/>
+<line x1="415" y1="86" x2="455" y2="132" class="svg-line"/>
+<line x1="575" y1="86" x2="535" y2="132" class="svg-line"/>
+<circle cx="495" cy="40" r="14" class="svg-mark"/><text x="495" y="45" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="415" cy="86" r="14" class="svg-box"/><text x="415" y="91" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="575" cy="86" r="14" class="svg-box"/><text x="575" y="91" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="375" cy="132" r="14" class="svg-box"/><text x="375" y="137" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="455" cy="132" r="14" class="svg-box"/><text x="455" y="137" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="535" cy="132" r="14" class="svg-box"/><text x="535" y="137" text-anchor="middle" class="svg-ink mono">8</text><text x="340" y="20" class="svg-ink mono">2. last (16) → root; 50 parks at index 7</text><rect x="370" y="160" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="386" y="179" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="386" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="404" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="420" y="179" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="420" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="438" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="454" y="179" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="454" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="472" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="488" y="179" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="488" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="506" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="522" y="179" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="522" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="540" y="160" width="32" height="28" rx="4" class="svg-box"/>
+<text x="556" y="179" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="556" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="574" y="160" width="32" height="28" rx="4" class="svg-box" opacity="0.45"/>
+<text x="590" y="179" text-anchor="middle" class="svg-ink mono" opacity="0.45">50</text>
+<text x="590" y="202" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="165" y1="260" x2="85" y2="306" class="svg-line"/>
+<line x1="165" y1="260" x2="245" y2="306" class="svg-line"/>
+<line x1="85" y1="306" x2="45" y2="352" class="svg-line"/>
+<line x1="85" y1="306" x2="125" y2="352" class="svg-line"/>
+<line x1="245" y1="306" x2="205" y2="352" class="svg-line"/>
+<circle cx="165" cy="260" r="14" class="svg-box"/><text x="165" y="265" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="85" cy="306" r="14" class="svg-mark"/><text x="85" y="311" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="245" cy="306" r="14" class="svg-box"/><text x="245" y="311" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="45" cy="352" r="14" class="svg-box"/><text x="45" y="357" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="125" cy="352" r="14" class="svg-box"/><text x="125" y="357" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="205" cy="352" r="14" class="svg-box"/><text x="205" y="357" text-anchor="middle" class="svg-ink mono">8</text><text x="10" y="240" class="svg-ink mono">3. 16 < max(30,20): swap with 30</text><rect x="40" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="56" y="399" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="56" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="74" y="380" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="90" y="399" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="90" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="108" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="124" y="399" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="124" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="142" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="158" y="399" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="158" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="176" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="192" y="399" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="192" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="210" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="226" y="399" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="226" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="244" y="380" width="32" height="28" rx="4" class="svg-box" opacity="0.45"/>
+<text x="260" y="399" text-anchor="middle" class="svg-ink mono" opacity="0.45">50</text>
+<text x="260" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="495" y1="260" x2="415" y2="306" class="svg-line"/>
+<line x1="495" y1="260" x2="575" y2="306" class="svg-line"/>
+<line x1="415" y1="306" x2="375" y2="352" class="svg-line"/>
+<line x1="415" y1="306" x2="455" y2="352" class="svg-line"/>
+<line x1="575" y1="306" x2="535" y2="352" class="svg-line"/>
+<circle cx="495" cy="260" r="14" class="svg-box"/><text x="495" y="265" text-anchor="middle" class="svg-ink mono">30</text>
+<circle cx="415" cy="306" r="14" class="svg-mark"/><text x="415" y="311" text-anchor="middle" class="svg-ink mono">16</text>
+<circle cx="575" cy="306" r="14" class="svg-box"/><text x="575" y="311" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="375" cy="352" r="14" class="svg-box"/><text x="375" y="357" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="455" cy="352" r="14" class="svg-box"/><text x="455" y="357" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="535" cy="352" r="14" class="svg-box"/><text x="535" y="357" text-anchor="middle" class="svg-ink mono">8</text><text x="340" y="240" class="svg-ink mono">4. 16 ≥ max(15,10): stop</text><rect x="370" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="386" y="399" text-anchor="middle" class="svg-ink mono">30</text>
+<text x="386" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="404" y="380" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="420" y="399" text-anchor="middle" class="svg-ink mono">16</text>
+<text x="420" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="438" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="454" y="399" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="454" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="472" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="488" y="399" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="488" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="506" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="522" y="399" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="522" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="540" y="380" width="32" height="28" rx="4" class="svg-box"/>
+<text x="556" y="399" text-anchor="middle" class="svg-ink mono">8</text>
+<text x="556" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="574" y="380" width="32" height="28" rx="4" class="svg-box" opacity="0.45"/>
+<text x="590" y="399" text-anchor="middle" class="svg-ink mono" opacity="0.45">50</text>
+<text x="590" y="422" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+</svg>
+  <figcaption>Delete from 50 30 20 15 10 8 16. Why the bigger child? If 16 swapped with 20, then 20 would become the parent of 30. Wrong.</figcaption>
+</figure>
+
+<p><b>Time:</b> at most height swaps: <span class="cx good">O(log n)</span>. Each level costs 2 comparisons (child vs child, parent vs bigger child).</p>
+
+<h3>The trick: deleted element goes into the free slot</h3>
+<p>After one delete, the heap is one cell shorter, so the last cell (index n) is free. Abdul Bari stores the deleted
+element <b>there</b>. Delete again: the next max goes into index n-1. After deleting all elements, the array holds the
+values in <b>increasing order</b>. That is <mark>heap sort</mark>:</p>
+<ol>
+  <li>Create a heap from the n elements: <span class="cx">O(n log n)</span></li>
+  <li>Delete n times, each delete puts the max at the end: <span class="cx">O(n log n)</span></li>
+</ol>
+<p>Total <span class="cx">O(n log n)</span> in best, average and worst case, with <span class="cx good">O(1)</span> extra space.</p>
+
+<!-- ============================================================ -->
+<h2 id="heapsort-code">6. Let's code heap sort</h2>
+<p>This is the course's program (from the <i>HeapSort</i> PDF), cleaned up and with the steps printed. The part after
+<code>|</code> is the sorted tail that grows from the right.</p>
+<pre class="code" data-file="heapsort.c">
+#include &lt;stdio.h&gt;
+
+void Insert(int H[], int n) {      /* H[1..n-1] is a heap, add H[n] */
+    int i = n, temp = H[n];
+    while (i &gt; 1 &amp;&amp; temp &gt; H[i / 2]) {
+        H[i] = H[i / 2];
+        i = i / 2;
+    }
+    H[i] = temp;
+}
+
+/* Delete the root of heap H[1..n]. The deleted max is stored in H[n]. */
+int Delete(int H[], int n) {
+    int val = H[1];
+    H[1] = H[n];                   /* last element goes to the root */
+    H[n] = val;                    /* free slot keeps the deleted max */
+    int i = 1, j = 2 * i;          /* j = left child */
+    while (j &lt;= n - 1) {           /* heap is now H[1..n-1] */
+        if (j &lt; n - 1 &amp;&amp; H[j + 1] &gt; H[j])
+            j = j + 1;             /* j = bigger child */
+        if (H[i] &lt; H[j]) {
+            int t = H[i]; H[i] = H[j]; H[j] = t;
+            i = j;
+            j = 2 * j;
+        } else
+            break;
+    }
+    return val;
+}
+
+void Print(int H[], int from, int to) {
+    for (int i = from; i &lt;= to; i++) printf("%d ", H[i]);
+}
+
+int main(void) {
+    int H[] = {0, 14, 15, 5, 20, 30, 8, 40};
+    int n = 7;
+
+    for (int i = 2; i &lt;= n; i++)   /* 1. create heap: O(n log n) */
+        Insert(H, i);
+    printf("heap   : "); Print(H, 1, n); printf("\n");
+
+    for (int i = n; i &gt; 1; i--) {  /* 2. delete n-1 times */
+        int x = Delete(H, i);
+        printf("del %2d : ", x); Print(H, 1, i - 1);
+        printf("| "); Print(H, i, n); printf("\n");
+    }
+    printf("sorted : "); Print(H, 1, n); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>heap   : 40 20 30 14 15 5 8 
+del 40 : 30 20 8 14 15 5 | 40 
+del 30 : 20 15 8 14 5 | 30 40 
+del 20 : 15 14 8 5 | 20 30 40 
+del 15 : 14 5 8 | 15 20 30 40 
+del 14 : 8 5 | 14 15 20 30 40 
+del  8 : 5 | 8 14 15 20 30 40 
+sorted : 5 8 14 15 20 30 40 </pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Forgetting the check <code>j &lt; n-1</code> before reading <code>H[j+1]</code>: the right child may not exist (or may be the sorted tail!).</li>
+    <li>Comparing the parent with the <b>left</b> child only. Always pick the bigger child first.</li>
+    <li>Using <code>j &lt;= n</code> instead of <code>j &lt;= n-1</code>: after moving the last element up, the heap is only <code>H[1..n-1]</code>.</li>
+  </ul>
+</div>
+
+<h3>C++ class version (0-based, vector)</h3>
+<p>Here is a reusable max heap class: insert, top, deleteMax and a heapify constructor.</p>
+<pre class="code" data-file="heap.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// 0-based max heap: children of i are 2i+1 and 2i+2, parent is (i-1)/2
+class MaxHeap {
+    vector&lt;int&gt; a;
+
+    void upHeap(int i) {
+        int x = a[i];
+        while (i &gt; 0 &amp;&amp; x &gt; a[(i - 1) / 2]) {
+            a[i] = a[(i - 1) / 2];
+            i = (i - 1) / 2;
+        }
+        a[i] = x;
+    }
+    void downHeap(int i) {
+        int n = a.size();
+        while (true) {
+            int big = i, l = 2 * i + 1, r = 2 * i + 2;
+            if (l &lt; n &amp;&amp; a[l] &gt; a[big]) big = l;
+            if (r &lt; n &amp;&amp; a[r] &gt; a[big]) big = r;
+            if (big == i) return;
+            swap(a[i], a[big]);
+            i = big;
+        }
+    }
+
+public:
+    MaxHeap() {}
+    MaxHeap(const vector&lt;int&gt;&amp; v) : a(v) {          // heapify: O(n)
+        for (int i = (int)a.size() / 2 - 1; i &gt;= 0; i--)
+            downHeap(i);
+    }
+    void insert(int x) { a.push_back(x); upHeap(a.size() - 1); }  // O(log n)
+    int top() const { return a[0]; }                               // O(1)
+    int deleteMax() {                                              // O(log n)
+        int x = a[0];
+        a[0] = a.back();
+        a.pop_back();
+        if (!a.empty()) downHeap(0);
+        return x;
+    }
+    bool empty() const { return a.empty(); }
+    int size() const { return a.size(); }
+    void print() const {
+        for (int x : a) cout &lt;&lt; x &lt;&lt; " ";
+        cout &lt;&lt; endl;
+    }
+};
+
+int main() {
+    MaxHeap h;
+    for (int x : {10, 20, 15, 30, 40}) h.insert(x);
+    cout &lt;&lt; "by insert : "; h.print();
+
+    MaxHeap g({10, 20, 15, 12, 40, 25, 18});
+    cout &lt;&lt; "by heapify: "; g.print();
+
+    cout &lt;&lt; "deleteMax : " &lt;&lt; g.deleteMax() &lt;&lt; " -&gt; "; g.print();
+    g.insert(50);
+    cout &lt;&lt; "insert 50 : "; g.print();
+
+    cout &lt;&lt; "all out   : ";
+    while (!g.empty()) cout &lt;&lt; g.deleteMax() &lt;&lt; " ";
+    cout &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output" data-open>by insert : 40 30 15 10 20 
+by heapify: 40 20 25 12 10 15 18 
+deleteMax : 40 -&gt; 25 20 18 12 10 15 
+insert 50 : 50 20 25 12 10 15 18 
+all out   : 50 25 20 18 15 12 10 </pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: heap sort facts for interviews</span>
+  <ul>
+    <li>Heap sort is <b>not stable</b> (equal keys can change order) and is <b>in-place</b>.</li>
+    <li>Its worst case is O(n log n), better than quick sort's O(n²). But in practice quick sort is faster (better cache use).
+      <code>std::sort</code> (introsort) switches to heap sort when quick sort recursion becomes too deep.</li>
+    <li>STL has it ready: <code>make_heap(v.begin(), v.end())</code> then <code>sort_heap(v.begin(), v.end())</code>. Also <code>push_heap</code>, <code>pop_heap</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="heapify">7. Heapify: the faster method for creating a heap</h2>
+<p>Creating by insertion moves elements <b>up</b>. Heapify goes the other way: it moves elements <b>down</b>, and it scans the array
+from <b>right to left</b>.</p>
+<ul>
+  <li>All leaves (indices <code>n/2+1 … n</code>) are already heaps of one node. Skip them.</li>
+  <li>Start at the last non-leaf node <code>i = n/2</code> and go down to <code>i = 1</code>. For each i, push <code>H[i]</code> down
+    (compare with bigger child, swap, continue) exactly like in delete.</li>
+  <li>When we reach node i, both its subtrees are already heaps. So after pushing it down, the subtree at i is a heap.</li>
+</ul>
+
+<figure class="diagram">
+<svg viewBox="0 0 660 420" role="img" aria-label="Heapify builds a heap from the bottom up">
+<line x1="165" y1="40" x2="85" y2="86" class="svg-line"/>
+<line x1="165" y1="40" x2="245" y2="86" class="svg-line"/>
+<line x1="85" y1="86" x2="45" y2="132" class="svg-line"/>
+<line x1="85" y1="86" x2="125" y2="132" class="svg-line"/>
+<line x1="245" y1="86" x2="205" y2="132" class="svg-line"/>
+<line x1="245" y1="86" x2="285" y2="132" class="svg-line"/>
+<circle cx="165" cy="40" r="14" class="svg-box"/><text x="165" y="45" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="85" cy="86" r="14" class="svg-box"/><text x="85" y="91" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="245" cy="86" r="14" class="svg-box"/><text x="245" y="91" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="45" cy="132" r="14" class="svg-mark"/><text x="45" y="137" text-anchor="middle" class="svg-ink mono">12</text>
+<circle cx="125" cy="132" r="14" class="svg-mark"/><text x="125" y="137" text-anchor="middle" class="svg-ink mono">40</text>
+<circle cx="205" cy="132" r="14" class="svg-mark"/><text x="205" y="137" text-anchor="middle" class="svg-ink mono">25</text>
+<circle cx="285" cy="132" r="14" class="svg-mark"/><text x="285" y="137" text-anchor="middle" class="svg-ink mono">18</text><text x="10" y="20" class="svg-ink mono">start: leaves 4..7 are heaps</text><rect x="40" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="56" y="169" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="56" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="74" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="90" y="169" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="90" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="108" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="124" y="169" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="124" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="142" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="158" y="169" text-anchor="middle" class="svg-ink mono">12</text>
+<text x="158" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="176" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="192" y="169" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="192" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="210" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="226" y="169" text-anchor="middle" class="svg-ink mono">25</text>
+<text x="226" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="244" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="260" y="169" text-anchor="middle" class="svg-ink mono">18</text>
+<text x="260" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="495" y1="40" x2="415" y2="86" class="svg-line"/>
+<line x1="495" y1="40" x2="575" y2="86" class="svg-line"/>
+<line x1="415" y1="86" x2="375" y2="132" class="svg-line"/>
+<line x1="415" y1="86" x2="455" y2="132" class="svg-line"/>
+<line x1="575" y1="86" x2="535" y2="132" class="svg-line"/>
+<line x1="575" y1="86" x2="615" y2="132" class="svg-line"/>
+<circle cx="495" cy="40" r="14" class="svg-box"/><text x="495" y="45" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="415" cy="86" r="14" class="svg-box"/><text x="415" y="91" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="575" cy="86" r="14" class="svg-mark"/><text x="575" y="91" text-anchor="middle" class="svg-ink mono">25</text>
+<circle cx="375" cy="132" r="14" class="svg-box"/><text x="375" y="137" text-anchor="middle" class="svg-ink mono">12</text>
+<circle cx="455" cy="132" r="14" class="svg-box"/><text x="455" y="137" text-anchor="middle" class="svg-ink mono">40</text>
+<circle cx="535" cy="132" r="14" class="svg-mark"/><text x="535" y="137" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="615" cy="132" r="14" class="svg-box"/><text x="615" y="137" text-anchor="middle" class="svg-ink mono">18</text><text x="340" y="20" class="svg-ink mono">i=3: 15 vs 25 → swap</text><rect x="370" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="386" y="169" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="386" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="404" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="420" y="169" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="420" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="438" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="454" y="169" text-anchor="middle" class="svg-ink mono">25</text>
+<text x="454" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="472" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="488" y="169" text-anchor="middle" class="svg-ink mono">12</text>
+<text x="488" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="506" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="522" y="169" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="522" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="540" y="150" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="556" y="169" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="556" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="574" y="150" width="32" height="28" rx="4" class="svg-box"/>
+<text x="590" y="169" text-anchor="middle" class="svg-ink mono">18</text>
+<text x="590" y="192" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="165" y1="250" x2="85" y2="296" class="svg-line"/>
+<line x1="165" y1="250" x2="245" y2="296" class="svg-line"/>
+<line x1="85" y1="296" x2="45" y2="342" class="svg-line"/>
+<line x1="85" y1="296" x2="125" y2="342" class="svg-line"/>
+<line x1="245" y1="296" x2="205" y2="342" class="svg-line"/>
+<line x1="245" y1="296" x2="285" y2="342" class="svg-line"/>
+<circle cx="165" cy="250" r="14" class="svg-box"/><text x="165" y="255" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="85" cy="296" r="14" class="svg-mark"/><text x="85" y="301" text-anchor="middle" class="svg-ink mono">40</text>
+<circle cx="245" cy="296" r="14" class="svg-box"/><text x="245" y="301" text-anchor="middle" class="svg-ink mono">25</text>
+<circle cx="45" cy="342" r="14" class="svg-box"/><text x="45" y="347" text-anchor="middle" class="svg-ink mono">12</text>
+<circle cx="125" cy="342" r="14" class="svg-mark"/><text x="125" y="347" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="205" cy="342" r="14" class="svg-box"/><text x="205" y="347" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="285" cy="342" r="14" class="svg-box"/><text x="285" y="347" text-anchor="middle" class="svg-ink mono">18</text><text x="10" y="230" class="svg-ink mono">i=2: 20 vs 40 → swap</text><rect x="40" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="56" y="379" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="56" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="74" y="360" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="90" y="379" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="90" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="108" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="124" y="379" text-anchor="middle" class="svg-ink mono">25</text>
+<text x="124" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="142" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="158" y="379" text-anchor="middle" class="svg-ink mono">12</text>
+<text x="158" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="176" y="360" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="192" y="379" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="192" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="210" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="226" y="379" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="226" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="244" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="260" y="379" text-anchor="middle" class="svg-ink mono">18</text>
+<text x="260" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><line x1="495" y1="250" x2="415" y2="296" class="svg-line"/>
+<line x1="495" y1="250" x2="575" y2="296" class="svg-line"/>
+<line x1="415" y1="296" x2="375" y2="342" class="svg-line"/>
+<line x1="415" y1="296" x2="455" y2="342" class="svg-line"/>
+<line x1="575" y1="296" x2="535" y2="342" class="svg-line"/>
+<line x1="575" y1="296" x2="615" y2="342" class="svg-line"/>
+<circle cx="495" cy="250" r="14" class="svg-mark"/><text x="495" y="255" text-anchor="middle" class="svg-ink mono">40</text>
+<circle cx="415" cy="296" r="14" class="svg-mark"/><text x="415" y="301" text-anchor="middle" class="svg-ink mono">20</text>
+<circle cx="575" cy="296" r="14" class="svg-box"/><text x="575" y="301" text-anchor="middle" class="svg-ink mono">25</text>
+<circle cx="375" cy="342" r="14" class="svg-box"/><text x="375" y="347" text-anchor="middle" class="svg-ink mono">12</text>
+<circle cx="455" cy="342" r="14" class="svg-mark"/><text x="455" y="347" text-anchor="middle" class="svg-ink mono">10</text>
+<circle cx="535" cy="342" r="14" class="svg-box"/><text x="535" y="347" text-anchor="middle" class="svg-ink mono">15</text>
+<circle cx="615" cy="342" r="14" class="svg-box"/><text x="615" y="347" text-anchor="middle" class="svg-ink mono">18</text><text x="340" y="230" class="svg-ink mono">i=1: 10 → 40, then 10 vs 20 → swap</text><rect x="370" y="360" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="386" y="379" text-anchor="middle" class="svg-ink mono">40</text>
+<text x="386" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">1</text>
+<rect x="404" y="360" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="420" y="379" text-anchor="middle" class="svg-ink mono">20</text>
+<text x="420" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">2</text>
+<rect x="438" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="454" y="379" text-anchor="middle" class="svg-ink mono">25</text>
+<text x="454" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">3</text>
+<rect x="472" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="488" y="379" text-anchor="middle" class="svg-ink mono">12</text>
+<text x="488" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">4</text>
+<rect x="506" y="360" width="32" height="28" rx="4" class="svg-mark"/>
+<text x="522" y="379" text-anchor="middle" class="svg-ink mono">10</text>
+<text x="522" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">5</text>
+<rect x="540" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="556" y="379" text-anchor="middle" class="svg-ink mono">15</text>
+<text x="556" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">6</text>
+<rect x="574" y="360" width="32" height="28" rx="4" class="svg-box"/>
+<text x="590" y="379" text-anchor="middle" class="svg-ink mono">18</text>
+<text x="590" y="402" text-anchor="middle" class="svg-muted mono" font-size="11">7</text>
+</svg>
+  <figcaption>Heapify of 10 20 15 12 40 25 18. Yellow = the nodes touched in that step.</figcaption>
+</figure>
+
+<pre class="code" data-file="heapify.c">
+#include &lt;stdio.h&gt;
+
+void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
+
+/* push H[i] down inside heap H[1..n] */
+void Adjust(int H[], int i, int n) {
+    int j = 2 * i;                       /* left child */
+    while (j &lt;= n) {
+        if (j &lt; n &amp;&amp; H[j + 1] &gt; H[j])
+            j++;                         /* bigger child */
+        if (H[i] &gt;= H[j])
+            break;                       /* already in place */
+        swap(&amp;H[i], &amp;H[j]);
+        i = j;
+        j = 2 * i;
+    }
+}
+
+void Heapify(int H[], int n) {
+    for (int i = n / 2; i &gt;= 1; i--) {   /* last non-leaf ... root */
+        Adjust(H, i, n);
+        printf("i=%d: ", i);
+        for (int k = 1; k &lt;= n; k++) printf("%d ", H[k]);
+        printf("\n");
+    }
+}
+
+int main(void) {
+    int H[] = {0, 10, 20, 15, 12, 40, 25, 18};
+    int n = 7;
+    Heapify(H, n);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>i=3: 10 20 25 12 40 15 18 
+i=2: 10 40 25 12 20 15 18 
+i=1: 40 20 25 12 10 15 18 </pre>
+
+<h3>Why heapify is O(n)</h3>
+<p>About half the nodes are leaves: they do 0 work. A quarter are one level above: at most 1 swap each. An eighth: at most 2 swaps…
+Only the single root may go down log n levels. Total work = n/4·1 + n/8·2 + n/16·3 + … &lt; n. So heapify is
+<span class="cx good">O(n)</span>. Insert-based creation is different: the many leaves are the ones that may climb all log n levels.</p>
+
+<div class="box tip"><span class="box-title">💡 Tip</span>
+  <p>Heap sort with heapify: build in O(n), then delete n times in O(n log n). Still O(n log n) overall, but the build phase is faster.</p>
+</div>
+
+<div class="box warn"><span class="box-title">⚠️ Careful with the course's code file</span>
+  <p>The C++ file <i>HeapifyFunctionFasterMethodtoCreateHeap</i> changes the loop variable <code>i</code> inside the inner
+  <code>while</code> (it does <code>i = j</code>), and it uses <code>j &lt; n-1</code> so a node with only a left child is never compared.
+  Keep the sift-down in its own function with its own index, like <code>Adjust</code> above.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="pq">8. Heap as a priority queue</h2>
+<p>In a priority queue every element has a priority, and deletion removes the element with the <b>highest priority</b>, not the oldest one.
+Abdul Bari takes two cases:</p>
+<ul>
+  <li><b>Smaller number = higher priority</b> (like OS process priority 1, 2, 3…) → use a <b>min heap</b>. Delete gives the smallest.</li>
+  <li><b>Larger number = higher priority</b> → use a <b>max heap</b>. Delete gives the largest.</li>
+</ul>
+<table>
+  <tr><th>Implementation</th><th>Insert</th><th>Delete highest priority</th></tr>
+  <tr><td>Unsorted array</td><td><span class="cx good">O(1)</span></td><td><span class="cx bad">O(n)</span> (search + shift)</td></tr>
+  <tr><td>Sorted array (by priority)</td><td><span class="cx bad">O(n)</span> (shift)</td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td><b>Heap</b></td><td><span class="cx good">O(log n)</span></td><td><span class="cx good">O(log n)</span></td></tr>
+</table>
+<p>The heap is the balanced choice: both operations are O(log n), and peek is O(1).</p>
+
+<p>In C++ you rarely write your own: <code>std::priority_queue</code> is a max heap by default; pass
+<code>greater&lt;T&gt;</code> for a min heap.</p>
+<pre class="code" data-file="pq.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;vector&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+int main() {
+    // Max priority queue (larger number = higher priority) - a max heap
+    priority_queue&lt;int&gt; maxq;
+    // Min priority queue (smaller number = higher priority) - a min heap
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minq;
+
+    for (int x : {6, 8, 3, 10, 15, 2, 9}) {
+        maxq.push(x);      // O(log n)
+        minq.push(x);
+    }
+    cout &lt;&lt; "max-first: ";
+    while (!maxq.empty()) { cout &lt;&lt; maxq.top() &lt;&lt; " "; maxq.pop(); }
+    cout &lt;&lt; "\nmin-first: ";
+    while (!minq.empty()) { cout &lt;&lt; minq.top() &lt;&lt; " "; minq.pop(); }
+    cout &lt;&lt; endl;
+
+    // Jobs: (priority, name). Smaller priority number is served first.
+    using Job = pair&lt;int, string&gt;;
+    priority_queue&lt;Job, vector&lt;Job&gt;, greater&lt;Job&gt;&gt; jobs;
+    jobs.push({3, "print"});
+    jobs.push({1, "keyboard"});
+    jobs.push({2, "disk"});
+    while (!jobs.empty()) {
+        cout &lt;&lt; jobs.top().first &lt;&lt; " " &lt;&lt; jobs.top().second &lt;&lt; endl;
+        jobs.pop();
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>max-first: 15 10 9 8 6 3 2 
+min-first: 2 3 6 8 9 10 15 
+1 keyboard
+2 disk
+3 print</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li>Dijkstra's shortest path and Prim's MST use a min-heap priority queue.</li>
+    <li>"k largest / k-th largest" → keep a <b>min</b> heap of size k. "k smallest" → keep a <b>max</b> heap of size k. O(n log k).</li>
+    <li>Running median → two heaps: a max heap for the lower half and a min heap for the upper half.</li>
+    <li>"Decrease key" (change a priority) needs the index of the element; STL <code>priority_queue</code> does not support it, so people push a new copy and skip stale ones on pop.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="viz">9. Try it: heap visualiser</h2>
+<div class="viz" id="viz-heap">
+  <p class="viz-title">Max heap: tree and array together</p>
+  <div class="viz-controls">
+    <input id="hv-key" value="60" aria-label="Key to insert">
+    <button id="hv-ins">Insert</button>
+    <button id="hv-del">Delete max</button>
+    <button id="hv-sort">Heap sort (delete all)</button>
+    <button id="hv-heapify">Random array + heapify</button>
+    <button id="hv-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="hv-tree" style="display:block"></div>
+  <div class="viz-stage" id="hv-arr" style="min-height:60px"></div>
+  <div class="viz-log" id="hv-log">Start: heap 50 30 20 15 10 8 16. Insert a key or delete the max.</div>
+</div>
+<p>Yellow = the elements being compared. Faded cells on the right of the array = deleted maxima parked in the freed slots (the sorted part).</p>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Is this array a max heap?</h3>
+  <p>Write <code>isMaxHeap(A, n)</code> for a 0-based array. Check only the non-leaf nodes. Test with
+  <code>{90,15,10,7,12,2}</code> (yes) and <code>{9,15,10,7,12,11}</code> (no).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p1.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdbool.h&gt;
+
+/* 0-based array: is it a max heap? Check every parent with its children. */
+bool isMaxHeap(int A[], int n) {
+    for (int i = 0; i &lt;= n / 2 - 1; i++) {        /* only non-leaf nodes */
+        int l = 2 * i + 1, r = 2 * i + 2;
+        if (A[i] &lt; A[l]) return false;
+        if (r &lt; n &amp;&amp; A[i] &lt; A[r]) return false;
+    }
+    return true;
+}
+
+int main(void) {
+    int a[] = {90, 15, 10, 7, 12, 2};
+    int b[] = {9, 15, 10, 7, 12, 11};
+    printf("%d %d\n", isMaxHeap(a, 6), isMaxHeap(b, 6));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 0</pre>
+  <p>O(n). Non-leaf nodes are <code>0 … n/2-1</code> in 0-based indexing.</p>
+  </details>
+</div>
+<div class="task">
+  <h3>2. Min heap in C</h3>
+  <p>Change the course's insert and delete to work as a <b>min heap</b>. Build it from <code>40 10 30 5 20</code> by insertion,
+  print the array, then delete all elements one by one.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p3.c">
+#include &lt;stdio.h&gt;
+
+/* 1-based MIN heap: just flip the comparisons */
+void Insert(int H[], int n) {
+    int i = n, temp = H[n];
+    while (i &gt; 1 &amp;&amp; temp &lt; H[i / 2]) {    /* &lt; instead of &gt; */
+        H[i] = H[i / 2];
+        i /= 2;
+    }
+    H[i] = temp;
+}
+
+int DeleteMin(int H[], int n) {           /* heap H[1..n] */
+    int val = H[1];
+    H[1] = H[n];
+    n--;
+    int i = 1, j = 2;
+    while (j &lt;= n) {
+        if (j &lt; n &amp;&amp; H[j + 1] &lt; H[j]) j++; /* smaller child */
+        if (H[i] &lt;= H[j]) break;
+        int t = H[i]; H[i] = H[j]; H[j] = t;
+        i = j; j = 2 * i;
+    }
+    return val;
+}
+
+int main(void) {
+    int H[] = {0, 40, 10, 30, 5, 20};
+    int n = 5;
+    for (int i = 2; i &lt;= n; i++) Insert(H, i);
+    for (int i = 1; i &lt;= n; i++) printf("%d ", H[i]);
+    printf("\n");
+    while (n &gt; 0) printf("%d ", DeleteMin(H, n--));
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>5 10 30 40 20 
+5 10 20 30 40 </pre>
+  <p>Deleting all elements from a min heap gives increasing order.</p>
+  </details>
+</div>
+<div class="task">
+  <h3>3. k-th largest element</h3>
+  <p>Find the k-th largest element of an array in O(n log k) using a heap of size k.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="p2.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;vector&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+// k-th largest: keep a MIN heap of the k largest seen so far.
+int kthLargest(const vector&lt;int&gt;&amp; v, int k) {
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; h;
+    for (int x : v) {
+        h.push(x);
+        if ((int)h.size() &gt; k) h.pop();   // throw away the smallest
+    }
+    return h.top();                       // smallest of the k largest
+}
+
+int main() {
+    vector&lt;int&gt; v = {3, 2, 1, 5, 6, 4};
+    cout &lt;&lt; kthLargest(v, 2) &lt;&lt; endl;     // 5
+    cout &lt;&lt; kthLargest({3, 2, 3, 1, 2, 4, 5, 5, 6}, 4) &lt;&lt; endl;  // 4
+    return 0;
+}
+</pre>
+<pre class="output" data-open>5
+4</pre>
+  <p>The min heap holds the k biggest values seen so far; its top (the smallest of them) is the answer.</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/last-stone-weight/">LeetCode 1046 · Last Stone Weight</a></td><td class="diff-e">Easy</td><td>Max heap: pop two, push the difference</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/kth-largest-element-in-a-stream/">LeetCode 703 · Kth Largest Element in a Stream</a></td><td class="diff-e">Easy</td><td>Min heap of size k</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">LeetCode 215 · Kth Largest Element in an Array</a></td><td class="diff-m">Medium</td><td>Min heap of size k, or quickselect</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/top-k-frequent-elements/">LeetCode 347 · Top K Frequent Elements</a></td><td class="diff-m">Medium</td><td>Count with a map, heap of (count, value)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sort-an-array/">LeetCode 912 · Sort an Array</a></td><td class="diff-m">Medium</td><td>Write heap sort: heapify + n deletes</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/merge-k-sorted-lists/">LeetCode 23 · Merge k Sorted Lists</a></td><td class="diff-h">Hard</td><td>Min heap of the k list heads</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/find-median-from-data-stream/">LeetCode 295 · Find Median from Data Stream</a></td><td class="diff-h">Hard</td><td>Max heap (low half) + min heap (high half)</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">With 1-based array indexing, where is the parent of the node at index 11?</p>
+  <ol class="opts"><li>4</li><li data-correct>5</li><li>6</li><li>22</li></ol>
+  <p class="why">Parent = ⌊i/2⌋ = ⌊11/2⌋ = 5. (Children of 11 would be 22 and 23.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Why must a heap be a complete binary tree?</p>
+  <ol class="opts"><li>So that it is sorted</li><li data-correct>So the array has no gaps and the height stays log n</li><li>So searching is O(log n)</li><li>It does not need to be</li></ol>
+  <p class="why">No gaps → no wasted cells and index formulas work. Complete → height ⌊log₂ n⌋, so insert/delete are O(log n).</p>
+</div>
+<div class="quiz">
+  <p class="q">Insert 60 into the max heap 50 30 20 15 10 8 16. What is the array after insert?</p>
+  <ol class="opts"><li>60 50 30 20 15 10 8 16</li><li data-correct>60 50 20 30 10 8 16 15</li><li>50 30 20 15 10 8 16 60</li><li>60 30 50 15 10 8 16 20</li></ol>
+  <p class="why">60 starts at index 8, swaps with 15 (index 4), then 30 (index 2), then 50 (index 1).</p>
+</div>
+<div class="quiz">
+  <p class="q">Which element can be deleted from a max heap in O(log n)?</p>
+  <ol class="opts"><li>Any element</li><li>The last element</li><li data-correct>The root (maximum)</li><li>The smallest element</li></ol>
+  <p class="why">Heap deletion is defined on the root: last element goes to the root and moves down. The minimum is somewhere among the leaves and needs O(n) to find.</p>
+</div>
+<div class="quiz">
+  <p class="q">During down-heap, the parent is compared with…</p>
+  <ol class="opts"><li>the left child only</li><li>the smaller child</li><li data-correct>the bigger of its two children</li><li>its parent</li></ol>
+  <p class="why">Only the bigger child can become the parent of the other one without breaking the heap property.</p>
+</div>
+<div class="quiz">
+  <p class="q">Time to build a heap of n elements with heapify vs by inserting one by one?</p>
+  <ol class="opts"><li>O(n log n) and O(n)</li><li data-correct>O(n) and O(n log n)</li><li>both O(n)</li><li>both O(log n)</li></ol>
+  <p class="why">Heapify does little work for the many low nodes (sum &lt; n). Insertion may move each of the n elements up log n levels.</p>
+</div>
+<div class="quiz">
+  <p class="q">After deleting all elements from a max heap (storing each in the freed slot), the array is…</p>
+  <ol class="opts"><li data-correct>sorted in increasing order</li><li>sorted in decreasing order</li><li>a min heap</li><li>unchanged</li></ol>
+  <p class="why">The biggest goes to the last slot first, then the next biggest before it, and so on: ascending order. That is heap sort.</p>
+</div>
+<div class="quiz">
+  <p class="q">For a priority queue where a smaller number means higher priority, the best structure is…</p>
+  <ol class="opts"><li>max heap</li><li data-correct>min heap</li><li>sorted linked list</li><li>BST without balancing</li></ol>
+  <p class="why">The min heap keeps the smallest number (highest priority) at the root: insert and delete O(log n).</p>
+</div>
+<div class="quiz">
+  <p class="q">In heapify (1-based, n elements), from which index does the loop start?</p>
+  <ol class="opts"><li>n</li><li data-correct>n/2</li><li>1</li><li>n-1</li></ol>
+  <p class="why">Indices n/2+1 … n are leaves; they are already heaps. The last non-leaf is n/2.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning / cost</th></tr>
+    <tr><td>Index (1-based)</td><td>left <code>2i</code>, right <code>2i+1</code>, parent <code>i/2</code></td></tr>
+    <tr><td>Index (0-based)</td><td>left <code>2i+1</code>, right <code>2i+2</code>, parent <code>(i-1)/2</code>, last non-leaf <code>n/2-1</code></td></tr>
+    <tr><td>Heap</td><td>complete binary tree; max heap: parent ≥ children; min heap: parent ≤ children; height ⌊log₂ n⌋</td></tr>
+    <tr><td>Peek max</td><td><span class="cx good">O(1)</span> <code>H[1]</code></td></tr>
+    <tr><td>Insert</td><td>add at end, move up (leaf → root): <span class="cx good">O(log n)</span>, best O(1)</td></tr>
+    <tr><td>Delete</td><td>root only; last → root, move down via bigger child: <span class="cx good">O(log n)</span></td></tr>
+    <tr><td>Search any value</td><td><span class="cx bad">O(n)</span></td></tr>
+    <tr><td>Create by inserts</td><td><span class="cx">O(n log n)</span></td></tr>
+    <tr><td>Heapify</td><td>i = n/2 down to 1, push down: <span class="cx good">O(n)</span></td></tr>
+    <tr><td>Heap sort</td><td>build + n deletes: <span class="cx">O(n log n)</span> always, O(1) space, not stable</td></tr>
+    <tr><td>Priority queue</td><td>min heap (small = high priority) or max heap; insert/delete O(log n)</td></tr>
+    <tr><td>STL</td><td><code>priority_queue&lt;int&gt;</code> (max), <code>priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt;</code> (min), <code>make_heap</code>, <code>push_heap</code>, <code>pop_heap</code>, <code>sort_heap</code></td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// Heap visualiser: tree (SVG) + array, insert / delete max / heap sort / heapify
+(function () {
+  const MAX = 15, START = [50, 30, 20, 15, 10, 8, 16];
+  const $ = (id) => document.getElementById(id);
+  const treeEl = $('hv-tree'), arrEl = $('hv-arr'), log = $('hv-log');
+  let A = START.slice(), size = A.length, busy = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function draw(hl = [], ok = []) {
+    const W = 600, H = 230, pos = [];
+    for (let i = 0; i < size; i++) {
+      const lvl = Math.floor(Math.log2(i + 1)), first = 2 ** lvl - 1;
+      pos.push([W * ((i - first) + 0.5) / 2 ** lvl, 28 + lvl * 56]);
+    }
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Heap as a tree" style="width:100%;max-width:640px;display:block;margin:auto">`;
+    for (let i = 1; i < size; i++) {
+      const [x, y] = pos[i], [px, py] = pos[(i - 1) >> 1];
+      s += `<line x1="${px}" y1="${py}" x2="${x}" y2="${y}" class="svg-line"/>`;
+    }
+    for (let i = 0; i < size; i++) {
+      const [x, y] = pos[i], cls = hl.includes(i) || ok.includes(i) ? 'svg-mark' : 'svg-box';
+      s += `<circle cx="${x}" cy="${y}" r="17" class="${cls}"/>` +
+        `<text x="${x}" y="${y + 5}" text-anchor="middle" class="svg-ink mono">${A[i]}</text>` +
+        `<text x="${x + 18}" y="${y - 14}" class="svg-muted mono" font-size="10">${i + 1}</text>`;
+    }
+    if (!size) s += `<text x="300" y="100" text-anchor="middle" class="svg-muted mono">(heap is empty)</text>`;
+    treeEl.innerHTML = s + '</svg>';
+    arrEl.innerHTML = A.map((v, i) => {
+      const c = ok.includes(i) ? ' ok' : i >= size ? ' dim' : hl.includes(i) ? ' hl' : '';
+      return `<div style="text-align:center"><div class="cell${c}">${v}</div><small class="mono">${i + 1}</small></div>`;
+    }).join('');
+  }
+  const swap = (i, j) => { const t = A[i]; A[i] = A[j]; A[j] = t; };
+
+  async function insert(x) {
+    A = A.slice(0, size);                 // forget any sorted tail
+    if (size >= MAX) { log.textContent = `Heap is full (max ${MAX} in this demo).`; return; }
+    A.push(x); size++;
+    let i = size - 1;
+    draw([i]); log.textContent = `Insert ${x}: put it at the first free slot, index ${i + 1}.`;
+    await sleep(800);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      draw([i, p]);
+      if (A[i] > A[p]) {
+        log.textContent = `index ${i + 1}: ${A[i]} > parent ${A[p]} (index ${p + 1}) → move up`;
+        await sleep(800); swap(i, p); i = p; draw([i]); await sleep(500);
+      } else {
+        log.textContent = `index ${i + 1}: ${A[i]} ≤ parent ${A[p]} → stop`;
+        await sleep(800); break;
+      }
+    }
+    draw([], [i]);
+    log.textContent = `${x} settled at index ${i + 1}. Array: ${A.slice(0, size).join(' ')}`;
+  }
+
+  async function siftDown(i, n, label) {
+    while (2 * i + 1 < n) {
+      let j = 2 * i + 1;
+      if (j + 1 < n && A[j + 1] > A[j]) j++;
+      draw([i, j]);
+      if (A[i] < A[j]) {
+        log.textContent = `${label}index ${i + 1}: ${A[i]} < bigger child ${A[j]} (index ${j + 1}) → swap`;
+        await sleep(800); swap(i, j); i = j; draw([i]); await sleep(400);
+      } else {
+        log.textContent = `${label}index ${i + 1}: ${A[i]} ≥ bigger child ${A[j]} → stop`;
+        await sleep(800); return i;
+      }
+    }
+    return i;
+  }
+
+  async function deleteMax() {
+    if (!size) { log.textContent = 'Heap is empty.'; return null; }
+    const x = A[0];
+    draw([0, size - 1]);
+    log.textContent = `Delete max ${x}: swap root with last element ${A[size - 1]} (index ${size}); heap size becomes ${size - 1}.`;
+    await sleep(900);
+    swap(0, size - 1); size--;
+    draw([0]); await sleep(500);
+    const at = await siftDown(0, size, '');
+    draw([], size ? [at] : []);
+    log.textContent = `Deleted ${x}; it is parked at index ${size + 1} (faded). Heap: ${A.slice(0, size).join(' ') || '(empty)'}`;
+    return x;
+  }
+
+  async function heapify() {
+    const n = 7 + Math.floor(Math.random() * 6);
+    A = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 99)); size = n;
+    draw(); log.textContent = `Random array of ${n}. Leaves ${Math.floor(n / 2) + 1}..${n} are already heaps. Start at index ${Math.floor(n / 2)}.`;
+    await sleep(1200);
+    for (let i = Math.floor(n / 2) - 1; i >= 0; i--) await siftDown(i, n, `[i=${i + 1}] `);
+    draw(); log.textContent = `Heapify done in O(n): ${A.join(' ')}`;
+  }
+
+  const run = (f) => async () => { if (busy) return; busy = true; try { await f(); } finally { busy = false; } };
+  $('hv-ins').onclick = run(async () => {
+    const x = parseInt($('hv-key').value, 10);
+    if (Number.isNaN(x)) { log.textContent = 'Type a number first.'; return; }
+    await insert(x);
+  });
+  $('hv-del').onclick = run(deleteMax);
+  $('hv-sort').onclick = run(async () => {
+    while (size > 1) await deleteMax();
+    size = 0; draw([], A.map((_, i) => i));
+    log.textContent = `Heap sort finished, array is sorted: ${A.join(' ')}`;
+  });
+  $('hv-heapify').onclick = run(heapify);
+  $('hv-reset').onclick = () => { if (busy) return; A = START.slice(); size = A.length; draw(); log.textContent = 'Reset to 50 30 20 15 10 8 16.'; };
+  draw();
+})();
+
+</script>
+</body>
+</html>

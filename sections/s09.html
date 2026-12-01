@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Sparse matrix &amp; polynomial · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="9" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 9 · Arrays &amp; Matrices · Course folder "10 - Sparse Matrix and Polynomial Representation"</p>
+<h1>Sparse matrix &amp; polynomial</h1>
+<p class="lead">Most of a sparse matrix is zero, and most powers of a polynomial are missing. Storing all those zeros wastes
+memory and time. Here we keep <mark>only the non-zero things</mark>, as small records in an array, and we learn to add two
+such structures with one clean three-pointer merge.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>What a sparse matrix is, and two ways to store it: the 3-column (coordinate list / triplet) form and the compressed sparse row (CSR) form</li>
+    <li>How to add two sparse matrices with the pointers <code>i</code>, <code>j</code>, <code>k</code> (a merge, like merging two sorted lists)</li>
+    <li>The C structures <code>struct Element</code> and <code>struct Sparse</code>; code to create, display and add</li>
+    <li>A C++ class <code>Sparse</code> with operator overloading: <code>&gt;&gt;</code>, <code>&lt;&lt;</code> and <code>+</code></li>
+    <li>Polynomial as an array of <code>(coeff, exp)</code> terms: representation, evaluation, addition and full code</li>
+    <li>Complexity of every operation, common bugs, and the STL / interview view</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor types the programs in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
+  run with <code>gcc -Wall main.c -o main &amp;&amp; ./main</code> or <code>g++ -Wall main.cpp -o main &amp;&amp; ./main</code> in the terminal
+  (<kbd>Ctrl</kbd>+<kbd>`</kbd>). These programs read many numbers. To avoid typing them again and again, put the input in a file
+  and redirect it:</p>
+<pre data-lang="shell" class="code">
+gcc -Wall main.c -o main
+./main &lt; input.txt        # input.txt holds the numbers you would type
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="representation">1. Sparse matrix representation</h2>
+<p>A matrix is <b>sparse</b> when <mark>the number of non-zero elements is much smaller than the number of zero elements</mark>.
+Example: a 5 × 6 matrix has 30 cells. If only 6 of them are non-zero, storing 30 integers is a waste of 24 integers.
+Sparse matrices are common: a road map (city × city distances, most pairs have no direct road), a student × course
+marks table, a graph's adjacency matrix, a word × document table in search engines.</p>
+
+<p>The idea: <b>store only the non-zero elements</b>, and with each one store <b>where</b> it is (its row and its column).
+The course shows two methods.</p>
+
+<h3>Method 1: 3-column representation (coordinate list)</h3>
+<p>Make a table with three columns: <b>row</b>, <b>column</b>, <b>element</b>. The <b>first row of the table is a header</b>:
+it stores the number of rows <code>m</code>, the number of columns <code>n</code> and the number of non-zero elements
+<code>num</code>. After that, one row per non-zero element, in <b>row-major order</b> (row by row, left to right).
+Rows and columns are counted from <b>1</b>, like in the lecture.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 660 250" role="img" aria-label="A 5 by 6 sparse matrix with 6 non-zero cells and its 3-column table">
+    <text x="20" y="20" class="svg-muted mono">M (5 × 6)</text>
+    <!-- grid -->
+    <g class="mono">
+      <!-- row 1 -->
+      <rect x="20" y="30" width="34" height="34" class="svg-box"/><text x="32" y="52" class="svg-muted">0</text>
+      <rect x="54" y="30" width="34" height="34" class="svg-box"/><text x="66" y="52" class="svg-muted">0</text>
+      <rect x="88" y="30" width="34" height="34" class="svg-box"/><text x="100" y="52" class="svg-muted">0</text>
+      <rect x="122" y="30" width="34" height="34" class="svg-mark"/><text x="134" y="52" class="svg-ink">3</text>
+      <rect x="156" y="30" width="34" height="34" class="svg-box"/><text x="168" y="52" class="svg-muted">0</text>
+      <rect x="190" y="30" width="34" height="34" class="svg-box"/><text x="202" y="52" class="svg-muted">0</text>
+      <!-- row 2 -->
+      <rect x="20" y="64" width="34" height="34" class="svg-box"/><text x="32" y="86" class="svg-muted">0</text>
+      <rect x="54" y="64" width="34" height="34" class="svg-mark"/><text x="66" y="86" class="svg-ink">8</text>
+      <rect x="88" y="64" width="34" height="34" class="svg-box"/><text x="100" y="86" class="svg-muted">0</text>
+      <rect x="122" y="64" width="34" height="34" class="svg-box"/><text x="134" y="86" class="svg-muted">0</text>
+      <rect x="156" y="64" width="34" height="34" class="svg-box"/><text x="168" y="86" class="svg-muted">0</text>
+      <rect x="190" y="64" width="34" height="34" class="svg-mark"/><text x="198" y="86" class="svg-ink">10</text>
+      <!-- row 3 -->
+      <rect x="20" y="98" width="34" height="34" class="svg-box"/><text x="32" y="120" class="svg-muted">0</text>
+      <rect x="54" y="98" width="34" height="34" class="svg-box"/><text x="66" y="120" class="svg-muted">0</text>
+      <rect x="88" y="98" width="34" height="34" class="svg-box"/><text x="100" y="120" class="svg-muted">0</text>
+      <rect x="122" y="98" width="34" height="34" class="svg-box"/><text x="134" y="120" class="svg-muted">0</text>
+      <rect x="156" y="98" width="34" height="34" class="svg-box"/><text x="168" y="120" class="svg-muted">0</text>
+      <rect x="190" y="98" width="34" height="34" class="svg-box"/><text x="202" y="120" class="svg-muted">0</text>
+      <!-- row 4 -->
+      <rect x="20" y="132" width="34" height="34" class="svg-mark"/><text x="32" y="154" class="svg-ink">4</text>
+      <rect x="54" y="132" width="34" height="34" class="svg-box"/><text x="66" y="154" class="svg-muted">0</text>
+      <rect x="88" y="132" width="34" height="34" class="svg-mark"/><text x="100" y="154" class="svg-ink">2</text>
+      <rect x="122" y="132" width="34" height="34" class="svg-box"/><text x="134" y="154" class="svg-muted">0</text>
+      <rect x="156" y="132" width="34" height="34" class="svg-box"/><text x="168" y="154" class="svg-muted">0</text>
+      <rect x="190" y="132" width="34" height="34" class="svg-box"/><text x="202" y="154" class="svg-muted">0</text>
+      <!-- row 5 -->
+      <rect x="20" y="166" width="34" height="34" class="svg-box"/><text x="32" y="188" class="svg-muted">0</text>
+      <rect x="54" y="166" width="34" height="34" class="svg-box"/><text x="66" y="188" class="svg-muted">0</text>
+      <rect x="88" y="166" width="34" height="34" class="svg-box"/><text x="100" y="188" class="svg-muted">0</text>
+      <rect x="122" y="166" width="34" height="34" class="svg-box"/><text x="134" y="188" class="svg-muted">0</text>
+      <rect x="156" y="166" width="34" height="34" class="svg-mark"/><text x="168" y="188" class="svg-ink">1</text>
+      <rect x="190" y="166" width="34" height="34" class="svg-box"/><text x="202" y="188" class="svg-muted">0</text>
+    </g>
+    <text x="20" y="225" class="svg-muted mono">30 cells, only 6 non-zero</text>
+    <path d="M240 115 H320" class="svg-line"/><text x="314" y="120" class="svg-ink">▶</text>
+    <!-- table -->
+    <g class="mono">
+      <text x="350" y="20" class="svg-muted">row col elem</text>
+      <rect x="345" y="28" width="150" height="26" class="svg-mark"/>
+      <text x="358" y="46" class="svg-ink">5    6    6</text><text x="510" y="46" class="svg-muted">← m, n, num (header)</text>
+      <rect x="345" y="54" width="150" height="26" class="svg-box"/><text x="358" y="72" class="svg-ink">1    4    3</text>
+      <rect x="345" y="80" width="150" height="26" class="svg-box"/><text x="358" y="98" class="svg-ink">2    2    8</text>
+      <rect x="345" y="106" width="150" height="26" class="svg-box"/><text x="358" y="124" class="svg-ink">2    6   10</text>
+      <rect x="345" y="132" width="150" height="26" class="svg-box"/><text x="358" y="150" class="svg-ink">4    1    4</text>
+      <rect x="345" y="158" width="150" height="26" class="svg-box"/><text x="358" y="176" class="svg-ink">4    3    2</text>
+      <rect x="345" y="184" width="150" height="26" class="svg-box"/><text x="358" y="202" class="svg-ink">5    5    1</text>
+      <text x="345" y="235" class="svg-muted">7 rows × 3 = 21 ints (vs 30)</text>
+    </g>
+  </svg>
+  <figcaption>The 3-column form. The yellow header row says "5 rows, 6 columns, 6 non-zeros". Then one row per non-zero, in row-major order.</figcaption>
+</figure>
+
+<p><b>Space.</b> Dense: <code>m × n</code> integers. 3-column: <code>3 × (num + 1)</code> integers. It saves space only when
+<code>3(num+1) &lt; m·n</code>, so roughly when fewer than one third of the cells are non-zero. For a 1000 × 1000 matrix
+with 2000 non-zeros: dense = 10,00,000 ints, 3-column = 6,003 ints.</p>
+
+<h3>Method 2: Compressed Sparse Row (CSR)</h3>
+<p>CSR uses <b>three 1-D arrays</b>:</p>
+<ul>
+  <li><b>A</b> — the non-zero values, in row-major order (length <code>num</code>).</li>
+  <li><b>IA</b> — the row pointer array, length <code>m + 1</code>. <code>IA[0] = 0</code> and <code>IA[r]</code> = number of
+    non-zeros in rows 1 … r (a running count). So row <code>r</code>'s values are <code>A[IA[r-1]]</code> … <code>A[IA[r]-1]</code>.</li>
+  <li><b>JA</b> — the column number of each value in <code>A</code> (length <code>num</code>).</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 660 200" role="img" aria-label="CSR arrays A, IA and JA for the same matrix">
+    <g class="mono">
+      <text x="10" y="45" class="svg-ink">A </text>
+      <rect x="50" y="25" width="50" height="30" class="svg-mark"/><text x="70" y="45" class="svg-ink">3</text>
+      <rect x="100" y="25" width="50" height="30" class="svg-mark"/><text x="120" y="45" class="svg-ink">8</text>
+      <rect x="150" y="25" width="50" height="30" class="svg-mark"/><text x="166" y="45" class="svg-ink">10</text>
+      <rect x="200" y="25" width="50" height="30" class="svg-mark"/><text x="220" y="45" class="svg-ink">4</text>
+      <rect x="250" y="25" width="50" height="30" class="svg-mark"/><text x="270" y="45" class="svg-ink">2</text>
+      <rect x="300" y="25" width="50" height="30" class="svg-mark"/><text x="320" y="45" class="svg-ink">1</text>
+      <text x="60" y="18" class="svg-muted">0    1    2    3    4    5</text>
+
+      <text x="10" y="95" class="svg-ink">JA</text>
+      <rect x="50" y="75" width="50" height="30" class="svg-box"/><text x="70" y="95" class="svg-ink">4</text>
+      <rect x="100" y="75" width="50" height="30" class="svg-box"/><text x="120" y="95" class="svg-ink">2</text>
+      <rect x="150" y="75" width="50" height="30" class="svg-box"/><text x="170" y="95" class="svg-ink">6</text>
+      <rect x="200" y="75" width="50" height="30" class="svg-box"/><text x="220" y="95" class="svg-ink">1</text>
+      <rect x="250" y="75" width="50" height="30" class="svg-box"/><text x="270" y="95" class="svg-ink">3</text>
+      <rect x="300" y="75" width="50" height="30" class="svg-box"/><text x="320" y="95" class="svg-ink">5</text>
+
+      <text x="10" y="155" class="svg-ink">IA</text>
+      <rect x="50" y="135" width="50" height="30" class="svg-box"/><text x="70" y="155" class="svg-ink">0</text>
+      <rect x="100" y="135" width="50" height="30" class="svg-box"/><text x="120" y="155" class="svg-ink">1</text>
+      <rect x="150" y="135" width="50" height="30" class="svg-box"/><text x="170" y="155" class="svg-ink">3</text>
+      <rect x="200" y="135" width="50" height="30" class="svg-box"/><text x="220" y="155" class="svg-ink">3</text>
+      <rect x="250" y="135" width="50" height="30" class="svg-box"/><text x="270" y="155" class="svg-ink">5</text>
+      <rect x="300" y="135" width="50" height="30" class="svg-box"/><text x="320" y="155" class="svg-ink">6</text>
+      <text x="56" y="185" class="svg-muted">r=0  r=1  r=2  r=3  r=4  r=5</text>
+      <text x="380" y="45" class="svg-muted">values, row by row</text>
+      <text x="380" y="95" class="svg-muted">column of each value</text>
+      <text x="380" y="145" class="svg-muted">row 2 → A[1..2] = 8, 10</text>
+      <text x="380" y="165" class="svg-muted">row 3 → A[3..2] = empty</text>
+    </g>
+  </svg>
+  <figcaption>CSR of the same matrix. IA is a running count: row 3 has IA[2] = IA[3] = 3, so it has no values.</figcaption>
+</figure>
+
+<p>Space of CSR = <code>num + num + (m+1)</code> = <code>2·num + m + 1</code> integers (here 2·6 + 6 = 18). CSR is also very fast
+for "give me all values of row r" and for matrix × vector multiplication, which is why real libraries use it.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>In C++ you can store a sparse matrix as <code>std::map&lt;std::pair&lt;int,int&gt;, int&gt;</code> (sorted, O(log num) lookup)
+  or <code>std::unordered_map</code> with a combined key <code>i*n + j</code> (O(1) average). Python's SciPy has
+  <code>scipy.sparse.coo_matrix</code> (= 3-column) and <code>csr_matrix</code> (= CSR). There is also <b>CSC</b>
+  (compressed sparse <i>column</i>): the same idea with columns. Interviewers like LeetCode 311 (sparse matrix multiplication),
+  where you skip all zero rows/columns.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="addition">2. Addition of sparse matrices</h2>
+<p>Two matrices can be added only if they have the <b>same dimensions</b> (<code>m1 == m2</code> and <code>n1 == n2</code>).
+In dense form we add every cell: <span class="cx bad">O(m·n)</span>. In 3-column form we never touch the zeros.</p>
+
+<p>Both tables are already in <b>row-major order</b>. So this is exactly <mark>merging two sorted lists</mark>.
+Use three indices: <code>i</code> walks the first table, <code>j</code> walks the second, <code>k</code> writes into the sum.
+At each step compare the <b>positions</b> of <code>A[i]</code> and <code>B[j]</code>:</p>
+<ol>
+  <li>If <code>A[i]</code>'s row is smaller → <code>A[i]</code> comes first. Copy it: <code>C[k++] = A[i++]</code>.</li>
+  <li>If <code>B[j]</code>'s row is smaller → copy <code>B[j]</code>: <code>C[k++] = B[j++]</code>.</li>
+  <li>Rows equal → compare columns the same way (smaller column is copied first).</li>
+  <li>Row and column both equal → <b>same cell</b>: <code>C[k] = A[i]</code>, <code>C[k].x = A[i].x + B[j].x</code>, then <code>i++, j++, k++</code>.</li>
+  <li>When one table ends, copy the rest of the other one.</li>
+</ol>
+<p>Finally the header of C is <code>m, n, k</code> (k = number of elements written). We first allocate space for
+<code>num1 + num2</code> elements, the worst case (no common positions).</p>
+
+<h3>Worked trace</h3>
+<p>A (5 × 6, 5 non-zeros) and B (5 × 6, 6 non-zeros). Each element is written as <code>(row,col)=value</code>.</p>
+<table>
+  <tr><th>Step</th><th>A[i]</th><th>B[j]</th><th>Compare</th><th>Written to C[k]</th></tr>
+  <tr><td>1</td><td>i=0 (1,4)=6</td><td>j=0 (1,6)=8</td><td>rows equal, col 4 &lt; 6</td><td>C[0] = (1,4)=6, i=1</td></tr>
+  <tr><td>2</td><td>i=1 (2,2)=7</td><td>j=0 (1,6)=8</td><td>row 1 &lt; 2 → B first</td><td>C[1] = (1,6)=8, j=1</td></tr>
+  <tr><td>3</td><td>i=1 (2,2)=7</td><td>j=1 (2,2)=3</td><td>same cell</td><td>C[2] = (2,2)=10, i=2, j=2</td></tr>
+  <tr><td>4</td><td>i=2 (3,3)=2</td><td>j=2 (3,3)=6</td><td>same cell</td><td>C[3] = (3,3)=8, i=3, j=3</td></tr>
+  <tr><td>5</td><td>i=3 (4,1)=4</td><td>j=3 (3,5)=4</td><td>row 3 &lt; 4 → B first</td><td>C[4] = (3,5)=4, j=4</td></tr>
+  <tr><td>6</td><td>i=3 (4,1)=4</td><td>j=4 (4,1)=5</td><td>same cell</td><td>C[5] = (4,1)=9, i=4, j=5</td></tr>
+  <tr><td>7</td><td>i=4 (5,5)=5</td><td>j=5 (5,2)=9</td><td>rows equal, col 2 &lt; 5 → B</td><td>C[6] = (5,2)=9, j=6 (B done)</td></tr>
+  <tr><td>8</td><td>i=4 (5,5)=5</td><td>—</td><td>copy rest of A</td><td>C[7] = (5,5)=5, i=5</td></tr>
+</table>
+<p>Result: 8 non-zeros, header <code>5 6 8</code>. Every element of A and B was looked at once:
+<span class="cx good">O(num1 + num2)</span> time, <span class="cx">O(num1 + num2)</span> extra space.</p>
+
+<div class="viz" id="viz-add">
+  <p class="viz-title">Merge-add, step by step</p>
+  <div class="viz-controls">
+    <select id="va-mode" aria-label="What to add">
+      <option value="sparse">Sparse matrices (3-column)</option>
+      <option value="poly">Polynomials (coeff, exp)</option>
+    </select>
+    <button id="va-step">Step</button>
+    <button id="va-play">Play</button>
+    <button id="va-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="va-stage" style="display:block"></div>
+  <div class="viz-log" id="va-log"></div>
+</div>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Dimension check with <code>&amp;&amp;</code>: <code>if (m1 != m2 &amp;&amp; n1 != n2) return NULL;</code> lets a 5×6 + 5×7 pass.
+      The correct test is <code>if (m1 != m2 || n1 != n2)</code>.</li>
+    <li>Forgetting the two "copy the rest" loops after the <code>while</code>. Then the tail of the longer table is lost.</li>
+    <li>Setting the sum's <code>num</code> to <code>num1 + num2</code>. It must be <code>k</code>, because common cells merge into one.</li>
+    <li>If two values cancel (5 + (−5) = 0) the simple code still stores a 0. A careful version skips it (only write when the sum ≠ 0).</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="array-rep">3. Array representation of a sparse matrix</h2>
+<p>In C, one row of the 3-column table becomes a structure <code>Element</code>. The whole table becomes a structure
+<code>Sparse</code> holding the header (<code>m</code>, <code>n</code>, <code>num</code>) and a pointer to an array of elements
+created in the heap. Because <code>num</code> is known only at run time, the array is made with <code>malloc</code>.</p>
+
+<pre data-file="sparse.h" class="code">
+struct Element {
+    int i;      // row number
+    int j;      // column number
+    int x;      // the non-zero value
+};
+
+struct Sparse {
+    int m;                 // number of rows
+    int n;                 // number of columns
+    int num;               // number of non-zero elements
+    struct Element *ele;   // array of num elements (in heap)
+};
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 660 190" role="img" aria-label="struct Sparse in stack pointing to an Element array in heap">
+    <g class="mono">
+      <text x="20" y="20" class="svg-muted">stack: struct Sparse s</text>
+      <rect x="20" y="30" width="120" height="30" class="svg-box"/><text x="30" y="50" class="svg-ink">m   = 5</text>
+      <rect x="20" y="60" width="120" height="30" class="svg-box"/><text x="30" y="80" class="svg-ink">n   = 6</text>
+      <rect x="20" y="90" width="120" height="30" class="svg-box"/><text x="30" y="110" class="svg-ink">num = 6</text>
+      <rect x="20" y="120" width="120" height="30" class="svg-mark"/><text x="30" y="140" class="svg-ink">ele = ●</text>
+      <path d="M100 135 H230 V60 H250" class="svg-line"/><text x="244" y="65" class="svg-ink">▶</text>
+      <text x="260" y="20" class="svg-muted">heap: Element[6]  (i, j, x each)</text>
+      <rect x="260" y="30" width="62" height="60" class="svg-box"/><text x="268" y="50" class="svg-ink">1</text><text x="268" y="66" class="svg-ink">4</text><text x="268" y="82" class="svg-ink">3</text>
+      <rect x="322" y="30" width="62" height="60" class="svg-box"/><text x="330" y="50" class="svg-ink">2</text><text x="330" y="66" class="svg-ink">2</text><text x="330" y="82" class="svg-ink">8</text>
+      <rect x="384" y="30" width="62" height="60" class="svg-box"/><text x="392" y="50" class="svg-ink">2</text><text x="392" y="66" class="svg-ink">6</text><text x="392" y="82" class="svg-ink">10</text>
+      <rect x="446" y="30" width="62" height="60" class="svg-box"/><text x="454" y="50" class="svg-ink">4</text><text x="454" y="66" class="svg-ink">1</text><text x="454" y="82" class="svg-ink">4</text>
+      <rect x="508" y="30" width="62" height="60" class="svg-box"/><text x="516" y="50" class="svg-ink">4</text><text x="516" y="66" class="svg-ink">3</text><text x="516" y="82" class="svg-ink">2</text>
+      <rect x="570" y="30" width="62" height="60" class="svg-box"/><text x="578" y="50" class="svg-ink">5</text><text x="578" y="66" class="svg-ink">5</text><text x="578" y="82" class="svg-ink">1</text>
+      <text x="270" y="110" class="svg-muted">ele[0] ele[1] ele[2] ele[3] ele[4] ele[5]</text>
+      <text x="260" y="140" class="svg-muted">each box: i (row), j (col), x (value)</text>
+      <text x="260" y="160" class="svg-muted">size = 6 × sizeof(struct Element) = 6 × 12 = 72 bytes</text>
+    </g>
+  </svg>
+  <figcaption>The header lives in the struct; the elements live in a heap array of size num.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="create-display">4. Let's code: create and display</h2>
+<p><b>create</b> reads the dimensions and <code>num</code>, allocates the array, and reads <code>num</code> triplets.
+<b>display</b> prints the full matrix with zeros: it walks every cell <code>(i, j)</code> with two loops, and keeps one more
+index <code>k</code> into the element array. If the current cell matches <code>ele[k]</code>, print <code>ele[k].x</code> and move
+<code>k</code> forward; otherwise print 0. This works only because the elements are in row-major order.</p>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Element { int i, j, x; };
+struct Sparse { int m, n, num; struct Element *ele; };
+
+void create(struct Sparse *s) {
+    printf("Enter dimensions: ");
+    scanf("%d%d", &amp;s-&gt;m, &amp;s-&gt;n);
+    printf("Number of non-zero: ");
+    scanf("%d", &amp;s-&gt;num);
+    s-&gt;ele = (struct Element *)malloc(s-&gt;num * sizeof(struct Element));
+    printf("Enter non-zero elements (row col value):\n");
+    for (int k = 0; k &lt; s-&gt;num; k++)
+        scanf("%d%d%d", &amp;s-&gt;ele[k].i, &amp;s-&gt;ele[k].j, &amp;s-&gt;ele[k].x);
+}
+
+void display(struct Sparse s) {
+    int k = 0;
+    for (int i = 1; i &lt;= s.m; i++) {
+        for (int j = 1; j &lt;= s.n; j++) {
+            if (k &lt; s.num &amp;&amp; s.ele[k].i == i &amp;&amp; s.ele[k].j == j)
+                printf("%d ", s.ele[k++].x);
+            else
+                printf("0 ");
+        }
+        printf("\n");
+    }
+}
+
+int main(void) {
+    struct Sparse s;
+    create(&amp;s);
+    display(s);
+    free(s.ele);
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="5 6\n6\n1 4 3\n2 2 8\n2 6 10\n4 1 4\n4 3 2\n5 5 1\n">Enter dimensions: <span class="in">5 6
+</span>Number of non-zero: <span class="in">6
+</span>Enter non-zero elements (row col value):
+<span class="in">1 4 3
+2 2 8
+2 6 10
+4 1 4
+4 3 2
+5 5 1
+</span>0 0 0 3 0 0
+0 8 0 0 0 10
+0 0 0 0 0 0
+4 0 2 0 0 0
+0 0 0 0 1 0</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Watch out</span>
+  <p>The course code checks <code>s.ele[k].i == i</code> without <code>k &lt; s.num</code>. After the last element is printed,
+  <code>k == num</code> and <code>s.ele[k]</code> reads <b>past the end</b> of the array (undefined behaviour; it usually "works"
+  by luck). Always add the guard <code>k &lt; s.num</code>. Also the course loops from 0 while entering 1-based rows; pick one
+  convention (here: 1-based, like the lecture's tables) and use it everywhere.</p>
+</div>
+
+<p>Complexity: create <span class="cx good">O(num)</span>, display <span class="cx">O(m·n)</span> (it must print every cell).</p>
+
+<!-- ============================================================ -->
+<h2 id="add-code">5. Program for adding sparse matrices (C)</h2>
+<p>The <code>add</code> function returns a <b>pointer to a new Sparse</b> made in the heap. It follows the five rules from
+section 2. Full program (two matrices typed in, sum printed):</p>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Element { int i, j, x; };
+struct Sparse { int m, n, num; struct Element *ele; };
+
+void create(struct Sparse *s) {
+    scanf("%d%d%d", &amp;s-&gt;m, &amp;s-&gt;n, &amp;s-&gt;num);
+    s-&gt;ele = (struct Element *)malloc(s-&gt;num * sizeof(struct Element));
+    for (int k = 0; k &lt; s-&gt;num; k++)
+        scanf("%d%d%d", &amp;s-&gt;ele[k].i, &amp;s-&gt;ele[k].j, &amp;s-&gt;ele[k].x);
+}
+
+void display(struct Sparse s) {
+    int k = 0;
+    for (int i = 1; i &lt;= s.m; i++) {
+        for (int j = 1; j &lt;= s.n; j++) {
+            if (k &lt; s.num &amp;&amp; s.ele[k].i == i &amp;&amp; s.ele[k].j == j)
+                printf("%d ", s.ele[k++].x);
+            else
+                printf("0 ");
+        }
+        printf("\n");
+    }
+}
+
+struct Sparse *add(struct Sparse *s1, struct Sparse *s2) {
+    if (s1-&gt;m != s2-&gt;m || s1-&gt;n != s2-&gt;n)
+        return NULL;                       // cannot add
+    struct Sparse *sum = (struct Sparse *)malloc(sizeof(struct Sparse));
+    sum-&gt;ele = (struct Element *)malloc((s1-&gt;num + s2-&gt;num) * sizeof(struct Element));
+    int i = 0, j = 0, k = 0;
+    while (i &lt; s1-&gt;num &amp;&amp; j &lt; s2-&gt;num) {
+        if (s1-&gt;ele[i].i &lt; s2-&gt;ele[j].i)
+            sum-&gt;ele[k++] = s1-&gt;ele[i++];
+        else if (s1-&gt;ele[i].i &gt; s2-&gt;ele[j].i)
+            sum-&gt;ele[k++] = s2-&gt;ele[j++];
+        else {                                  // same row
+            if (s1-&gt;ele[i].j &lt; s2-&gt;ele[j].j)
+                sum-&gt;ele[k++] = s1-&gt;ele[i++];
+            else if (s1-&gt;ele[i].j &gt; s2-&gt;ele[j].j)
+                sum-&gt;ele[k++] = s2-&gt;ele[j++];
+            else {                              // same cell
+                sum-&gt;ele[k] = s1-&gt;ele[i];
+                sum-&gt;ele[k++].x = s1-&gt;ele[i++].x + s2-&gt;ele[j++].x;
+            }
+        }
+    }
+    for (; i &lt; s1-&gt;num; i++) sum-&gt;ele[k++] = s1-&gt;ele[i];
+    for (; j &lt; s2-&gt;num; j++) sum-&gt;ele[k++] = s2-&gt;ele[j];
+    sum-&gt;m = s1-&gt;m;
+    sum-&gt;n = s1-&gt;n;
+    sum-&gt;num = k;
+    return sum;
+}
+
+int main(void) {
+    struct Sparse s1, s2, *s3;
+    create(&amp;s1);
+    create(&amp;s2);
+    s3 = add(&amp;s1, &amp;s2);
+    printf("First matrix\n");  display(s1);
+    printf("Second matrix\n"); display(s2);
+    if (s3 == NULL) { printf("Dimensions differ\n"); return 1; }
+    printf("Sum matrix (%d non-zero)\n", s3-&gt;num);
+    display(*s3);
+    free(s1.ele); free(s2.ele); free(s3-&gt;ele); free(s3);
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="5 6 5\n1 4 6\n2 2 7\n3 3 2\n4 1 4\n5 5 5\n5 6 6\n1 6 8\n2 2 3\n3 3 6\n3 5 4\n4 1 5\n5 2 9\n"><span class="in">5 6 5
+1 4 6
+2 2 7
+3 3 2
+4 1 4
+5 5 5
+5 6 6
+1 6 8
+2 2 3
+3 3 6
+3 5 4
+4 1 5
+5 2 9
+</span>First matrix
+0 0 0 6 0 0
+0 7 0 0 0 0
+0 0 2 0 0 0
+4 0 0 0 0 0
+0 0 0 0 5 0
+Second matrix
+0 0 0 0 0 8
+0 3 0 0 0 0
+0 0 6 0 4 0
+5 0 0 0 0 0
+0 9 0 0 0 0
+Sum matrix (8 non-zero)
+0 0 0 6 0 8
+0 10 0 0 0 0
+0 0 8 0 4 0
+9 0 0 0 0 0
+0 9 0 0 5 0</pre>
+<p>Input format here: first line <code>m n num</code>, then <code>num</code> lines of <code>row col value</code> (prompts removed so
+you can use <code>./main &lt; input.txt</code>).</p>
+
+<div class="box tip"><span class="box-title">💡 Why the merge is correct</span>
+  <p>Think of each element's position as one number: <code>key = (row − 1) · n + col</code>. Row-major order means the keys
+  are sorted. The two-level comparison (row first, then column) is just comparing these keys. So the add is the
+  <b>merge step of merge sort</b>, with one extra rule: equal keys are added instead of both being copied.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="cpp-class">6. Sparse matrix using C++ (operator overloading)</h2>
+<p>The C++ version puts the data and the functions together in a <code>class Sparse</code>. Instead of
+<code>create</code>, <code>display</code> and <code>add</code> we overload operators, so <code>main</code> reads naturally:</p>
+<ul>
+  <li><code>cin &gt;&gt; s1;</code> → <code>friend istream &amp;operator&gt;&gt;(istream &amp;is, Sparse &amp;s)</code> reads the elements.</li>
+  <li><code>cout &lt;&lt; s1;</code> → <code>friend ostream &amp;operator&lt;&lt;(ostream &amp;os, Sparse &amp;s)</code> prints the full matrix.</li>
+  <li><code>s1 + s2</code> → member <code>Sparse operator+(Sparse &amp;s)</code> returns a new Sparse.</li>
+</ul>
+<p>Why <b>friend</b>? For <code>cin &gt;&gt; s</code> the left operand is <code>cin</code> (an <code>istream</code>), not our object, so the
+operator cannot be a member of <code>Sparse</code>. It must be a global function. Making it a <code>friend</code> lets it read
+the private members <code>m</code>, <code>n</code>, <code>num</code>, <code>ele</code>. It returns the stream by reference so that
+chaining like <code>cout &lt;&lt; a &lt;&lt; b</code> works.</p>
+
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Element {
+public:
+    int i, j, x;
+};
+
+class Sparse {
+private:
+    int m, n, num;
+    Element *ele;
+public:
+    Sparse(int m, int n, int num) {
+        this-&gt;m = m; this-&gt;n = n; this-&gt;num = num;
+        ele = new Element[num];
+    }
+    Sparse(const Sparse &amp;s) : m(s.m), n(s.n), num(s.num) {   // deep copy
+        ele = new Element[num];
+        for (int k = 0; k &lt; num; k++) ele[k] = s.ele[k];
+    }
+    Sparse &amp;operator=(const Sparse &amp;) = delete;
+    ~Sparse() { delete[] ele; }
+
+    Sparse operator+(Sparse &amp;s);
+    friend istream &amp;operator&gt;&gt;(istream &amp;is, Sparse &amp;s);
+    friend ostream &amp;operator&lt;&lt;(ostream &amp;os, Sparse &amp;s);
+};
+
+istream &amp;operator&gt;&gt;(istream &amp;is, Sparse &amp;s) {
+    cout &lt;&lt; "Enter " &lt;&lt; s.num &lt;&lt; " non-zero elements (row col value):\n";
+    for (int k = 0; k &lt; s.num; k++)
+        is &gt;&gt; s.ele[k].i &gt;&gt; s.ele[k].j &gt;&gt; s.ele[k].x;
+    return is;
+}
+
+ostream &amp;operator&lt;&lt;(ostream &amp;os, Sparse &amp;s) {
+    int k = 0;
+    for (int i = 1; i &lt;= s.m; i++) {
+        for (int j = 1; j &lt;= s.n; j++) {
+            if (k &lt; s.num &amp;&amp; s.ele[k].i == i &amp;&amp; s.ele[k].j == j)
+                os &lt;&lt; s.ele[k++].x &lt;&lt; " ";
+            else
+                os &lt;&lt; "0 ";
+        }
+        os &lt;&lt; "\n";
+    }
+    return os;
+}
+
+Sparse Sparse::operator+(Sparse &amp;s) {
+    if (m != s.m || n != s.n)
+        return Sparse(0, 0, 0);               // empty result = cannot add
+    Sparse sum(m, n, num + s.num);
+    int i = 0, j = 0, k = 0;
+    while (i &lt; num &amp;&amp; j &lt; s.num) {
+        if (ele[i].i &lt; s.ele[j].i)
+            sum.ele[k++] = ele[i++];
+        else if (ele[i].i &gt; s.ele[j].i)
+            sum.ele[k++] = s.ele[j++];
+        else if (ele[i].j &lt; s.ele[j].j)
+            sum.ele[k++] = ele[i++];
+        else if (ele[i].j &gt; s.ele[j].j)
+            sum.ele[k++] = s.ele[j++];
+        else {
+            sum.ele[k] = ele[i];
+            sum.ele[k++].x = ele[i++].x + s.ele[j++].x;
+        }
+    }
+    for (; i &lt; num; i++) sum.ele[k++] = ele[i];
+    for (; j &lt; s.num; j++) sum.ele[k++] = s.ele[j];
+    sum.num = k;
+    return sum;
+}
+
+int main() {
+    Sparse s1(5, 5, 5), s2(5, 5, 5);
+    cin &gt;&gt; s1;
+    cin &gt;&gt; s2;
+    Sparse s3 = s1 + s2;
+    cout &lt;&lt; "First matrix\n" &lt;&lt; s1;
+    cout &lt;&lt; "Second matrix\n" &lt;&lt; s2;
+    cout &lt;&lt; "Sum matrix\n" &lt;&lt; s3;
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="1 1 1\n2 3 4\n3 2 5\n4 4 2\n5 1 7\n1 1 2\n2 2 3\n3 2 5\n4 5 1\n5 5 6\n">Enter 5 non-zero elements (row col value):
+<span class="in">1 1 1
+2 3 4
+3 2 5
+4 4 2
+5 1 7
+</span>Enter 5 non-zero elements (row col value):
+<span class="in">1 1 2
+2 2 3
+3 2 5
+4 5 1
+5 5 6
+</span>First matrix
+1 0 0 0 0
+0 0 4 0 0
+0 5 0 0 0
+0 0 0 2 0
+7 0 0 0 0
+Second matrix
+2 0 0 0 0
+0 3 0 0 0
+0 5 0 0 0
+0 0 0 0 1
+0 0 0 0 6
+Sum matrix
+3 0 0 0 0
+0 3 4 0 0
+0 10 0 0 0
+0 0 0 2 1
+7 0 0 0 6</pre>
+
+<div class="box warn"><span class="box-title">⚠️ The hidden double-free</span>
+  <p>The class owns a heap array, and <code>operator+</code> returns a <code>Sparse</code> by value. With only the default
+  (shallow) copy constructor, two objects could share one <code>ele</code> array and both destructors would
+  <code>delete[]</code> it. The course code gets away with it because the compiler elides the copy. Here we add a
+  <b>deep copy constructor</b> and delete the assignment operator (rule of three). In modern C++ you would just use
+  <code>std::vector&lt;Element&gt;</code> and none of this is needed.</p>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Operator overloading summary: binary operators whose left side is your object (<code>a + b</code>, <code>a == b</code>) can be
+  members; stream operators must be non-members (often friends). Overload <code>+</code> to take <code>const Sparse &amp;</code>
+  and be a <code>const</code> member: <code>Sparse operator+(const Sparse &amp;s) const;</code> so you can add temporaries too.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="poly-rep">7. Polynomial representation</h2>
+<p>A polynomial like <code>p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7</code> is a list of <b>terms</b>. Each term has a
+<b>coefficient</b> and an <b>exponent</b>. Many exponents are missing (here x³ is missing). If we used an array indexed by the
+exponent, <code>x¹⁰⁰⁰ + 1</code> would need 1001 cells for 2 terms. So, like the sparse matrix, we <mark>store only the
+non-zero terms as (coeff, exp) pairs</mark>, sorted by <b>decreasing exponent</b>.</p>
+
+<pre data-file="poly.h" class="code">
+struct Term {
+    int coeff;   // coefficient
+    int exp;     // exponent (power of x)
+};
+
+struct Poly {
+    int n;               // number of non-zero terms
+    struct Term *terms;  // array of n terms (in heap)
+};
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 660 160" role="img" aria-label="Polynomial stored as an array of coefficient exponent terms">
+    <g class="mono">
+      <text x="20" y="22" class="svg-ink">p(x) = 3x⁵ + 2x⁴ + 5x² + 2x + 7</text>
+      <text x="20" y="62" class="svg-muted">n = 5</text>
+      <text x="100" y="62" class="svg-muted">coeff</text>
+      <text x="100" y="92" class="svg-muted">exp</text>
+      <rect x="160" y="42" width="70" height="60" class="svg-mark"/><text x="188" y="64" class="svg-ink">3</text><text x="188" y="92" class="svg-ink">5</text>
+      <rect x="230" y="42" width="70" height="60" class="svg-box"/><text x="258" y="64" class="svg-ink">2</text><text x="258" y="92" class="svg-ink">4</text>
+      <rect x="300" y="42" width="70" height="60" class="svg-box"/><text x="328" y="64" class="svg-ink">5</text><text x="328" y="92" class="svg-ink">2</text>
+      <rect x="370" y="42" width="70" height="60" class="svg-box"/><text x="398" y="64" class="svg-ink">2</text><text x="398" y="92" class="svg-ink">1</text>
+      <rect x="440" y="42" width="70" height="60" class="svg-box"/><text x="468" y="64" class="svg-ink">7</text><text x="468" y="92" class="svg-ink">0</text>
+      <path d="M160 72 H510" class="svg-line"/>
+      <text x="168" y="125" class="svg-muted">t[0]     t[1]     t[2]     t[3]     t[4]</text>
+      <text x="160" y="150" class="svg-muted">sorted by decreasing exponent; x³ is simply not stored</text>
+    </g>
+  </svg>
+  <figcaption>Each term is a (coeff, exp) pair. The constant 7 is 7x⁰, so its exponent is 0.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="poly-eval">8. Polynomial evaluation</h2>
+<p>To evaluate <code>p(x)</code> for a given <code>x</code>, add <code>coeff × x^exp</code> for every term:</p>
+<pre data-file="eval.c" class="code">
+int evaluate(struct Poly p, int x) {
+    int sum = 0;
+    for (int i = 0; i &lt; p.n; i++)
+        sum += p.terms[i].coeff * ipow(x, p.terms[i].exp);   // pow() from math.h works with doubles
+    return sum;
+}
+</pre>
+<p>Example: <code>p(2) = 3·32 + 2·16 + 5·4 + 2·2 + 7 = 96 + 32 + 20 + 4 + 7 = 159</code>.
+Cost: <code>n</code> terms, each power costs up to <code>exp</code> multiplications if done with a loop, so
+<span class="cx">O(n · d)</span> where d is the degree (or <span class="cx">O(n log d)</span> with fast power).</p>
+
+<div class="box warn"><span class="box-title">⚠️ pow() and integers</span>
+  <p>The course uses <code>pow(x, exp)</code> from <code>&lt;math.h&gt;</code>. It returns a <code>double</code>; for large values the result
+  can be like 124.99999 and become 124 when stored in an <code>int</code>. For integer polynomials write your own
+  <code>ipow</code> loop, as in the program below. With gcc you also need <code>-lm</code> to link <code>pow</code>.</p>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: Horner's rule</span>
+  <p>Write <code>3x⁵ + 2x⁴ + 0x³ + 5x² + 2x + 7</code> as <code>((((3x + 2)x + 0)x + 5)x + 2)x + 7</code>.
+  Start with <code>r = 0</code>; for each coefficient from the highest power down: <code>r = r·x + c</code>.
+  That is only <b>d multiplications and d additions</b>: <span class="cx good">O(d)</span>, no power function at all.
+  With our sparse terms, multiply by <code>x^(gap)</code> when exponents are missing. Horner is the standard answer
+  when an interviewer asks "evaluate a polynomial efficiently" and it is also how hashing of strings (Rabin–Karp) is computed.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="poly-add">9. Polynomial addition</h2>
+<p>Same merge idea as sparse matrices, but now the key is the <b>exponent</b> and the order is <b>decreasing</b>:</p>
+<ul>
+  <li><code>p1[i].exp &gt; p2[j].exp</code> → copy <code>p1[i]</code> (bigger power comes first), <code>i++</code>.</li>
+  <li><code>p1[i].exp &lt; p2[j].exp</code> → copy <code>p2[j]</code>, <code>j++</code>.</li>
+  <li>Equal → one term with that exponent and <code>coeff = p1[i].coeff + p2[j].coeff</code>; <code>i++, j++</code>.</li>
+  <li>Copy the leftovers of whichever polynomial is not finished. Result size = <code>k</code>.</li>
+</ul>
+<table>
+  <tr><th>Step</th><th>p1[i]</th><th>p2[j]</th><th>Action</th><th>sum so far</th></tr>
+  <tr><td>1</td><td>5x⁴</td><td>6x⁴</td><td>equal exp → 11x⁴</td><td>11x⁴</td></tr>
+  <tr><td>2</td><td>2x²</td><td>5x³</td><td>3 &gt; 2 → copy p2</td><td>11x⁴ + 5x³</td></tr>
+  <tr><td>3</td><td>2x²</td><td>7x</td><td>2 &gt; 1 → copy p1</td><td>… + 2x²</td></tr>
+  <tr><td>4</td><td>5</td><td>7x</td><td>1 &gt; 0 → copy p2</td><td>… + 7x</td></tr>
+  <tr><td>5</td><td>5</td><td>3</td><td>equal exp → 8</td><td>11x⁴ + 5x³ + 2x² + 7x + 8</td></tr>
+</table>
+<p>Time <span class="cx good">O(n1 + n2)</span>. Switch the visualiser above to "Polynomials" to watch this trace.</p>
+
+<!-- ============================================================ -->
+<h2 id="poly-code">10. Let's code polynomial</h2>
+<p>Full C program: create two polynomials from input, display them, add them, and evaluate all three at <code>x = 2</code>.
+The display is a bit nicer than the course's <code>%dx%d+</code> (which leaves a trailing <code>+</code>).</p>
+
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Term { int coeff, exp; };
+struct Poly { int n; struct Term *terms; };
+
+void create(struct Poly *p) {
+    printf("Number of terms? ");
+    scanf("%d", &amp;p-&gt;n);
+    p-&gt;terms = (struct Term *)malloc(p-&gt;n * sizeof(struct Term));
+    printf("Enter terms (coeff exp), highest power first:\n");
+    for (int i = 0; i &lt; p-&gt;n; i++)
+        scanf("%d%d", &amp;p-&gt;terms[i].coeff, &amp;p-&gt;terms[i].exp);
+}
+
+void display(struct Poly p) {
+    for (int i = 0; i &lt; p.n; i++) {
+        if (i &gt; 0) printf(" + ");
+        if (p.terms[i].exp == 0)      printf("%d", p.terms[i].coeff);
+        else if (p.terms[i].exp == 1) printf("%dx", p.terms[i].coeff);
+        else                          printf("%dx^%d", p.terms[i].coeff, p.terms[i].exp);
+    }
+    printf("\n");
+}
+
+int ipow(int x, int e) {
+    int r = 1;
+    while (e-- &gt; 0) r *= x;
+    return r;
+}
+
+int evaluate(struct Poly p, int x) {
+    int sum = 0;
+    for (int i = 0; i &lt; p.n; i++)
+        sum += p.terms[i].coeff * ipow(x, p.terms[i].exp);
+    return sum;
+}
+
+struct Poly *add(struct Poly *p1, struct Poly *p2) {
+    struct Poly *sum = (struct Poly *)malloc(sizeof(struct Poly));
+    sum-&gt;terms = (struct Term *)malloc((p1-&gt;n + p2-&gt;n) * sizeof(struct Term));
+    int i = 0, j = 0, k = 0;
+    while (i &lt; p1-&gt;n &amp;&amp; j &lt; p2-&gt;n) {
+        if (p1-&gt;terms[i].exp &gt; p2-&gt;terms[j].exp)
+            sum-&gt;terms[k++] = p1-&gt;terms[i++];
+        else if (p1-&gt;terms[i].exp &lt; p2-&gt;terms[j].exp)
+            sum-&gt;terms[k++] = p2-&gt;terms[j++];
+        else {
+            sum-&gt;terms[k].exp = p1-&gt;terms[i].exp;
+            sum-&gt;terms[k++].coeff = p1-&gt;terms[i++].coeff + p2-&gt;terms[j++].coeff;
+        }
+    }
+    for (; i &lt; p1-&gt;n; i++) sum-&gt;terms[k++] = p1-&gt;terms[i];
+    for (; j &lt; p2-&gt;n; j++) sum-&gt;terms[k++] = p2-&gt;terms[j];
+    sum-&gt;n = k;
+    return sum;
+}
+
+int main(void) {
+    struct Poly p1, p2, *p3;
+    create(&amp;p1);
+    create(&amp;p2);
+    p3 = add(&amp;p1, &amp;p2);
+    printf("p1 = "); display(p1);
+    printf("p2 = "); display(p2);
+    printf("p1 + p2 = "); display(*p3);
+    printf("p1(2) = %d, p2(2) = %d, sum(2) = %d\n",
+           evaluate(p1, 2), evaluate(p2, 2), evaluate(*p3, 2));
+    free(p1.terms); free(p2.terms); free(p3-&gt;terms); free(p3);
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="3\n5 4\n2 2\n5 0\n4\n6 4\n5 3\n7 1\n3 0\n">Number of terms? <span class="in">3
+</span>Enter terms (coeff exp), highest power first:
+<span class="in">5 4
+2 2
+5 0
+</span>Number of terms? <span class="in">4
+</span>Enter terms (coeff exp), highest power first:
+<span class="in">6 4
+5 3
+7 1
+3 0
+</span>p1 = 5x^4 + 2x^2 + 5
+p2 = 6x^4 + 5x^3 + 7x + 3
+p1 + p2 = 11x^4 + 5x^3 + 2x^2 + 7x + 8
+p1(2) = 93, p2(2) = 153, sum(2) = 246</pre>
+<p>Check: <code>p1(2) + p2(2) = 93 + 153 = 246 = sum(2)</code> ✓.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><b>C++ way:</b> <code>std::map&lt;int,int, std::greater&lt;int&gt;&gt; poly;</code> (exp → coeff). Addition becomes
+      <code>for (auto [e, c] : q) poly[e] += c;</code> — O((n1+n2) log n), and you can erase zero coefficients.</li>
+    <li><b>Multiplication:</b> every term of p1 times every term of p2 (<code>coeff1·coeff2</code>, <code>exp1+exp2</code>), then
+      combine equal exponents: O(n1·n2) terms. Fast methods (FFT) do it in O(d log d).</li>
+    <li>The next course sections redo sparse matrices and polynomials with <b>linked lists</b>, which avoid the
+      "allocate n1 + n2 in advance" problem.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Transpose a sparse matrix in 3-column form</h3>
+  <p>Given the 3-column form of an m × n matrix (row-major), produce the 3-column form of its transpose (n × m), still in
+  row-major order. Hint: the transpose's rows are the old columns. Do it with "fast transpose": count elements per column,
+  compute starting positions, then place each element. O(num + n).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+struct Element { int i, j, x; };
+
+int main() {
+    int m = 5, n = 6;
+    vector&lt;Element&gt; a = {{1,4,3},{2,2,8},{2,6,10},{4,1,4},{4,3,2},{5,5,1}};
+    vector&lt;int&gt; cnt(n + 2, 0), start(n + 2, 0);
+    for (auto &amp;e : a) cnt[e.j]++;                 // elements per column
+    for (int c = 2; c &lt;= n; c++) start[c] = start[c - 1] + cnt[c - 1];
+    vector&lt;Element&gt; t(a.size());
+    for (auto &amp;e : a) t[start[e.j]++] = {e.j, e.i, e.x};
+    cout &lt;&lt; n &lt;&lt; " " &lt;&lt; m &lt;&lt; " " &lt;&lt; t.size() &lt;&lt; "\n";
+    for (auto &amp;e : t) cout &lt;&lt; e.i &lt;&lt; " " &lt;&lt; e.j &lt;&lt; " " &lt;&lt; e.x &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">6 5 6
+1 4 4
+2 2 8
+3 4 2
+4 1 3
+5 5 1
+6 2 10</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Dense matrix → CSR</h3>
+  <p>Write a C program that takes a dense 2-D array and prints the three CSR arrays A, IA, JA (columns 1-based, IA as a running
+  count starting with 0). Use the 5 × 6 matrix M from section 1.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+#define R 5
+#define C 6
+
+int main(void) {
+    int M[R][C] = {{0,0,0,3,0,0},{0,8,0,0,0,10},{0,0,0,0,0,0},{4,0,2,0,0,0},{0,0,0,0,1,0}};
+    int A[R * C], JA[R * C], IA[R + 1], num = 0;
+    IA[0] = 0;
+    for (int i = 0; i &lt; R; i++) {
+        for (int j = 0; j &lt; C; j++)
+            if (M[i][j] != 0) { A[num] = M[i][j]; JA[num] = j + 1; num++; }
+        IA[i + 1] = num;
+    }
+    printf("A : "); for (int k = 0; k &lt; num; k++) printf("%d ", A[k]);  printf("\n");
+    printf("JA: "); for (int k = 0; k &lt; num; k++) printf("%d ", JA[k]); printf("\n");
+    printf("IA: "); for (int k = 0; k &lt;= R; k++) printf("%d ", IA[k]); printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output">A : 3 8 10 4 2 1
+JA: 4 2 6 1 3 5
+IA: 0 1 3 3 5 6</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Multiply two polynomials</h3>
+  <p>Multiply <code>(2x² + 3x + 1)</code> by <code>(x + 4)</code> using (coeff, exp) term arrays. Combine equal exponents and print
+  the result highest power first. Hint: the degree of the product is at most 2 + 1 = 3, so a temporary array indexed by exponent is fine.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+struct Term { int coeff, exp; };
+
+int main() {
+    vector&lt;Term&gt; p = {{2,2},{3,1},{1,0}}, q = {{1,1},{4,0}};
+    int deg = p[0].exp + q[0].exp;
+    vector&lt;int&gt; c(deg + 1, 0);
+    for (auto &amp;a : p)
+        for (auto &amp;b : q)
+            c[a.exp + b.exp] += a.coeff * b.coeff;   // O(n1 * n2)
+    bool first = true;
+    for (int e = deg; e &gt;= 0; e--) {
+        if (c[e] == 0) continue;
+        if (!first) cout &lt;&lt; " + ";
+        cout &lt;&lt; c[e];
+        if (e &gt; 1) cout &lt;&lt; "x^" &lt;&lt; e; else if (e == 1) cout &lt;&lt; "x";
+        first = false;
+    }
+    cout &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">2x^3 + 11x^2 + 13x + 4</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/merge-sorted-array/">LeetCode 88 · Merge Sorted Array</a></td><td class="diff-e">Easy</td><td>The same i, j, k merge used for sparse/poly addition</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/transpose-matrix/">LeetCode 867 · Transpose Matrix</a></td><td class="diff-e">Easy</td><td>Swap (i, j); compare with sparse fast transpose</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sparse-matrix-multiplication/">LeetCode 311 · Sparse Matrix Multiplication</a></td><td class="diff-m">Medium</td><td>Skip zero entries; store non-zeros per row</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/dot-product-of-two-sparse-vectors/">LeetCode 1570 · Dot Product of Two Sparse Vectors</a></td><td class="diff-m">Medium</td><td>Keep (index, value) pairs; two-pointer merge on indices</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/multiply-strings/">LeetCode 43 · Multiply Strings</a></td><td class="diff-m">Medium</td><td>Polynomial multiplication of digits, then carry</td></tr>
+  <tr><td><a href="https://www.geeksforgeeks.org/sparse-matrix-representation/">GfG · Sparse Matrix and its representations</a></td><td class="diff-e">Easy</td><td>Triplet array and linked list forms</td></tr>
+  <tr><td><a href="https://www.geeksforgeeks.org/program-add-two-polynomials/">GfG · Program to add two polynomials</a></td><td class="diff-e">Easy</td><td>Add coefficients of equal powers</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+
+<div class="quiz">
+  <p class="q">In the 3-column representation, what does the first (header) row store?</p>
+  <ol class="opts">
+    <li>The first non-zero element</li>
+    <li data-correct>Number of rows, number of columns, number of non-zero elements</li>
+    <li>The largest element and its position</li>
+    <li>Nothing, it is left empty</li>
+  </ol>
+  <p class="why">The header holds m, n and num so the full matrix can be rebuilt and the loops know how many elements follow.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">A 100 × 100 matrix has 50 non-zeros. How many integers does the 3-column form use?</p>
+  <ol class="opts">
+    <li>150</li>
+    <li data-correct>153</li>
+    <li>10,000</li>
+    <li>200</li>
+  </ol>
+  <p class="why">3 × (num + 1) = 3 × 51 = 153 (50 element rows plus the header row).</p>
+</div>
+
+<div class="quiz">
+  <p class="q">In CSR, IA = [0, 2, 2, 5]. How many non-zeros does row 2 have?</p>
+  <ol class="opts">
+    <li>2</li>
+    <li data-correct>0</li>
+    <li>3</li>
+    <li>5</li>
+  </ol>
+  <p class="why">Row r has IA[r] − IA[r−1] values: IA[2] − IA[1] = 2 − 2 = 0. Row 3 has 5 − 2 = 3.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">Adding two sparse matrices with num1 and num2 non-zeros using the i, j, k method takes:</p>
+  <ol class="opts">
+    <li>O(m · n)</li>
+    <li>O(num1 · num2)</li>
+    <li data-correct>O(num1 + num2)</li>
+    <li>O(log(num1 + num2))</li>
+  </ol>
+  <p class="why">Each step moves i or j (or both) forward, so there are at most num1 + num2 steps. It is a merge.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">Why is the size of the sum array allocated as num1 + num2?</p>
+  <ol class="opts">
+    <li>Because the sum always has exactly num1 + num2 elements</li>
+    <li data-correct>It is the worst case, when no positions are common</li>
+    <li>To store the header row twice</li>
+    <li>Because C needs an extra element for '\0'</li>
+  </ol>
+  <p class="why">Common positions merge into one element, so the real count k can be smaller; num must be set to k.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">Why must <code>operator&lt;&lt;</code> for <code>cout &lt;&lt; s</code> be a non-member (friend) function?</p>
+  <ol class="opts">
+    <li>Because it returns void</li>
+    <li data-correct>Because the left operand is <code>ostream</code>, not a <code>Sparse</code> object</li>
+    <li>Because friend functions are faster</li>
+    <li>Because member functions cannot print</li>
+  </ol>
+  <p class="why">A member operator always has the object as its left operand. For <code>cout &lt;&lt; s</code> the left operand is cout, so it must be global; friend gives it access to private data.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">p1 = 4x³ + 2x and p2 = −4x³ + x² + 1. The course's addition code (no zero check) produces how many terms?</p>
+  <ol class="opts">
+    <li>3</li>
+    <li data-correct>4</li>
+    <li>5</li>
+    <li>2</li>
+  </ol>
+  <p class="why">It writes 0x³, then x², 2x, 1: four terms, one of them a useless 0x³. A better version skips sums that are 0.</p>
+</div>
+
+<div class="quiz">
+  <p class="q">Horner's rule evaluates a degree-d polynomial with how many multiplications?</p>
+  <ol class="opts">
+    <li>d²</li>
+    <li>d(d+1)/2</li>
+    <li data-correct>d</li>
+    <li>2d</li>
+  </ol>
+  <p class="why">r = r·x + c is done once per coefficient below the leading one: d multiplications and d additions.</p>
+</div>
+
+<!-- ============================================================ -->
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning / cost</th></tr>
+    <tr><td>Sparse matrix</td><td>Non-zeros much fewer than zeros; store only non-zeros with their position</td></tr>
+    <tr><td>3-column / coordinate list</td><td>Header <code>m n num</code> + one <code>(row, col, value)</code> per non-zero, row-major. Space 3(num+1)</td></tr>
+    <tr><td>CSR</td><td><code>A</code> values, <code>JA</code> columns, <code>IA</code> running row count (m+1, IA[0]=0). Space 2·num + m + 1</td></tr>
+    <tr><td><code>struct Element {i, j, x}</code></td><td>One non-zero</td></tr>
+    <tr><td><code>struct Sparse {m, n, num, *ele}</code></td><td>Header + heap array of num elements</td></tr>
+    <tr><td>create</td><td><span class="cx good">O(num)</span></td></tr>
+    <tr><td>display (with k pointer)</td><td><span class="cx">O(m·n)</span>; guard <code>k &lt; num</code></td></tr>
+    <tr><td>add (i, j, k merge)</td><td><span class="cx good">O(num1 + num2)</span>; check <code>m1!=m2 || n1!=n2</code>; result num = k</td></tr>
+    <tr><td>C++ class</td><td><code>friend istream&amp; operator&gt;&gt;</code>, <code>friend ostream&amp; operator&lt;&lt;</code>, member <code>operator+</code>; deep copy!</td></tr>
+    <tr><td>Polynomial</td><td><code>struct Term {coeff, exp}</code>, <code>struct Poly {n, *terms}</code>, decreasing exponents</td></tr>
+    <tr><td>Evaluate</td><td>Σ coeff·x^exp: <span class="cx">O(n·d)</span>; Horner <span class="cx good">O(d)</span></td></tr>
+    <tr><td>Poly add</td><td>Merge on exponent (bigger first): <span class="cx good">O(n1 + n2)</span></td></tr>
+    <tr><td>Poly multiply</td><td>All pairs, add exponents: <span class="cx bad">O(n1·n2)</span></td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// Merge-add visualiser: sparse matrices (3-column) or polynomials, with i, j, k pointers
+(function () {
+  const DATA = {
+    sparse: {
+      a: [[1,4,6],[2,2,7],[3,3,2],[4,1,4],[5,5,5]],
+      b: [[1,6,8],[2,2,3],[3,3,6],[3,5,4],[4,1,5],[5,2,9]],
+      key: (e) => e[0] * 100 + e[1],          // row-major order, smaller first
+      first: (ka, kb) => ka < kb,
+      label: (e) => `(${e[0]},${e[1]})`,
+      val: (e) => e[2],
+      join: (x, y) => [x[0], x[1], x[2] + y[2]]
+    },
+    poly: {
+      a: [[5,4],[2,2],[5,0]],
+      b: [[6,4],[5,3],[7,1],[3,0]],
+      key: (e) => e[1],                       // exponent, bigger first
+      first: (ka, kb) => ka > kb,
+      label: (e) => e[1] === 0 ? 'x⁰' : 'x^' + e[1],
+      val: (e) => e[0],
+      join: (x, y) => [x[0] + y[0], x[1]]
+    }
+  };
+  const stage = document.getElementById('va-stage'), log = document.getElementById('va-log');
+  const modeSel = document.getElementById('va-mode');
+  let d, i, j, c, timer = null;
+
+  function cellHtml(e, cls) {
+    return `<div class="cell${cls}" style="height:auto;padding:.25rem .4rem;flex-direction:column">` +
+      `<small style="font-weight:400">${d.label(e)}</small><span>${d.val(e)}</span></div>`;
+  }
+  function row(name, arr, p, doneCls) {
+    const cells = arr.map((e, x) => cellHtml(e, x === p ? ' hl' : x < p ? ' ' + doneCls : '')).join('');
+    return `<div style="display:flex;gap:6px;align-items:center;margin:.35rem 0;flex-wrap:wrap">` +
+      `<b class="mono" style="width:5.5rem">${name}</b>${cells || '<span class="mono">(empty)</span>'}</div>`;
+  }
+  function draw() {
+    const k = c.length;
+    stage.innerHTML = row(`A  i=${i}`, d.a, i, 'dim') + row(`B  j=${j}`, d.b, j, 'dim') +
+      row(`C  k=${k}`, c.map((e) => e), -1, 'ok').replace(/class="cell"/g, 'class="cell ok"');
+  }
+  function reset() {
+    if (timer) { clearInterval(timer); timer = null; }
+    d = DATA[modeSel.value]; i = 0; j = 0; c = [];
+    draw();
+    log.textContent = modeSel.value === 'sparse'
+      ? 'A and B are 5×6 in 3-column form (row-major). Press Step.'
+      : 'p1 = 5x⁴ + 2x² + 5, p2 = 6x⁴ + 5x³ + 7x + 3 (decreasing exponents). Press Step.';
+  }
+  function step() {
+    if (i >= d.a.length && j >= d.b.length) {
+      log.textContent = `Done. C has k = ${c.length} elements (A had ${d.a.length}, B had ${d.b.length}).`;
+      if (timer) { clearInterval(timer); timer = null; }
+      return false;
+    }
+    if (i >= d.a.length) { c.push(d.b[j]); log.textContent = `A finished → copy rest of B: C[${c.length - 1}] = B[${j}]`; j++; }
+    else if (j >= d.b.length) { c.push(d.a[i]); log.textContent = `B finished → copy rest of A: C[${c.length - 1}] = A[${i}]`; i++; }
+    else {
+      const x = d.a[i], y = d.b[j], kx = d.key(x), ky = d.key(y);
+      if (kx === ky) {
+        c.push(d.join(x, y));
+        log.textContent = `${d.label(x)} same position → add ${d.val(x)} + ${d.val(y)} = ${d.val(x) + d.val(y)}; i++, j++, k++`;
+        i++; j++;
+      } else if (d.first(kx, ky)) {
+        c.push(x); log.textContent = `A[${i}] ${d.label(x)} comes before B[${j}] ${d.label(y)} → C[${c.length - 1}] = A[${i}]; i++, k++`; i++;
+      } else {
+        c.push(y); log.textContent = `B[${j}] ${d.label(y)} comes before A[${i}] ${d.label(x)} → C[${c.length - 1}] = B[${j}]; j++, k++`; j++;
+      }
+    }
+    draw();
+    return true;
+  }
+  document.getElementById('va-step').onclick = () => { if (timer) { clearInterval(timer); timer = null; } step(); };
+  document.getElementById('va-play').onclick = () => {
+    if (timer) return;
+    if (i >= d.a.length && j >= d.b.length) reset();
+    timer = setInterval(() => { if (!step()) { clearInterval(timer); timer = null; } }, 900);
+  };
+  document.getElementById('va-reset').onclick = reset;
+  modeSel.onchange = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

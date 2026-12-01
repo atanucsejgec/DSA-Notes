@@ -1,0 +1,1474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16. AVL trees · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+<style>
+  #av-svg { width: 100%; min-height: 260px; }
+  #av-svg .bf { font-size: 11px; }
+</style>
+</head>
+<body data-sec="16" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 16 · Trees · Course folder "17 - AVL Trees"</p>
+<h1>AVL trees</h1>
+<p class="lead">A BST is fast only when it is short. If keys come in sorted order it turns into a linked list and search
+becomes <span class="cx bad">O(n)</span>. An AVL tree is a BST that <mark>repairs its own height after every insert and
+delete</mark> using small "rotations", so search, insert and delete always stay <span class="cx good">O(log n)</span>.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Why a BST needs balancing, and the <b>balance factor</b> <code>bf = hl − hr</code></li>
+    <li>The four rotations <b>LL, RR, LR, RL</b>: small form and general form with subtrees</li>
+    <li>Full insertion code in C (the course's <code>RInsert</code> with heights stored in nodes)</li>
+    <li>Generating an AVL tree from a list of keys, step by step</li>
+    <li>Deletion with <b>L1, L−1, L0, R1, R−1, R0</b> rotations (C++ class)</li>
+    <li>Height analysis: minimum / maximum nodes for height h, and why height ≤ 1.44 log n</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor writes the code in an IDE. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
+  run with <code>gcc main.c -o main &amp;&amp; ./main</code> or <code>g++ main.cpp -o main &amp;&amp; ./main</code>
+  in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). To watch rotations happen, put a breakpoint inside
+  <code>LLRotation</code> and run under gdb (F5 with the C/C++ extension), then look at <code>p</code>, <code>pl</code>,
+  <code>plr</code> in the Variables pane.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Introduction: why AVL trees?</h2>
+<p>A binary search tree with <b>n</b> nodes can have any height from <code>log₂(n+1)</code> to <code>n</code>.
+The <b>shape depends on the order of insertion</b>. Insert 10, 20, 30 and you get a straight line (a skewed tree).
+Insert 20, 10, 30 and you get a nice balanced tree. Search time = height, so we want the short one.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 406 208" role="img" aria-label="skewed vs balanced BST" style="max-width:528px">
+        <text x="10" y="22" class="svg-muted" font-size="13">Keys 10,20,30 in order: skewed</text>
+    <path d="M30 52 L76 110" class="svg-line"/>
+    <path d="M76 110 L122 168" class="svg-line"/>
+    <circle cx="30" cy="52" r="17" class="svg-box"/>
+    <text x="30" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="122" cy="168" r="17" class="svg-box"/>
+    <text x="122" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <path d="M176 109 H222" class="svg-line"/><path d="M216 103 L224 109 L216 115" class="svg-line"/>
+    <text x="238" y="22" class="svg-muted" font-size="13">Same keys, balanced</text>
+    <path d="M304 52 L258 110" class="svg-line"/>
+    <path d="M304 52 L350 110" class="svg-line"/>
+    <circle cx="258" cy="110" r="17" class="svg-box"/>
+    <text x="258" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="304" cy="52" r="17" class="svg-box"/>
+    <text x="304" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+  </svg>
+  <figcaption>Same keys, two BSTs. Left: height 3, search like a linked list. Right: height 2. AVL keeps trees like the right one.</figcaption>
+</figure>
+
+<p>We cannot control the order in which keys arrive. So AVL trees (named after <b>A</b>delson-<b>V</b>elsky and
+<b>L</b>andis, 1962) fix the tree <i>after</i> each insertion.</p>
+
+<h3>Balance factor</h3>
+<p>For every node:</p>
+<pre class="code" data-lang="shell">
+bf = height of left subtree − height of right subtree   =  hl − hr
+</pre>
+<p>A BST is an <mark>AVL tree when every node has bf ∈ {−1, 0, +1}</mark>, that is <code>|bf| ≤ 1</code>.
+If some node gets bf = +2 or −2, that node is <b>imbalanced</b> and we must rotate.</p>
+
+<ul>
+  <li><b>bf = +1</b>: left side is one taller (left-heavy, still OK)</li>
+  <li><b>bf = 0</b>: both sides same height</li>
+  <li><b>bf = −1</b>: right side is one taller (right-heavy, still OK)</li>
+  <li><b>bf = ±2</b>: imbalanced, rotation needed</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 452 208" role="img" aria-label="balance factors" style="max-width:588px">
+        <text x="10" y="22" class="svg-muted" font-size="13">bf = hl - hr written beside each node</text>
+    <path d="M76 110 L30 168" class="svg-line"/>
+    <path d="M122 52 L76 110" class="svg-line"/>
+    <path d="M122 52 L168 110" class="svg-line"/>
+    <circle cx="30" cy="168" r="17" class="svg-box"/>
+    <text x="30" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="49" y="154" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">1</text>
+    <circle cx="122" cy="52" r="17" class="svg-box"/>
+    <text x="122" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="141" y="38" class="svg-muted mono" font-size="11">1</text>
+    <circle cx="168" cy="110" r="17" class="svg-box"/>
+    <text x="168" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <text x="187" y="96" class="svg-muted mono" font-size="11">0</text>
+    <path d="M222 109 H268" class="svg-line"/><path d="M262 103 L270 109 L262 115" class="svg-line"/>
+    <text x="284" y="22" class="svg-muted" font-size="13">Imbalanced: bf of 30 is 2</text>
+    <path d="M350 110 L304 168" class="svg-line"/>
+    <path d="M396 52 L350 110" class="svg-line"/>
+    <circle cx="304" cy="168" r="17" class="svg-box"/>
+    <text x="304" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="323" y="154" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="369" y="96" class="svg-muted mono" font-size="11">1</text>
+    <circle cx="396" cy="52" r="17" class="svg-mark"/>
+    <text x="396" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="415" y="38" class="svg-muted mono" font-size="11">2</text>
+  </svg>
+  <figcaption>Balance factor of every node must be -1, 0 or +1. A node with |bf| = 2 (marked) is where we rotate.</figcaption>
+</figure>
+
+<div class="box info"><span class="box-title">📏 Height convention used in this course</span>
+  <p>In the code, a <b>leaf has height 1</b> and an empty (NULL) subtree has height 0. In the whiteboard lectures Sir
+  sometimes counts height from 0 (leaf = 0). It does not matter for bf, because bf is a <i>difference</i> of heights.
+  Just be consistent. This page uses leaf = 1 everywhere, like the code.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="rotations">2. Inserting with rotations: LL, RR, LR, RL</h2>
+<p>Insert like a normal BST. Then walk back up from the new node towards the root, updating heights. The
+<mark>first node with bf = ±2 (the lowest imbalanced node)</mark> is where we rotate. The name of the rotation says
+<b>where the new node went, looking from that imbalanced node</b>:</p>
+
+<table>
+  <tr><th>Name</th><th>New node inserted in…</th><th>bf of node</th><th>bf of child</th><th>Fix</th></tr>
+  <tr><td><b>LL</b></td><td>Left subtree of Left child</td><td>+2</td><td>left child +1</td><td>one right rotation</td></tr>
+  <tr><td><b>RR</b></td><td>Right subtree of Right child</td><td>−2</td><td>right child −1</td><td>one left rotation</td></tr>
+  <tr><td><b>LR</b></td><td>Right subtree of Left child</td><td>+2</td><td>left child −1</td><td>double rotation (left then right)</td></tr>
+  <tr><td><b>RL</b></td><td>Left subtree of Right child</td><td>−2</td><td>right child +1</td><td>double rotation (right then left)</td></tr>
+</table>
+
+<p>Sir's way to remember: <b>always look at only 3 nodes</b> — the imbalanced node, its child and grandchild on the
+path of insertion. Out of these three, the <mark>middle value becomes the new root</mark> of that part, the smaller goes
+left and the bigger goes right.</p>
+
+<h3>LL rotation</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 406 208" role="img" aria-label="LL rotation" style="max-width:528px">
+        <text x="10" y="22" class="svg-muted" font-size="13">LL: insert 10 into left of left</text>
+    <path d="M76 110 L30 168" class="svg-line"/>
+    <path d="M122 52 L76 110" class="svg-line"/>
+    <circle cx="30" cy="168" r="17" class="svg-box"/>
+    <text x="30" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="49" y="154" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">1</text>
+    <circle cx="122" cy="52" r="17" class="svg-mark"/>
+    <text x="122" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="141" y="38" class="svg-muted mono" font-size="11">2</text>
+    <path d="M176 109 H222" class="svg-line"/><path d="M216 103 L224 109 L216 115" class="svg-line"/>
+    <text x="238" y="22" class="svg-muted" font-size="13">after LL rotation (rotate right at 30)</text>
+    <path d="M304 52 L258 110" class="svg-line"/>
+    <path d="M304 52 L350 110" class="svg-line"/>
+    <circle cx="258" cy="110" r="17" class="svg-box"/>
+    <text x="258" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="277" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="304" cy="52" r="17" class="svg-box"/>
+    <text x="304" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="323" y="38" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="369" y="96" class="svg-muted mono" font-size="11">0</text>
+  </svg>
+  <figcaption>LL imbalance: 30 has bf 2 and its left child 20 has bf 1. 20 goes up, 30 comes down to its right.</figcaption>
+</figure>
+<h3>RR rotation</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 406 208" role="img" aria-label="RR rotation" style="max-width:528px">
+        <text x="10" y="22" class="svg-muted" font-size="13">RR: insert 30 into right of right</text>
+    <path d="M30 52 L76 110" class="svg-line"/>
+    <path d="M76 110 L122 168" class="svg-line"/>
+    <circle cx="30" cy="52" r="17" class="svg-mark"/>
+    <text x="30" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="49" y="38" class="svg-muted mono" font-size="11">-2</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">-1</text>
+    <circle cx="122" cy="168" r="17" class="svg-box"/>
+    <text x="122" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="141" y="154" class="svg-muted mono" font-size="11">0</text>
+    <path d="M176 109 H222" class="svg-line"/><path d="M216 103 L224 109 L216 115" class="svg-line"/>
+    <text x="238" y="22" class="svg-muted" font-size="13">after RR rotation (rotate left at 10)</text>
+    <path d="M304 52 L258 110" class="svg-line"/>
+    <path d="M304 52 L350 110" class="svg-line"/>
+    <circle cx="258" cy="110" r="17" class="svg-box"/>
+    <text x="258" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="277" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="304" cy="52" r="17" class="svg-box"/>
+    <text x="304" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="323" y="38" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="369" y="96" class="svg-muted mono" font-size="11">0</text>
+  </svg>
+  <figcaption>RR imbalance: 10 has bf -2 and its right child 20 has bf -1. Mirror image of LL.</figcaption>
+</figure>
+<h3>LR rotation</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 406 208" role="img" aria-label="LR rotation" style="max-width:528px">
+        <text x="10" y="22" class="svg-muted" font-size="13">LR: insert 20 into right of left</text>
+    <path d="M30 110 L76 168" class="svg-line"/>
+    <path d="M122 52 L30 110" class="svg-line"/>
+    <circle cx="30" cy="110" r="17" class="svg-box"/>
+    <text x="30" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="49" y="96" class="svg-muted mono" font-size="11">-1</text>
+    <circle cx="76" cy="168" r="17" class="svg-box"/>
+    <text x="76" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="154" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="122" cy="52" r="17" class="svg-mark"/>
+    <text x="122" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="141" y="38" class="svg-muted mono" font-size="11">2</text>
+    <path d="M176 109 H222" class="svg-line"/><path d="M216 103 L224 109 L216 115" class="svg-line"/>
+    <text x="238" y="22" class="svg-muted" font-size="13">after LR rotation</text>
+    <path d="M304 52 L258 110" class="svg-line"/>
+    <path d="M304 52 L350 110" class="svg-line"/>
+    <circle cx="258" cy="110" r="17" class="svg-box"/>
+    <text x="258" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="277" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="304" cy="52" r="17" class="svg-box"/>
+    <text x="304" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="323" y="38" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="369" y="96" class="svg-muted mono" font-size="11">0</text>
+  </svg>
+  <figcaption>LR imbalance: 30 has bf 2 but its left child 10 has bf -1. The grandchild 20 jumps up to the root: two rotations in one step.</figcaption>
+</figure>
+<h3>RL rotation</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 406 208" role="img" aria-label="RL rotation" style="max-width:528px">
+        <text x="10" y="22" class="svg-muted" font-size="13">RL: insert 20 into left of right</text>
+    <path d="M30 52 L122 110" class="svg-line"/>
+    <path d="M122 110 L76 168" class="svg-line"/>
+    <circle cx="30" cy="52" r="17" class="svg-mark"/>
+    <text x="30" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="49" y="38" class="svg-muted mono" font-size="11">-2</text>
+    <circle cx="76" cy="168" r="17" class="svg-box"/>
+    <text x="76" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="154" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="122" cy="110" r="17" class="svg-box"/>
+    <text x="122" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="141" y="96" class="svg-muted mono" font-size="11">1</text>
+    <path d="M176 109 H222" class="svg-line"/><path d="M216 103 L224 109 L216 115" class="svg-line"/>
+    <text x="238" y="22" class="svg-muted" font-size="13">after RL rotation</text>
+    <path d="M304 52 L258 110" class="svg-line"/>
+    <path d="M304 52 L350 110" class="svg-line"/>
+    <circle cx="258" cy="110" r="17" class="svg-box"/>
+    <text x="258" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <text x="277" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="304" cy="52" r="17" class="svg-box"/>
+    <text x="304" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="323" y="38" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="350" cy="110" r="17" class="svg-box"/>
+    <text x="350" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="369" y="96" class="svg-muted mono" font-size="11">0</text>
+  </svg>
+  <figcaption>RL imbalance: 10 has bf -2 and its right child 30 has bf 1. The grandchild 20 becomes the root.</figcaption>
+</figure>
+
+<div class="box tip"><span class="box-title">💡 Only one rotation per insert</span>
+  <p>After an insertion, rotating at the lowest imbalanced node brings that subtree back to the <b>same height it had
+  before the insert</b>. So all ancestors above it become balanced automatically. Insertion needs <b>at most one</b>
+  (single or double) rotation. Deletion is different (see section 6).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="general">3. General form of AVL rotations</h2>
+<p>In a real tree, the three nodes have subtrees hanging from them. A rotation must keep the <b>BST order</b>
+(inorder sequence stays the same) and move those subtrees to correct places. Triangles below are whole subtrees
+(may be empty).</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 590 208" role="img" aria-label="general LL rotation" style="max-width:767px">
+        <text x="10" y="22" class="svg-muted" font-size="13">General LL at A</text>
+    <path d="M76 110 L30 152" class="svg-line"/>
+    <path d="M76 110 L122 152" class="svg-line"/>
+    <path d="M168 52 L76 110" class="svg-line"/>
+    <path d="M168 52 L214 94" class="svg-line"/>
+    <path d="M30 152 L12 188 L48 188 Z" class="svg-box"/>
+    <text x="30" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">1</text>
+    <path d="M122 152 L104 188 L140 188 Z" class="svg-box"/>
+    <text x="122" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+    <circle cx="168" cy="52" r="17" class="svg-mark"/>
+    <text x="168" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="187" y="38" class="svg-muted mono" font-size="11">2</text>
+    <path d="M214 94 L196 130 L232 130 Z" class="svg-box"/>
+    <text x="214" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">AR</text>
+    <path d="M268 109 H314" class="svg-line"/><path d="M308 103 L316 109 L308 115" class="svg-line"/>
+    <text x="330" y="22" class="svg-muted" font-size="13">after</text>
+    <path d="M396 52 L350 94" class="svg-line"/>
+    <path d="M396 52 L488 110" class="svg-line"/>
+    <path d="M488 110 L442 152" class="svg-line"/>
+    <path d="M488 110 L534 152" class="svg-line"/>
+    <path d="M350 94 L332 130 L368 130 Z" class="svg-box"/>
+    <text x="350" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="396" cy="52" r="17" class="svg-box"/>
+    <text x="396" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="415" y="38" class="svg-muted mono" font-size="11">0</text>
+    <path d="M442 152 L424 188 L460 188 Z" class="svg-box"/>
+    <text x="442" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+    <circle cx="488" cy="110" r="17" class="svg-box"/>
+    <text x="488" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="507" y="96" class="svg-muted mono" font-size="11">0</text>
+    <path d="M534 152 L516 188 L552 188 Z" class="svg-box"/>
+    <text x="534" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">AR</text>
+  </svg>
+  <figcaption>General LL: B goes up. Only one subtree changes parent: BR moves from B's right to A's left. Inorder BL B BR A AR is unchanged.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 590 208" role="img" aria-label="general RR rotation" style="max-width:767px">
+        <text x="10" y="22" class="svg-muted" font-size="13">General RR at A</text>
+    <path d="M76 52 L30 94" class="svg-line"/>
+    <path d="M76 52 L168 110" class="svg-line"/>
+    <path d="M168 110 L122 152" class="svg-line"/>
+    <path d="M168 110 L214 152" class="svg-line"/>
+    <path d="M30 94 L12 130 L48 130 Z" class="svg-box"/>
+    <text x="30" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">AL</text>
+    <circle cx="76" cy="52" r="17" class="svg-mark"/>
+    <text x="76" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="95" y="38" class="svg-muted mono" font-size="11">-2</text>
+    <path d="M122 152 L104 188 L140 188 Z" class="svg-box"/>
+    <text x="122" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="168" cy="110" r="17" class="svg-box"/>
+    <text x="168" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="187" y="96" class="svg-muted mono" font-size="11">-1</text>
+    <path d="M214 152 L196 188 L232 188 Z" class="svg-box"/>
+    <text x="214" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+    <path d="M268 109 H314" class="svg-line"/><path d="M308 103 L316 109 L308 115" class="svg-line"/>
+    <text x="330" y="22" class="svg-muted" font-size="13">after</text>
+    <path d="M396 110 L350 152" class="svg-line"/>
+    <path d="M396 110 L442 152" class="svg-line"/>
+    <path d="M488 52 L396 110" class="svg-line"/>
+    <path d="M488 52 L534 94" class="svg-line"/>
+    <path d="M350 152 L332 188 L368 188 Z" class="svg-box"/>
+    <text x="350" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">AL</text>
+    <circle cx="396" cy="110" r="17" class="svg-box"/>
+    <text x="396" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="415" y="96" class="svg-muted mono" font-size="11">0</text>
+    <path d="M442 152 L424 188 L460 188 Z" class="svg-box"/>
+    <text x="442" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="488" cy="52" r="17" class="svg-box"/>
+    <text x="488" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="507" y="38" class="svg-muted mono" font-size="11">0</text>
+    <path d="M534 94 L516 130 L552 130 Z" class="svg-box"/>
+    <text x="534" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+  </svg>
+  <figcaption>General RR: mirror of LL. BL moves from B's left to A's right.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 774 266" role="img" aria-label="general LR rotation" style="max-width:1006px">
+        <text x="10" y="22" class="svg-muted" font-size="13">General LR at A</text>
+    <path d="M76 110 L30 152" class="svg-line"/>
+    <path d="M76 110 L168 168" class="svg-line"/>
+    <path d="M168 168 L122 210" class="svg-line"/>
+    <path d="M168 168 L214 210" class="svg-line"/>
+    <path d="M260 52 L76 110" class="svg-line"/>
+    <path d="M260 52 L306 94" class="svg-line"/>
+    <path d="M30 152 L12 188 L48 188 Z" class="svg-box"/>
+    <text x="30" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">-1</text>
+    <path d="M122 210 L104 246 L140 246 Z" class="svg-box"/>
+    <text x="122" y="240" text-anchor="middle" class="svg-ink mono" font-size="13">CL</text>
+    <circle cx="168" cy="168" r="17" class="svg-box"/>
+    <text x="168" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">C</text>
+    <path d="M214 210 L196 246 L232 246 Z" class="svg-box"/>
+    <text x="214" y="240" text-anchor="middle" class="svg-ink mono" font-size="13">CR</text>
+    <circle cx="260" cy="52" r="17" class="svg-mark"/>
+    <text x="260" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="279" y="38" class="svg-muted mono" font-size="11">2</text>
+    <path d="M306 94 L288 130 L324 130 Z" class="svg-box"/>
+    <text x="306" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">AR</text>
+    <path d="M360 138 H406" class="svg-line"/><path d="M400 132 L408 138 L400 144" class="svg-line"/>
+    <text x="422" y="22" class="svg-muted" font-size="13">after</text>
+    <path d="M488 110 L442 152" class="svg-line"/>
+    <path d="M488 110 L534 152" class="svg-line"/>
+    <path d="M580 52 L488 110" class="svg-line"/>
+    <path d="M580 52 L672 110" class="svg-line"/>
+    <path d="M672 110 L626 152" class="svg-line"/>
+    <path d="M672 110 L718 152" class="svg-line"/>
+    <path d="M442 152 L424 188 L460 188 Z" class="svg-box"/>
+    <text x="442" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BL</text>
+    <circle cx="488" cy="110" r="17" class="svg-box"/>
+    <text x="488" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <path d="M534 152 L516 188 L552 188 Z" class="svg-box"/>
+    <text x="534" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">CL</text>
+    <circle cx="580" cy="52" r="17" class="svg-box"/>
+    <text x="580" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">C</text>
+    <text x="599" y="38" class="svg-muted mono" font-size="11">0</text>
+    <path d="M626 152 L608 188 L644 188 Z" class="svg-box"/>
+    <text x="626" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">CR</text>
+    <circle cx="672" cy="110" r="17" class="svg-box"/>
+    <text x="672" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <path d="M718 152 L700 188 L736 188 Z" class="svg-box"/>
+    <text x="718" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">AR</text>
+  </svg>
+  <figcaption>General LR: C (grandchild) goes up. CL becomes B's right child, CR becomes A's left child. Inorder BL B CL C CR A AR is unchanged.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 774 266" role="img" aria-label="general RL rotation" style="max-width:1006px">
+        <text x="10" y="22" class="svg-muted" font-size="13">General RL at A</text>
+    <path d="M76 52 L30 94" class="svg-line"/>
+    <path d="M76 52 L260 110" class="svg-line"/>
+    <path d="M168 168 L122 210" class="svg-line"/>
+    <path d="M168 168 L214 210" class="svg-line"/>
+    <path d="M260 110 L168 168" class="svg-line"/>
+    <path d="M260 110 L306 152" class="svg-line"/>
+    <path d="M30 94 L12 130 L48 130 Z" class="svg-box"/>
+    <text x="30" y="124" text-anchor="middle" class="svg-ink mono" font-size="13">AL</text>
+    <circle cx="76" cy="52" r="17" class="svg-mark"/>
+    <text x="76" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <text x="95" y="38" class="svg-muted mono" font-size="11">-2</text>
+    <path d="M122 210 L104 246 L140 246 Z" class="svg-box"/>
+    <text x="122" y="240" text-anchor="middle" class="svg-ink mono" font-size="13">CL</text>
+    <circle cx="168" cy="168" r="17" class="svg-box"/>
+    <text x="168" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">C</text>
+    <path d="M214 210 L196 246 L232 246 Z" class="svg-box"/>
+    <text x="214" y="240" text-anchor="middle" class="svg-ink mono" font-size="13">CR</text>
+    <circle cx="260" cy="110" r="17" class="svg-box"/>
+    <text x="260" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <text x="279" y="96" class="svg-muted mono" font-size="11">1</text>
+    <path d="M306 152 L288 188 L324 188 Z" class="svg-box"/>
+    <text x="306" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+    <path d="M360 138 H406" class="svg-line"/><path d="M400 132 L408 138 L400 144" class="svg-line"/>
+    <text x="422" y="22" class="svg-muted" font-size="13">after</text>
+    <path d="M488 110 L442 152" class="svg-line"/>
+    <path d="M488 110 L534 152" class="svg-line"/>
+    <path d="M580 52 L488 110" class="svg-line"/>
+    <path d="M580 52 L672 110" class="svg-line"/>
+    <path d="M672 110 L626 152" class="svg-line"/>
+    <path d="M672 110 L718 152" class="svg-line"/>
+    <path d="M442 152 L424 188 L460 188 Z" class="svg-box"/>
+    <text x="442" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">AL</text>
+    <circle cx="488" cy="110" r="17" class="svg-box"/>
+    <text x="488" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">A</text>
+    <path d="M534 152 L516 188 L552 188 Z" class="svg-box"/>
+    <text x="534" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">CL</text>
+    <circle cx="580" cy="52" r="17" class="svg-box"/>
+    <text x="580" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">C</text>
+    <text x="599" y="38" class="svg-muted mono" font-size="11">0</text>
+    <path d="M626 152 L608 188 L644 188 Z" class="svg-box"/>
+    <text x="626" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">CR</text>
+    <circle cx="672" cy="110" r="17" class="svg-box"/>
+    <text x="672" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">B</text>
+    <path d="M718 152 L700 188 L736 188 Z" class="svg-box"/>
+    <text x="718" y="182" text-anchor="middle" class="svg-ink mono" font-size="13">BR</text>
+  </svg>
+  <figcaption>General RL: mirror of LR. CL goes to A's right, CR goes to B's left.</figcaption>
+</figure>
+
+<p>How to check yourself: write the inorder sequence before and after. For LR it is
+<code>BL B CL C CR A AR</code> in both pictures. If the inorder changes, your rotation is wrong.</p>
+
+<div class="box tip"><span class="box-title">💡 LR = RR at the child + LL at the node</span>
+  <p>A double rotation is literally two single rotations: for LR, first rotate <b>left at B</b> (an RR step on the
+  child), which turns the shape into LL, then rotate <b>right at A</b>. Many textbooks (and the practice code below)
+  write <code>LR(p) = { p-&gt;left = RR(p-&gt;left); return LL(p); }</code>. The course writes LR directly with
+  pointer moves; both give the same tree.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="code">4. Let's code LL, RR, LR, RL rotations (C)</h2>
+<p>Each node stores its <b>height</b>, so balance factor is O(1) to compute. The recursive <code>RInsert</code> is the
+BST recursive insert plus three extra steps on the way back up: update height, check bf, rotate if needed.
+I added a <code>printf</code> inside each rotation so you can see which one fires.</p>
+
+<pre class="code" data-file="avl.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    struct Node *lchild;
+    int data;
+    int height;              /* leaf has height 1 (course convention) */
+    struct Node *rchild;
+} *root = NULL;
+
+int NodeHeight(struct Node *p) {
+    int hl = (p &amp;&amp; p-&gt;lchild) ? p-&gt;lchild-&gt;height : 0;
+    int hr = (p &amp;&amp; p-&gt;rchild) ? p-&gt;rchild-&gt;height : 0;
+    return hl &gt; hr ? hl + 1 : hr + 1;
+}
+
+int BalanceFactor(struct Node *p) {
+    int hl = (p &amp;&amp; p-&gt;lchild) ? p-&gt;lchild-&gt;height : 0;
+    int hr = (p &amp;&amp; p-&gt;rchild) ? p-&gt;rchild-&gt;height : 0;
+    return hl - hr;
+}
+
+struct Node *LLRotation(struct Node *p) {
+    struct Node *pl = p-&gt;lchild;
+    struct Node *plr = pl-&gt;rchild;
+    pl-&gt;rchild = p;
+    p-&gt;lchild = plr;
+    p-&gt;height = NodeHeight(p);
+    pl-&gt;height = NodeHeight(pl);
+    if (root == p) root = pl;
+    printf("  LL rotation at %d\n", p-&gt;data);
+    return pl;
+}
+
+struct Node *RRRotation(struct Node *p) {
+    struct Node *pr = p-&gt;rchild;
+    struct Node *prl = pr-&gt;lchild;
+    pr-&gt;lchild = p;
+    p-&gt;rchild = prl;
+    p-&gt;height = NodeHeight(p);
+    pr-&gt;height = NodeHeight(pr);
+    if (root == p) root = pr;
+    printf("  RR rotation at %d\n", p-&gt;data);
+    return pr;
+}
+
+struct Node *LRRotation(struct Node *p) {
+    struct Node *pl = p-&gt;lchild;
+    struct Node *plr = pl-&gt;rchild;
+    pl-&gt;rchild = plr-&gt;lchild;
+    p-&gt;lchild = plr-&gt;rchild;
+    plr-&gt;lchild = pl;
+    plr-&gt;rchild = p;
+    pl-&gt;height = NodeHeight(pl);
+    p-&gt;height = NodeHeight(p);
+    plr-&gt;height = NodeHeight(plr);
+    if (root == p) root = plr;
+    printf("  LR rotation at %d\n", p-&gt;data);
+    return plr;
+}
+
+struct Node *RLRotation(struct Node *p) {
+    struct Node *pr = p-&gt;rchild;
+    struct Node *prl = pr-&gt;lchild;
+    pr-&gt;lchild = prl-&gt;rchild;
+    p-&gt;rchild = prl-&gt;lchild;
+    prl-&gt;rchild = pr;
+    prl-&gt;lchild = p;
+    pr-&gt;height = NodeHeight(pr);
+    p-&gt;height = NodeHeight(p);
+    prl-&gt;height = NodeHeight(prl);
+    if (root == p) root = prl;
+    printf("  RL rotation at %d\n", p-&gt;data);
+    return prl;
+}
+
+struct Node *RInsert(struct Node *p, int key) {
+    if (p == NULL) {
+        struct Node *t = malloc(sizeof(struct Node));
+        t-&gt;data = key;
+        t-&gt;height = 1;
+        t-&gt;lchild = t-&gt;rchild = NULL;
+        return t;
+    }
+    if (key &lt; p-&gt;data)
+        p-&gt;lchild = RInsert(p-&gt;lchild, key);
+    else if (key &gt; p-&gt;data)
+        p-&gt;rchild = RInsert(p-&gt;rchild, key);
+
+    p-&gt;height = NodeHeight(p);
+
+    if (BalanceFactor(p) == 2 &amp;&amp; BalanceFactor(p-&gt;lchild) == 1)
+        return LLRotation(p);
+    else if (BalanceFactor(p) == 2 &amp;&amp; BalanceFactor(p-&gt;lchild) == -1)
+        return LRRotation(p);
+    else if (BalanceFactor(p) == -2 &amp;&amp; BalanceFactor(p-&gt;rchild) == -1)
+        return RRRotation(p);
+    else if (BalanceFactor(p) == -2 &amp;&amp; BalanceFactor(p-&gt;rchild) == 1)
+        return RLRotation(p);
+    return p;
+}
+
+void Preorder(struct Node *p) {
+    if (p) {
+        printf("%d(h%d,bf%d) ", p-&gt;data, p-&gt;height, BalanceFactor(p));
+        Preorder(p-&gt;lchild);
+        Preorder(p-&gt;rchild);
+    }
+}
+
+void Inorder(struct Node *p) {
+    if (p) {
+        Inorder(p-&gt;lchild);
+        printf("%d ", p-&gt;data);
+        Inorder(p-&gt;rchild);
+    }
+}
+
+int main(void) {
+    int keys[] = {40, 20, 10, 25, 30, 22, 50};
+    int n = sizeof(keys) / sizeof(keys[0]);
+    for (int i = 0; i &lt; n; i++) {
+        printf("insert %d\n", keys[i]);
+        root = RInsert(root, keys[i]);
+    }
+    printf("Preorder: ");
+    Preorder(root);
+    printf("\nInorder : ");
+    Inorder(root);
+    printf("\nRoot = %d, height = %d\n", root-&gt;data, root-&gt;height);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 40
+insert 20
+insert 10
+  LL rotation at 40
+insert 25
+insert 30
+  LR rotation at 40
+insert 22
+  RL rotation at 20
+insert 50
+  RR rotation at 30
+Preorder: 25(h3,bf0) 20(h2,bf0) 10(h1,bf0) 22(h1,bf0) 40(h2,bf0) 30(h1,bf0) 50(h1,bf0) 
+Inorder : 10 20 22 25 30 40 50 
+Root = 25, height = 3</pre>
+
+<h3>Reading LLRotation line by line</h3>
+<ol>
+  <li><code>pl = p-&gt;lchild</code> — this child will become the new root of the subtree.</li>
+  <li><code>plr = pl-&gt;rchild</code> — the only subtree that changes parent (BR in the general picture).</li>
+  <li><code>pl-&gt;rchild = p</code> — old root comes down to the right of pl.</li>
+  <li><code>p-&gt;lchild = plr</code> — BR hangs on p's left.</li>
+  <li>Update heights: <b>p first</b> (it is now lower), then pl.</li>
+  <li>Return <code>pl</code>; the caller stores it in its child pointer (<code>p-&gt;lchild = RInsert(...)</code>).</li>
+</ol>
+
+<p>LRRotation moves two subtrees: <code>plr-&gt;lchild</code> goes to <code>pl-&gt;rchild</code> and
+<code>plr-&gt;rchild</code> goes to <code>p-&gt;lchild</code>; then plr takes pl on its left and p on its right.
+Heights are updated bottom-up: pl, p, then plr.</p>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Updating the new root's height <b>before</b> the old root's. The new root's height depends on the old root.</li>
+    <li>Forgetting to return the new subtree root, or calling <code>RInsert(root, x)</code> without
+      <code>root = </code>. The course also keeps <code>if (root == p) root = pl;</code> as a safety net.</li>
+    <li>Using <code>bf &gt; 1</code> without checking the child's bf: LL and LR both have bf = 2 at the node; the
+      <b>child's sign</b> decides which one.</li>
+    <li>Not handling duplicates: the course silently ignores an equal key (no branch taken).</li>
+  </ul>
+</div>
+
+<p>Cost: one insert walks down the height and back up once: <span class="cx good">O(log n)</span>. Each rotation
+changes a fixed number of pointers: <span class="cx good">O(1)</span>.</p>
+
+<!-- ============================================================ -->
+<h2 id="generate">5. Generating an AVL tree</h2>
+<p>Sir's example: insert <code>40, 20, 10, 25, 30, 22, 50</code> one by one. After each insert, find the lowest
+node with bf = ±2 and apply the right rotation.</p>
+
+<table>
+  <tr><th>Insert</th><th>What happens</th></tr>
+  <tr><td>40, 20</td><td>40 bf = 1. Fine.</td></tr>
+  <tr><td>10</td><td>40 bf = 2, 20 bf = 1 → <b>LL at 40</b>. Tree: 20(10, 40)</td></tr>
+  <tr><td>25</td><td>Goes to left of 40. bf: 40 = 1, 20 = −1. Fine.</td></tr>
+  <tr><td>30</td><td>Goes right of 25. 40 bf = 2, 25 bf = −1 → <b>LR at 40</b>: 30 goes up. Tree: 20(10, 30(25, 40))</td></tr>
+  <tr><td>22</td><td>Goes left of 25. 20 bf = −2, 30 bf = 1 → <b>RL at 20</b>: 25 becomes the root. Tree: 25(20(10, 22), 30(—, 40))</td></tr>
+  <tr><td>50</td><td>Goes right of 40. 30 bf = −2, 40 bf = −1 → <b>RR at 30</b>. Tree: 25(20(10, 22), 40(30, 50))</td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 1216 208" role="img" aria-label="generating AVL tree" style="max-width:1581px">
+        <text x="10" y="22" class="svg-muted" font-size="13">40,20,10 → LL at 40</text>
+    <path d="M76 52 L30 110" class="svg-line"/>
+    <path d="M76 52 L122 110" class="svg-line"/>
+    <circle cx="30" cy="110" r="17" class="svg-box"/>
+    <text x="30" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="76" cy="52" r="17" class="svg-box"/>
+    <text x="76" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="122" cy="110" r="17" class="svg-box"/>
+    <text x="122" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <path d="M176 80 H202" class="svg-line"/><path d="M196 74 L204 80 L196 86" class="svg-line"/>
+    <text x="218" y="22" class="svg-muted" font-size="13">25,30 → LR at 40</text>
+    <path d="M284 52 L238 110" class="svg-line"/>
+    <path d="M284 52 L376 110" class="svg-line"/>
+    <path d="M376 110 L330 168" class="svg-line"/>
+    <path d="M376 110 L422 168" class="svg-line"/>
+    <circle cx="238" cy="110" r="17" class="svg-box"/>
+    <text x="238" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="284" cy="52" r="17" class="svg-box"/>
+    <text x="284" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="330" cy="168" r="17" class="svg-box"/>
+    <text x="330" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="376" cy="110" r="17" class="svg-box"/>
+    <text x="376" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <circle cx="422" cy="168" r="17" class="svg-box"/>
+    <text x="422" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <path d="M476 109 H502" class="svg-line"/><path d="M496 103 L504 109 L496 115" class="svg-line"/>
+    <text x="518" y="22" class="svg-muted" font-size="13">22 → RL at 20</text>
+    <path d="M584 110 L538 168" class="svg-line"/>
+    <path d="M584 110 L630 168" class="svg-line"/>
+    <path d="M676 52 L584 110" class="svg-line"/>
+    <path d="M676 52 L722 110" class="svg-line"/>
+    <path d="M722 110 L768 168" class="svg-line"/>
+    <circle cx="538" cy="168" r="17" class="svg-box"/>
+    <text x="538" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="584" cy="110" r="17" class="svg-box"/>
+    <text x="584" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="630" cy="168" r="17" class="svg-box"/>
+    <text x="630" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">22</text>
+    <circle cx="676" cy="52" r="17" class="svg-box"/>
+    <text x="676" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="722" cy="110" r="17" class="svg-box"/>
+    <text x="722" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <circle cx="768" cy="168" r="17" class="svg-box"/>
+    <text x="768" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <path d="M822 109 H848" class="svg-line"/><path d="M842 103 L850 109 L842 115" class="svg-line"/>
+    <text x="864" y="22" class="svg-muted" font-size="13">50 → RR at 30</text>
+    <path d="M930 110 L884 168" class="svg-line"/>
+    <path d="M930 110 L976 168" class="svg-line"/>
+    <path d="M1022 52 L930 110" class="svg-line"/>
+    <path d="M1022 52 L1114 110" class="svg-line"/>
+    <path d="M1114 110 L1068 168" class="svg-line"/>
+    <path d="M1114 110 L1160 168" class="svg-line"/>
+    <circle cx="884" cy="168" r="17" class="svg-box"/>
+    <text x="884" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="930" cy="110" r="17" class="svg-box"/>
+    <text x="930" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <circle cx="976" cy="168" r="17" class="svg-box"/>
+    <text x="976" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">22</text>
+    <circle cx="1022" cy="52" r="17" class="svg-box"/>
+    <text x="1022" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="1068" cy="168" r="17" class="svg-box"/>
+    <text x="1068" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <circle cx="1114" cy="110" r="17" class="svg-box"/>
+    <text x="1114" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <circle cx="1160" cy="168" r="17" class="svg-box"/>
+    <text x="1160" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">50</text>
+  </svg>
+  <figcaption>Generating an AVL tree from 40, 20, 10, 25, 30, 22, 50: the tree after each rotation. All four rotation types appear.</figcaption>
+</figure>
+
+<p>Notice in the RL step: the imbalanced node is <b>20</b>, not the root of the whole tree. And the root of the whole
+tree changed from 20 to 25. The final tree is a perfect tree of height 3 — the same keys in a plain BST would have
+height 5.</p>
+
+<div class="viz" id="viz-avl">
+  <p class="viz-title">AVL insertion with balance factors and rotations</p>
+  <div class="viz-controls">
+    <input id="av-key" value="40" aria-label="Key to insert" style="width:5rem">
+    <button id="av-ins">Insert</button>
+    <input id="av-seq" value="40 20 10 25 30 22 50" aria-label="Sequence" style="width:14rem">
+    <button id="av-all">Insert sequence</button>
+    <button id="av-reset">Reset</button>
+  </div>
+  <div class="viz-stage" style="display:block"><svg id="av-svg" viewBox="0 0 640 260" role="img" aria-label="AVL tree"></svg></div>
+  <div class="viz-log" id="av-log">Small grey numbers are balance factors. A yellow node is the imbalanced node, shown just before the rotation.</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="delete">6. Deletion from an AVL tree with rotations</h2>
+<p>Delete like a BST: a leaf is removed; a node with one child is replaced by the child; a node with two children
+copies its <b>inorder predecessor</b> (if left side is taller) or <b>inorder successor</b> and deletes that one instead.
+Then, on the way back up, check every node's bf.</p>
+
+<p>Deleting a node makes one side <b>shorter</b>. Delete from the right → the node may become <b>L</b>eft-heavy (bf = +2).
+Delete from the left → <b>R</b>ight-heavy (bf = −2). Now look at the bf of the child on the <b>heavy</b> side.
+That gives six cases (Sir's names):</p>
+
+<table>
+  <tr><th>Case</th><th>Node bf</th><th>Heavy child bf</th><th>Same as</th><th>Height of subtree after</th></tr>
+  <tr><td><b>L1</b></td><td>+2</td><td>left child +1</td><td>LL rotation</td><td>decreases by 1</td></tr>
+  <tr><td><b>L−1</b></td><td>+2</td><td>left child −1</td><td>LR rotation</td><td>decreases by 1</td></tr>
+  <tr><td><b>L0</b></td><td>+2</td><td>left child 0</td><td>LL rotation (or LR)</td><td>stays same</td></tr>
+  <tr><td><b>R−1</b></td><td>−2</td><td>right child −1</td><td>RR rotation</td><td>decreases by 1</td></tr>
+  <tr><td><b>R1</b></td><td>−2</td><td>right child +1</td><td>RL rotation</td><td>decreases by 1</td></tr>
+  <tr><td><b>R0</b></td><td>−2</td><td>right child 0</td><td>RR rotation (or RL)</td><td>stays same</td></tr>
+</table>
+
+<p>The <b>0</b> cases never happen during insertion (a freshly grown child always has bf ±1), so they are new for
+deletion. For L0, LL is the usual choice: it gives bf −1 at the new root and +1 at the old root, still valid.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 778 208" role="img" aria-label="L0 deletion rotation" style="max-width:1011px">
+        <text x="10" y="22" class="svg-muted" font-size="13">delete 40 from this</text>
+    <path d="M76 110 L30 168" class="svg-line"/>
+    <path d="M76 110 L122 168" class="svg-line"/>
+    <path d="M168 52 L76 110" class="svg-line"/>
+    <path d="M168 52 L214 110" class="svg-line"/>
+    <circle cx="30" cy="168" r="17" class="svg-box"/>
+    <text x="30" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="76" cy="110" r="17" class="svg-box"/>
+    <text x="76" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="95" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="122" cy="168" r="17" class="svg-box"/>
+    <text x="122" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="168" cy="52" r="17" class="svg-box"/>
+    <text x="168" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="187" y="38" class="svg-muted mono" font-size="11">1</text>
+    <circle cx="214" cy="110" r="17" class="svg-box"/>
+    <text x="214" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">40</text>
+    <path d="M268 109 H294" class="svg-line"/><path d="M288 103 L296 109 L288 115" class="svg-line"/>
+    <text x="310" y="22" class="svg-muted" font-size="13">30 has bf 2, left bf 0 → L0</text>
+    <path d="M376 110 L330 168" class="svg-line"/>
+    <path d="M376 110 L422 168" class="svg-line"/>
+    <path d="M468 52 L376 110" class="svg-line"/>
+    <circle cx="330" cy="168" r="17" class="svg-box"/>
+    <text x="330" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="376" cy="110" r="17" class="svg-box"/>
+    <text x="376" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="395" y="96" class="svg-muted mono" font-size="11">0</text>
+    <circle cx="422" cy="168" r="17" class="svg-box"/>
+    <text x="422" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="468" cy="52" r="17" class="svg-mark"/>
+    <text x="468" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="487" y="38" class="svg-muted mono" font-size="11">2</text>
+    <path d="M522 109 H548" class="svg-line"/><path d="M542 103 L550 109 L542 115" class="svg-line"/>
+    <text x="564" y="22" class="svg-muted" font-size="13">after L0 (= LL)</text>
+    <path d="M630 52 L584 110" class="svg-line"/>
+    <path d="M630 52 L722 110" class="svg-line"/>
+    <path d="M722 110 L676 168" class="svg-line"/>
+    <circle cx="584" cy="110" r="17" class="svg-box"/>
+    <text x="584" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">10</text>
+    <circle cx="630" cy="52" r="17" class="svg-box"/>
+    <text x="630" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">20</text>
+    <text x="649" y="38" class="svg-muted mono" font-size="11">-1</text>
+    <circle cx="676" cy="168" r="17" class="svg-box"/>
+    <text x="676" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">25</text>
+    <circle cx="722" cy="110" r="17" class="svg-box"/>
+    <text x="722" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">30</text>
+    <text x="741" y="96" class="svg-muted mono" font-size="11">1</text>
+  </svg>
+  <figcaption>L0 rotation: after deleting from the RIGHT side, node is Left-heavy (L) and its left child has bf 0. Do an LL rotation. The result is still balanced (bf -1 and 1).</figcaption>
+</figure>
+
+<div class="box warn"><span class="box-title">⚠️ Deletion can need many rotations</span>
+  <p>When the rotation <b>reduces</b> the subtree height (L1, L−1, R1, R−1), the parent above may now be imbalanced.
+  So we keep checking all the way to the root. In the worst case there is one rotation per level:
+  <span class="cx">O(log n)</span> rotations, still <span class="cx good">O(log n)</span> total time.</p>
+</div>
+
+<p>C++ class version with insert and delete. One <code>Rebalance</code> function handles all cases; it prints the
+course's name for each rotation. Demo: build 30, 20, 40, 10, 25, then delete 40 (L0), 10 (R1), insert 35, delete 20 (R−1).</p>
+
+<pre class="code" data-file="avl_delete.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Node {
+public:
+    Node *lchild;
+    int data;
+    int height;
+    Node *rchild;
+    Node(int k) : lchild(nullptr), data(k), height(1), rchild(nullptr) {}
+};
+
+class AVL {
+    Node *root = nullptr;
+
+    static int H(Node *p) { return p ? p-&gt;height : 0; }
+    static int NodeHeight(Node *p) { return max(H(p-&gt;lchild), H(p-&gt;rchild)) + 1; }
+    static int BalanceFactor(Node *p) { return p ? H(p-&gt;lchild) - H(p-&gt;rchild) : 0; }
+
+    static Node *LLRotation(Node *p) {           // also used for L0
+        Node *pl = p-&gt;lchild;
+        p-&gt;lchild = pl-&gt;rchild;
+        pl-&gt;rchild = p;
+        p-&gt;height = NodeHeight(p);
+        pl-&gt;height = NodeHeight(pl);
+        return pl;
+    }
+    static Node *RRRotation(Node *p) {           // also used for R0
+        Node *pr = p-&gt;rchild;
+        p-&gt;rchild = pr-&gt;lchild;
+        pr-&gt;lchild = p;
+        p-&gt;height = NodeHeight(p);
+        pr-&gt;height = NodeHeight(pr);
+        return pr;
+    }
+    static Node *LRRotation(Node *p) {
+        p-&gt;lchild = RRRotation(p-&gt;lchild);
+        return LLRotation(p);
+    }
+    static Node *RLRotation(Node *p) {
+        p-&gt;rchild = LLRotation(p-&gt;rchild);
+        return RRRotation(p);
+    }
+
+    static Node *Rebalance(Node *p, bool del) {
+        const char *when = del ? "delete" : "insert";
+        p-&gt;height = NodeHeight(p);
+        int bf = BalanceFactor(p);
+        if (bf == 2) {
+            int c = BalanceFactor(p-&gt;lchild);
+            cout &lt;&lt; "  " &lt;&lt; when &lt;&lt; ": node " &lt;&lt; p-&gt;data &lt;&lt; " bf=2, left child bf=" &lt;&lt; c
+                 &lt;&lt; " -&gt; " &lt;&lt; (c &gt;= 0 ? (del ? (c == 1 ? "L1" : "L0") : "LL") : (del ? "L-1" : "LR"))
+                 &lt;&lt; " rotation\n";
+            return c &gt;= 0 ? LLRotation(p) : LRRotation(p);
+        }
+        if (bf == -2) {
+            int c = BalanceFactor(p-&gt;rchild);
+            cout &lt;&lt; "  " &lt;&lt; when &lt;&lt; ": node " &lt;&lt; p-&gt;data &lt;&lt; " bf=-2, right child bf=" &lt;&lt; c
+                 &lt;&lt; " -&gt; " &lt;&lt; (c &lt;= 0 ? (del ? (c == -1 ? "R-1" : "R0") : "RR") : (del ? "R1" : "RL"))
+                 &lt;&lt; " rotation\n";
+            return c &lt;= 0 ? RRRotation(p) : RLRotation(p);
+        }
+        return p;
+    }
+
+    Node *Insert(Node *p, int key) {
+        if (!p) return new Node(key);
+        if (key &lt; p-&gt;data) p-&gt;lchild = Insert(p-&gt;lchild, key);
+        else if (key &gt; p-&gt;data) p-&gt;rchild = Insert(p-&gt;rchild, key);
+        else return p;                           // no duplicates
+        return Rebalance(p, false);
+    }
+
+    Node *Delete(Node *p, int key) {
+        if (!p) return nullptr;                  // key not found
+        if (key &lt; p-&gt;data) p-&gt;lchild = Delete(p-&gt;lchild, key);
+        else if (key &gt; p-&gt;data) p-&gt;rchild = Delete(p-&gt;rchild, key);
+        else {
+            if (!p-&gt;lchild || !p-&gt;rchild) {      // 0 or 1 child: splice out
+                Node *child = p-&gt;lchild ? p-&gt;lchild : p-&gt;rchild;
+                delete p;
+                return child;
+            }
+            // 2 children: copy from the taller side (like the course)
+            if (H(p-&gt;lchild) &gt; H(p-&gt;rchild)) {
+                Node *q = p-&gt;lchild;
+                while (q-&gt;rchild) q = q-&gt;rchild; // inorder predecessor
+                p-&gt;data = q-&gt;data;
+                p-&gt;lchild = Delete(p-&gt;lchild, q-&gt;data);
+            } else {
+                Node *q = p-&gt;rchild;
+                while (q-&gt;lchild) q = q-&gt;lchild; // inorder successor
+                p-&gt;data = q-&gt;data;
+                p-&gt;rchild = Delete(p-&gt;rchild, q-&gt;data);
+            }
+        }
+        return Rebalance(p, true);
+    }
+
+    static void Pre(Node *p) {
+        if (!p) return;
+        cout &lt;&lt; p-&gt;data &lt;&lt; "(" &lt;&lt; BalanceFactor(p) &lt;&lt; ") ";
+        Pre(p-&gt;lchild);
+        Pre(p-&gt;rchild);
+    }
+    static void Free(Node *p) {
+        if (!p) return;
+        Free(p-&gt;lchild); Free(p-&gt;rchild); delete p;
+    }
+
+public:
+    ~AVL() { Free(root); }
+    void insert(int k) { root = Insert(root, k); }
+    void remove(int k) { cout &lt;&lt; "delete " &lt;&lt; k &lt;&lt; "\n"; root = Delete(root, k); }
+    void print() { cout &lt;&lt; "preorder(bf): "; Pre(root); cout &lt;&lt; "\n"; }
+};
+
+int main() {
+    AVL t;
+    for (int x : {30, 20, 40, 10, 25}) t.insert(x);
+    t.print();
+    t.remove(40);      // L0 case
+    t.print();
+    t.remove(10);      // R1 case
+    t.print();
+    t.insert(35);
+    t.remove(20);      // R-1 case
+    t.print();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>preorder(bf): 30(1) 20(0) 10(0) 25(0) 40(0) 
+delete 40
+  delete: node 30 bf=2, left child bf=0 -&gt; L0 rotation
+preorder(bf): 20(-1) 10(0) 30(1) 25(0) 
+delete 10
+  delete: node 20 bf=-2, right child bf=1 -&gt; R1 rotation
+preorder(bf): 25(0) 20(0) 30(0) 
+delete 20
+  delete: node 25 bf=-2, right child bf=-1 -&gt; R-1 rotation
+preorder(bf): 30(0) 25(0) 35(0) </pre>
+
+<div class="box warn"><span class="box-title">⚠️ Two bugs in the course's Delete code</span>
+  <ul>
+    <li>It checks <code>if (p-&gt;lchild == nullptr &amp;&amp; p-&gt;rchild == nullptr)</code> <b>before</b> comparing the key.
+      So if the key is not in the tree, the search ends at some leaf and <b>deletes that wrong leaf</b>. Compare the key first
+      (as above).</li>
+    <li><code>main</code> calls <code>tree.Delete(tree.root, 28)</code> without storing the result. If the root itself
+      rotates, <code>root</code> is wrong. Always write <code>root = Delete(root, key)</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="height">7. Height analysis of AVL trees</h2>
+<p><b>Maximum nodes</b> for height h: a full tree, <code>1 + 2 + 4 + … + 2<sup>h−1</sup> = 2<sup>h</sup> − 1</code>.
+So the <b>minimum height</b> for n nodes is <code>⌈log₂(n + 1)⌉</code>.</p>
+
+<p><b>Minimum nodes</b> for height h: make the tree as thin as allowed. The root has one subtree of height h−1
+and the other of height h−2 (bf = ±1 everywhere). Each subtree is itself thinnest:</p>
+<pre class="code" data-lang="shell">
+N(h) = N(h−1) + N(h−2) + 1        N(1) = 1, N(2) = 2
+h :  1  2  3  4  5   6   7   8
+N :  1  2  4  7  12  20  33  54
+</pre>
+<p>This is just like Fibonacci (N(h) = F(h+2) − 1). Fibonacci grows like φ<sup>h</sup> with φ ≈ 1.618, so
+n ≥ φ<sup>h</sup> roughly, which gives <mark>h ≤ 1.44 log₂ n</mark>. An AVL tree is at most about 44% taller than a
+perfect tree. That is why every operation is <span class="cx good">O(log n)</span>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 864 266" role="img" aria-label="minimum node AVL trees" style="max-width:1123px">
+        <text x="10" y="22" class="svg-muted" font-size="13">h=1, N=1</text>
+    <circle cx="30" cy="52" r="17" class="svg-box"/>
+    <text x="30" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <path d="M84 51 H100" class="svg-line"/><path d="M94 45 L102 51 L94 57" class="svg-line"/>
+    <text x="116" y="22" class="svg-muted" font-size="13">h=2, N=2</text>
+    <path d="M182 52 L136 110" class="svg-line"/>
+    <circle cx="136" cy="110" r="17" class="svg-box"/>
+    <text x="136" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="182" cy="52" r="17" class="svg-box"/>
+    <text x="182" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <path d="M236 80 H252" class="svg-line"/><path d="M246 74 L254 80 L246 86" class="svg-line"/>
+    <text x="268" y="22" class="svg-muted" font-size="13">h=3, N=4</text>
+    <path d="M334 110 L288 168" class="svg-line"/>
+    <path d="M380 52 L334 110" class="svg-line"/>
+    <path d="M380 52 L426 110" class="svg-line"/>
+    <circle cx="288" cy="168" r="17" class="svg-box"/>
+    <text x="288" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="334" cy="110" r="17" class="svg-box"/>
+    <text x="334" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="380" cy="52" r="17" class="svg-box"/>
+    <text x="380" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="426" cy="110" r="17" class="svg-box"/>
+    <text x="426" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <path d="M480 109 H496" class="svg-line"/><path d="M490 103 L498 109 L490 115" class="svg-line"/>
+    <text x="512" y="22" class="svg-muted" font-size="13">h=4, N=7</text>
+    <path d="M578 168 L532 226" class="svg-line"/>
+    <path d="M624 110 L578 168" class="svg-line"/>
+    <path d="M624 110 L670 168" class="svg-line"/>
+    <path d="M716 52 L624 110" class="svg-line"/>
+    <path d="M716 52 L808 110" class="svg-line"/>
+    <path d="M808 110 L762 168" class="svg-line"/>
+    <circle cx="532" cy="226" r="17" class="svg-box"/>
+    <text x="532" y="231" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="578" cy="168" r="17" class="svg-box"/>
+    <text x="578" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="624" cy="110" r="17" class="svg-box"/>
+    <text x="624" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="670" cy="168" r="17" class="svg-box"/>
+    <text x="670" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="716" cy="52" r="17" class="svg-box"/>
+    <text x="716" y="57" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="762" cy="168" r="17" class="svg-box"/>
+    <text x="762" y="173" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+    <circle cx="808" cy="110" r="17" class="svg-box"/>
+    <text x="808" y="115" text-anchor="middle" class="svg-ink mono" font-size="14" font-weight="700">o</text>
+  </svg>
+  <figcaption>Thinnest AVL trees (Fibonacci-like). Each = root + thinnest tree of height h-1 + thinnest of height h-2.</figcaption>
+</figure>
+
+<pre class="code" data-file="height.c">
+#include &lt;stdio.h&gt;
+
+/* minimum nodes in an AVL tree of height h (leaf = height 1) */
+int minNodes(int h) {
+    if (h &lt;= 0) return 0;
+    if (h == 1) return 1;
+    return minNodes(h - 1) + minNodes(h - 2) + 1;
+}
+
+/* maximum height an AVL tree with n nodes can have */
+int maxHeight(int n) {
+    int h = 0;
+    while (minNodes(h + 1) &lt;= n) h++;
+    return h;
+}
+
+/* minimum height: smallest h with 2^h - 1 &gt;= n */
+int minHeight(int n) {
+    int h = 0;
+    while ((1 &lt;&lt; h) - 1 &lt; n) h++;
+    return h;
+}
+
+int main(void) {
+    printf("h  min  max\n");
+    for (int h = 1; h &lt;= 8; h++)
+        printf("%-2d %-4d %d\n", h, minNodes(h), (1 &lt;&lt; h) - 1);
+    int ns[] = {7, 12, 100, 1000};
+    for (int i = 0; i &lt; 4; i++)
+        printf("n=%-4d height from %d to %d\n", ns[i], minHeight(ns[i]), maxHeight(ns[i]));
+    return 0;
+}
+</pre>
+<pre class="output">h  min  max
+1  1    1
+2  2    3
+3  4    7
+4  7    15
+5  12   31
+6  20   63
+7  33   127
+8  54   255
+n=7    height from 3 to 4
+n=12   height from 4 to 5
+n=100  height from 7 to 9
+n=1000 height from 10 to 14</pre>
+
+<div class="box tip"><span class="box-title">💡 Sir's quick question type</span>
+  <p>"An AVL tree has 12 nodes; what is the maximum height?" Find the largest h with N(h) ≤ 12. N(5) = 12, so
+  max height = 5 (with leaf = 1; it is 4 if you count leaf = 0). Minimum height = ⌈log₂ 13⌉ = 4.</p>
+</div>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><b>STL:</b> C++ <code>std::set</code> / <code>std::map</code> are balanced BSTs, but they use <b>red-black trees</b>
+      (next section), not AVL. Same O(log n) bounds; red-black does fewer rotations on update, AVL is a bit shorter so
+      lookups are slightly faster.</li>
+    <li><b>Interviews</b> rarely ask you to write full AVL code. They ask: "check if a tree is height-balanced"
+      (LeetCode 110), "build a balanced BST from a sorted array" (LeetCode 108), "balance a BST" (LeetCode 1382).
+      Knowing the rotations helps you explain why <code>set</code> is O(log n).</li>
+    <li><b>Augmented AVL</b>: store subtree <code>size</code> in each node too (update it in rotations like height).
+      Then you get k-th smallest and rank queries in O(log n), an order-statistic tree.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Rotations by hand</h3>
+  <p>Insert <code>10, 20, 30, 25, 28, 27, 5</code> (the course's deletion demo keys) into an empty AVL tree. Write which
+  rotation happens at each step and the final tree.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <ul>
+    <li>10, 20, 30 → 10 bf −2, 20 bf −1 → <b>RR at 10</b>: 20(10, 30)</li>
+    <li>25 → left of 30. 28 → right of 25: 30 bf 2, 25 bf −1 → <b>LR at 30</b>: 20(10, 28(25, 30))</li>
+    <li>27 → right of 25: 20 bf −2, 28 bf 1 → <b>RL at 20</b>: 25(20(10), 28(27, 30))</li>
+    <li>5 → left of 10: 20 bf 2, 10 bf 1 → <b>LL at 20</b>: 25(10(5, 20), 28(27, 30))</li>
+  </ul>
+  <p>Final preorder: 25 10 5 20 28 27 30 — height 3, perfectly balanced.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Is this tree an AVL tree?</h3>
+  <p>Write <code>bool isAVL(Node*)</code> that checks <b>both</b> the BST property and the balance property in one
+  O(n) pass.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="isavl.cpp">
+#include &lt;iostream&gt;
+#include &lt;cstdlib&gt;
+using namespace std;
+
+struct Node {
+    int data;
+    Node *left, *right;
+    Node(int d, Node *l = nullptr, Node *r = nullptr) : data(d), left(l), right(r) {}
+};
+
+// returns height (leaf = 1) or -1 if the subtree is not AVL
+int check(Node *p, long lo, long hi) {
+    if (!p) return 0;
+    if (p-&gt;data &lt;= lo || p-&gt;data &gt;= hi) return -1;      // BST property
+    int hl = check(p-&gt;left, lo, p-&gt;data);
+    int hr = check(p-&gt;right, p-&gt;data, hi);
+    if (hl &lt; 0 || hr &lt; 0 || abs(hl - hr) &gt; 1) return -1; // balance property
+    return max(hl, hr) + 1;
+}
+
+bool isAVL(Node *root) { return check(root, -1000000000L, 1000000000L) &gt;= 0; }
+
+int main() {
+    // 20(10, 30(25, 40))  -&gt; AVL
+    Node *a = new Node(20, new Node(10), new Node(30, new Node(25), new Node(40)));
+    // 30(20(10)) -&gt; left-left chain, bf(30) = 2
+    Node *b = new Node(30, new Node(20, new Node(10)));
+    // 20(10, 30(15)) -&gt; balanced shape but 15 is on the wrong side
+    Node *c = new Node(20, new Node(10), new Node(30, new Node(15)));
+    cout &lt;&lt; boolalpha &lt;&lt; isAVL(a) &lt;&lt; " " &lt;&lt; isAVL(b) &lt;&lt; " " &lt;&lt; isAVL(c) &lt;&lt; "\n";
+    return 0;   // (small demo: nodes not freed)
+}
+</pre>
+<pre class="output">true false false</pre>
+  <p>The trick: return the height, or −1 as a "not valid" signal, so each node is visited once:
+  <span class="cx good">O(n)</span>. Calling a separate <code>height()</code> at every node would be O(n²) on a skewed tree.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Sorted input does not hurt an AVL tree</h3>
+  <p>Insert 1..7 in increasing order (the worst case for a plain BST). Print the level order, the height and how many
+  rotations were done. Use the shorter "LR = RR + LL" style.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="sorted.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+using namespace std;
+
+struct Node {
+    int data, height = 1;
+    Node *left = nullptr, *right = nullptr;
+    Node(int d) : data(d) {}
+};
+int H(Node *p) { return p ? p-&gt;height : 0; }
+void fix(Node *p) { p-&gt;height = max(H(p-&gt;left), H(p-&gt;right)) + 1; }
+Node *rotRight(Node *p) { Node *l = p-&gt;left; p-&gt;left = l-&gt;right; l-&gt;right = p; fix(p); fix(l); return l; }
+Node *rotLeft(Node *p)  { Node *r = p-&gt;right; p-&gt;right = r-&gt;left; r-&gt;left = p; fix(p); fix(r); return r; }
+
+Node *insert(Node *p, int k, int &amp;rot) {
+    if (!p) return new Node(k);
+    if (k &lt; p-&gt;data) p-&gt;left = insert(p-&gt;left, k, rot);
+    else p-&gt;right = insert(p-&gt;right, k, rot);
+    fix(p);
+    int bf = H(p-&gt;left) - H(p-&gt;right);
+    if (bf == 2) {
+        rot++;
+        if (H(p-&gt;left-&gt;left) &lt; H(p-&gt;left-&gt;right)) p-&gt;left = rotLeft(p-&gt;left);   // LR
+        return rotRight(p);                                                     // LL
+    }
+    if (bf == -2) {
+        rot++;
+        if (H(p-&gt;right-&gt;right) &lt; H(p-&gt;right-&gt;left)) p-&gt;right = rotRight(p-&gt;right); // RL
+        return rotLeft(p);                                                         // RR
+    }
+    return p;
+}
+
+int main() {
+    Node *root = nullptr;
+    int rot = 0;
+    for (int k = 1; k &lt;= 7; k++) root = insert(root, k, rot);
+    queue&lt;Node *&gt; q;
+    q.push(root);
+    cout &lt;&lt; "level order: ";
+    while (!q.empty()) {
+        Node *p = q.front(); q.pop();
+        cout &lt;&lt; p-&gt;data &lt;&lt; " ";
+        if (p-&gt;left) q.push(p-&gt;left);
+        if (p-&gt;right) q.push(p-&gt;right);
+    }
+    cout &lt;&lt; "\nheight = " &lt;&lt; root-&gt;height &lt;&lt; ", rotations = " &lt;&lt; rot &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">level order: 4 2 6 1 3 5 7 
+height = 3, rotations = 4</pre>
+  <p>A plain BST would have height 7. The AVL tree is a perfect tree of height 3 after 4 RR rotations.</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/balanced-binary-tree/">LeetCode 110 · Balanced Binary Tree</a></td><td class="diff-e">Easy</td><td>Return height or −1 bottom-up (the AVL condition)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">LeetCode 108 · Convert Sorted Array to BST</a></td><td class="diff-e">Easy</td><td>Middle element as root, recurse on halves</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/convert-sorted-list-to-binary-search-tree/">LeetCode 109 · Convert Sorted List to BST</a></td><td class="diff-m">Medium</td><td>Slow/fast pointer for middle, or inorder simulation</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/balance-a-binary-search-tree/">LeetCode 1382 · Balance a Binary Search Tree</a></td><td class="diff-m">Medium</td><td>Inorder to array, rebuild from middle</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/insert-into-a-binary-search-tree/">LeetCode 701 · Insert into a BST</a></td><td class="diff-m">Medium</td><td>The recursive insert that AVL builds on</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">LeetCode 450 · Delete Node in a BST</a></td><td class="diff-m">Medium</td><td>Predecessor/successor replace, same as AVL delete before rebalance</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Balance factor of a node in an AVL tree is defined as…</p>
+  <ol class="opts">
+    <li>number of nodes in left − number of nodes in right</li>
+    <li data-correct>height of left subtree − height of right subtree</li>
+    <li>depth of node − height of node</li>
+    <li>height of right subtree − height of left subtree, must be 0</li>
+  </ol>
+  <p class="why">The course uses bf = hl − hr, allowed values −1, 0, 1. It is about heights, not node counts.</p>
+</div>
+<div class="quiz">
+  <p class="q">A node has bf = +2 and its left child has bf = −1. Which rotation fixes it?</p>
+  <ol class="opts">
+    <li>LL</li>
+    <li data-correct>LR</li>
+    <li>RL</li>
+    <li>RR</li>
+  </ol>
+  <p class="why">+2 means left-heavy (first letter L). Child bf −1 means the extra height is in the child's right (second letter R).</p>
+</div>
+<div class="quiz">
+  <p class="q">Insert 40, 20, 10 into an empty AVL tree. What is the root?</p>
+  <ol class="opts">
+    <li>40</li>
+    <li data-correct>20</li>
+    <li>10</li>
+    <li>It stays a chain</li>
+  </ol>
+  <p class="why">40 gets bf 2 with left child bf 1: LL rotation, the middle key 20 goes up.</p>
+</div>
+<div class="quiz">
+  <p class="q">How many rotations (single or double) can one insertion need at most?</p>
+  <ol class="opts">
+    <li data-correct>1</li>
+    <li>2</li>
+    <li>O(log n)</li>
+    <li>O(n)</li>
+  </ol>
+  <p class="why">The rotation at the lowest imbalanced node restores that subtree's old height, so nothing above changes. (A double rotation counts as one fix.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Which deletion case has the heavy child with bf = 0?</p>
+  <ol class="opts">
+    <li>L1 / R1</li>
+    <li>L−1 / R−1</li>
+    <li data-correct>L0 / R0</li>
+    <li>It never happens</li>
+  </ol>
+  <p class="why">L0: node bf +2 and left child bf 0. It can only appear in deletion. An LL (single) rotation handles it and the subtree height stays the same.</p>
+</div>
+<div class="quiz">
+  <p class="q">Minimum number of nodes in an AVL tree of height 5 (leaf = height 1)?</p>
+  <ol class="opts">
+    <li>5</li>
+    <li>7</li>
+    <li data-correct>12</li>
+    <li>31</li>
+  </ol>
+  <p class="why">N(h) = N(h−1) + N(h−2) + 1: 1, 2, 4, 7, 12. 31 is the maximum (2⁵ − 1).</p>
+</div>
+<div class="quiz">
+  <p class="q">After an LL rotation at p with left child pl, which height must be updated first?</p>
+  <ol class="opts">
+    <li data-correct>p (the old root, now a child)</li>
+    <li>pl (the new root)</li>
+    <li>the order does not matter</li>
+    <li>no update needed</li>
+  </ol>
+  <p class="why">pl's new height uses p's height, so p must be correct first.</p>
+</div>
+<div class="quiz">
+  <p class="q">The height of an AVL tree with n nodes is at most about…</p>
+  <ol class="opts">
+    <li>n / 2</li>
+    <li>√n</li>
+    <li data-correct>1.44 log₂ n</li>
+    <li>log₂ n exactly</li>
+  </ol>
+  <p class="why">The minimum-node recurrence is Fibonacci-like, which grows as φʰ, giving h ≤ 1.44 log₂ n.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning / cost</th></tr>
+    <tr><td>Balance factor</td><td><code>bf = hl − hr</code>, must be in {−1, 0, 1}; heights stored in nodes (leaf = 1)</td></tr>
+    <tr><td>LL / RR</td><td>bf +2 &amp; left +1 / bf −2 &amp; right −1 → single rotation, child goes up</td></tr>
+    <tr><td>LR / RL</td><td>bf +2 &amp; left −1 / bf −2 &amp; right +1 → double rotation, grandchild goes up</td></tr>
+    <tr><td>Deletion cases</td><td>L1 = LL, L−1 = LR, L0 = LL, R−1 = RR, R1 = RL, R0 = RR</td></tr>
+    <tr><td>Search / insert / delete</td><td><span class="cx good">O(log n)</span> always</td></tr>
+    <tr><td>One rotation</td><td><span class="cx good">O(1)</span> pointer changes + 2–3 height updates</td></tr>
+    <tr><td>Rotations per insert / delete</td><td>at most 1 / up to O(log n)</td></tr>
+    <tr><td>Nodes for height h</td><td>min N(h) = N(h−1) + N(h−2) + 1; max 2<sup>h</sup> − 1</td></tr>
+    <tr><td>Height for n nodes</td><td>⌈log₂(n+1)⌉ ≤ h ≤ ~1.44 log₂ n</td></tr>
+    <tr><td>Check</td><td>Inorder sequence is the same before and after any rotation</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// AVL insertion visualiser: draws the tree as SVG, highlights the imbalanced node, then rotates.
+(function () {
+  const svg = document.getElementById('av-svg'), log = document.getElementById('av-log');
+  const NS = 'http://www.w3.org/2000/svg';
+  let root = null, busy = false;
+  const H = (p) => (p ? p.h : 0);
+  const fix = (p) => { p.h = Math.max(H(p.l), H(p.r)) + 1; };
+  const bf = (p) => H(p.l) - H(p.r);
+  const clone = (p) => (p ? { k: p.k, h: p.h, l: clone(p.l), r: clone(p.r) } : null);
+  const rotR = (p) => { const l = p.l; p.l = l.r; l.r = p; fix(p); fix(l); return l; };
+  const rotL = (p) => { const r = p.r; p.r = r.l; r.l = p; fix(p); fix(r); return r; };
+  const has = (p, k) => (p ? (k === p.k ? true : has(k < p.k ? p.l : p.r, k)) : false);
+
+  // plain BST insert, recording the lowest imbalanced node on the way up
+  function bstInsert(p, k, info) {
+    if (!p) return { k, h: 1, l: null, r: null };
+    if (k < p.k) p.l = bstInsert(p.l, k, info); else p.r = bstInsert(p.r, k, info);
+    fix(p);
+    if (!info.bad && Math.abs(bf(p)) === 2) info.bad = p;
+    return p;
+  }
+  // AVL insert, recording which rotation was done
+  function avlInsert(p, k, info) {
+    if (!p) return { k, h: 1, l: null, r: null };
+    if (k < p.k) p.l = avlInsert(p.l, k, info); else p.r = avlInsert(p.r, k, info);
+    fix(p);
+    const b = bf(p);
+    if (b === 2) {
+      if (bf(p.l) >= 0) { info.rot = `LL rotation at ${p.k}: ${p.l.k} goes up`; return rotR(p); }
+      info.rot = `LR rotation at ${p.k}: ${p.l.r.k} goes up`; p.l = rotL(p.l); return rotR(p);
+    }
+    if (b === -2) {
+      if (bf(p.r) <= 0) { info.rot = `RR rotation at ${p.k}: ${p.r.k} goes up`; return rotL(p); }
+      info.rot = `RL rotation at ${p.k}: ${p.r.l.k} goes up`; p.r = rotR(p.r); return rotL(p);
+    }
+    return p;
+  }
+
+  function el(tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function draw(t, mark, fresh) {
+    svg.innerHTML = '';
+    if (!t) { svg.setAttribute('viewBox', '0 0 640 120'); svg.appendChild(el('text', { x: 20, y: 60, class: 'svg-muted' }, '(empty tree)')); return; }
+    const pos = new Map(); let i = 0, maxD = 0;
+    (function walk(p, d) { if (!p) return; walk(p.l, d + 1); pos.set(p, [i++, d]); maxD = Math.max(maxD, d); walk(p.r, d + 1); })(t, 0);
+    const dx = 46, dy = 62, W = Math.max(640, i * dx + 40), Ht = maxD * dy + 70;
+    svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
+    const off = (W - i * dx) / 2 + dx / 2;
+    const xy = (p) => [off + pos.get(p)[0] * dx, 30 + pos.get(p)[1] * dy];
+    pos.forEach((_, p) => { [p.l, p.r].forEach((c) => { if (c) { const [x1, y1] = xy(p), [x2, y2] = xy(c); svg.appendChild(el('path', { d: `M${x1} ${y1} L${x2} ${y2}`, class: 'svg-line' })); } }); });
+    pos.forEach((_, p) => {
+      const [x, y] = xy(p), b = bf(p);
+      svg.appendChild(el('circle', { cx: x, cy: y, r: 17, class: p === mark || p.k === fresh ? 'svg-mark' : 'svg-box', 'stroke-width': p === mark ? 3 : 1.5 }));
+      svg.appendChild(el('text', { x, y: y + 5, 'text-anchor': 'middle', class: 'svg-ink mono', 'font-size': 14, 'font-weight': 700 }, p.k));
+      svg.appendChild(el('text', { x: x + 18, y: y - 14, class: 'svg-muted mono bf' }, (b > 0 ? '+' : '') + b));
+    });
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function insert(k) {
+    if (Number.isNaN(k)) { log.textContent = 'Type a number.'; return; }
+    if (has(root, k)) { log.textContent = `${k} is already in the tree (duplicates are ignored).`; return; }
+    const info = {};
+    const tmp = bstInsert(clone(root), k, info);
+    if (info.bad) {
+      draw(tmp, info.bad);
+      log.textContent = `Inserted ${k} as a BST leaf. Node ${info.bad.k} now has bf ${bf(info.bad) > 0 ? '+' : ''}${bf(info.bad)} → imbalanced!`;
+      await wait(1300);
+    }
+    const r = {};
+    root = avlInsert(root, k, r);
+    draw(root, null, k);
+    log.textContent = info.bad ? `${r.rot}. All balance factors are back in {-1, 0, +1}. Height = ${H(root)}.`
+                               : `Inserted ${k}. No node has |bf| = 2, no rotation. Height = ${H(root)}.`;
+  }
+  async function run(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }
+
+  document.getElementById('av-ins').onclick = () => run(() => insert(Number(document.getElementById('av-key').value)));
+  document.getElementById('av-all').onclick = () => run(async () => {
+    root = null; draw(root);
+    const ks = document.getElementById('av-seq').value.split(/[\s,]+/).filter(Boolean).map(Number);
+    for (const k of ks) { await insert(k); await wait(1100); }
+  });
+  document.getElementById('av-reset').onclick = () => { if (busy) return; root = null; draw(root); log.textContent = 'Tree cleared.'; };
+  draw(root);
+})();
+</script>
+</body>
+</html>

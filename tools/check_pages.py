@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 PAIR = re.compile(
-    r'<pre class="code"([^>]*)>(.*?)</pre>\s*<pre class="output"([^>]*)>(.*?)</pre>', re.S)
+    r'<pre ([^>]*class="code"[^>]*)>((?:(?!</pre>).)*)</pre>\s*<pre ([^>]*class="output"[^>]*)>(.*?)</pre>', re.S)
 ATTR = re.compile(r'([\w-]+)(?:="([^"]*)")?')
 
 

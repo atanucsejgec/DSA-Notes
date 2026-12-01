@@ -1,0 +1,1435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Matrices · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="8" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 8 · Arrays &amp; Matrices · Course folder "09 - Matrices"</p>
+<h1>Matrices</h1>
+<p class="lead">Many square matrices are mostly zeros, and the zeros sit in a fixed pattern. If we know the pattern,
+we do not need to store the zeros at all. We keep only the useful values in a 1-D array and find any
+<code>M[i][j]</code> with a small <mark>index formula</mark>. This section derives that formula for every special matrix.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Why special matrices are stored in a 1-D array (memory and time)</li>
+    <li>Diagonal matrix in C (struct) and as a C++ class</li>
+    <li>Lower triangular: row-major and column-major formulas, derived step by step, with C and C++ code</li>
+    <li>Upper triangular, symmetric, tri-diagonal / band, and Toeplitz matrices</li>
+    <li>A menu-driven program, first in <code>main</code>, then split into functions</li>
+    <li>How to write one C++ class per matrix type (and a common base class)</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor types the code in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
+  run with <code>gcc main.c -o main &amp;&amp; ./main</code> (C) or <code>g++ main.cpp -o main &amp;&amp; ./main</code> (C++)
+  in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). Programs that ask for input (dimension, elements, menu choice) wait in the
+  terminal: type the numbers there. To test fast, keep the input in a file and run <code>./main &lt; input.txt</code>.</p>
+</div>
+
+<div class="box info"><span class="box-title">📐 Notation used on this page</span>
+  <p>Like the course, matrix indices are <b>1-based</b>: <code>M[i][j]</code> with <code>1 ≤ i, j ≤ n</code> (i = row, j = column).
+  The 1-D array is <b>0-based</b> C array <code>A[0 … size-1]</code>. Every formula below gives the 0-based index in <code>A</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Why special matrices?</h2>
+<p>A matrix is a 2-D table of n rows and n columns (we only look at <b>square</b> matrices here). In C you would write
+<code>int M[5][5];</code>. That always reserves n² cells.</p>
+<p>But some matrices have a <b>known shape of zeros</b>. In a diagonal matrix, every cell off the diagonal is 0.
+Storing those zeros has two costs:</p>
+<ul>
+  <li><b>Space:</b> n² cells reserved, only n used.</li>
+  <li><b>Time:</b> operations like adding two diagonal matrices would loop over n² cells, though only n can change.</li>
+</ul>
+<figure class="diagram">
+  <svg viewBox="0 0 600 120" role="img" aria-label="Wasted cells of a diagonal matrix in a 2D array"><text x="20" y="30" class="svg-ink" font-size="14">5 × 5 diagonal matrix in a normal 2-D array</text><rect x="20" y="45" width="22" height="26" rx="3" class="svg-mark"/><text x="31.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="42" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="53.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="64" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="75.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="86" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="97.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="108" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="119.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="130" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="141.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="152" y="45" width="22" height="26" rx="3" class="svg-mark"/><text x="163.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="174" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="185.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="196" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="207.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="218" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="229.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="240" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="251.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="262" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="273.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="284" y="45" width="22" height="26" rx="3" class="svg-mark"/><text x="295.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="306" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="317.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="328" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="339.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="350" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="361.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="372" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="383.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="394" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="405.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="416" y="45" width="22" height="26" rx="3" class="svg-mark"/><text x="427.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="438" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="449.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="460" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="471.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="482" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="493.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="504" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="515.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="526" y="45" width="22" height="26" rx="3" class="svg-line"/><text x="537.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><rect x="548" y="45" width="22" height="26" rx="3" class="svg-mark"/><text x="559.0" y="63.0" text-anchor="middle" class="svg-ink mono" font-size="13"></text><text x="20" y="100" class="svg-muted" font-size="13">25 cells × 4 bytes = 100 bytes, but only 5 cells (yellow) carry data → 80 bytes wasted.</text></svg>
+  <figcaption>Why special storage? Most cells are known zeros. Storing them wastes memory and time.</figcaption>
+</figure>
+<p>The course covers these special matrices: <b>diagonal, lower triangular, upper triangular, symmetric, tri-diagonal,
+band (tri-band), Toeplitz</b>, and in the next section <b>sparse</b> matrices (zeros in no fixed pattern). For each one we
+answer the same three questions:</p>
+<ol>
+  <li>Which cells are non-zero? (a condition on <code>i</code> and <code>j</code>)</li>
+  <li>How many such cells? (the size of the 1-D array)</li>
+  <li>Where is <code>M[i][j]</code> inside the 1-D array? (the index formula)</li>
+</ol>
+
+<div class="box tip"><span class="box-title">💡 Row-major and column-major (recap)</span>
+  <p>A 2-D array in memory is really 1-D. <b>Row-major</b>: put row 1, then row 2, … (C and C++ do this).
+  <b>Column-major</b>: column 1, then column 2, … (Fortran, MATLAB do this). For a full m × n matrix with 1-based i, j:
+  row-major index = <code>(i-1)·n + (j-1)</code>, column-major index = <code>(j-1)·m + (i-1)</code>.
+  Special matrices use the same idea, but skip the zeros.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="diagonal">2. Diagonal matrix</h2>
+<p>A matrix is <b>diagonal</b> if <code>M[i][j] = 0</code> whenever <code>i ≠ j</code>. Only the n cells
+<code>M[1][1], M[2][2], …, M[n][n]</code> may be non-zero.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 560 190" role="img" aria-label="Diagonal matrix and its one-dimensional array"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">M (5 × 5)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">7</text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">9</text><rect x="140" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="150" width="30" height="30" rx="3" class="svg-box"/><text x="155.0" y="170.0" text-anchor="middle" class="svg-ink mono" font-size="13">6</text><path d="M190 105 H240" class="svg-line"/><path d="M234 99 L242 105 L234 111" class="svg-line"/><text x="260" y="82" class="svg-ink" font-size="13" font-weight="700">A[5]: only the diagonal</text><rect x="260" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="275.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><text x="275.0" y="135" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="290" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="305.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">7</text><text x="305.0" y="135" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="320" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="335.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="335.0" y="135" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="350" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="365.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">9</text><text x="365.0" y="135" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="380" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="395.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">6</text><text x="395.0" y="135" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><text x="260" y="170" class="svg-muted mono" font-size="12">M[i][j] = A[i-1] if i==j, else 0</text></svg>
+  <figcaption>A diagonal matrix keeps only n useful values. Store them in an array of size n: <code>M[i][i]</code> lives in <code>A[i-1]</code>.</figcaption>
+</figure>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Non-zero when</td><td><code>i == j</code></td></tr>
+  <tr><td>Array size</td><td><code>n</code></td></tr>
+  <tr><td>Index of M[i][i]</td><td><code>A[i-1]</code></td></tr>
+</table>
+<p>The operations are tiny:</p>
+<ul>
+  <li><b>Set(i, j, x):</b> if <code>i == j</code>, write <code>A[i-1] = x</code>. Else ignore it (you cannot put a non-zero off the diagonal).</li>
+  <li><b>Get(i, j):</b> if <code>i == j</code> return <code>A[i-1]</code>, else return 0.</li>
+  <li><b>Display:</b> loop over all n × n positions; print <code>A[i-1]</code> on the diagonal and 0 elsewhere.</li>
+</ul>
+<p>Set and Get are <span class="cx good">O(1)</span>, Display is <span class="cx">O(n²)</span> (it must print n² numbers), and space is
+<span class="cx good">O(n)</span> instead of O(n²). Adding or multiplying two diagonal matrices becomes
+<span class="cx good">O(n)</span>: just add / multiply the two arrays element by element.</p>
+
+<h3>Let's code: diagonal matrix in C</h3>
+<p>The course keeps the array inside a struct (fixed size 10) together with the dimension <code>n</code>.
+<code>Set</code> takes the struct by <b>address</b> because it changes it; <code>Get</code> and <code>Display</code> take it by value
+because they only read.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+
+struct Matrix {
+    int A[10];
+    int n;
+};
+
+void Set(struct Matrix *m, int i, int j, int x) {
+    if (i == j)
+        m-&gt;A[i - 1] = x;
+}
+
+int Get(struct Matrix m, int i, int j) {
+    if (i == j)
+        return m.A[i - 1];
+    return 0;
+}
+
+void Display(struct Matrix m) {
+    for (int i = 0; i &lt; m.n; i++) {
+        for (int j = 0; j &lt; m.n; j++) {
+            if (i == j)
+                printf("%d ", m.A[i]);
+            else
+                printf("0 ");
+        }
+        printf("\n");
+    }
+}
+
+int main(void) {
+    struct Matrix m;
+    m.n = 4;
+    Set(&amp;m, 1, 1, 5);
+    Set(&amp;m, 2, 2, 8);
+    Set(&amp;m, 3, 3, 9);
+    Set(&amp;m, 4, 4, 12);
+    printf("%d\n", Get(m, 2, 2));
+    Display(m);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>8
+5 0 0 0 
+0 8 0 0 
+0 0 9 0 
+0 0 0 12</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p><code>Display</code> loops with 0-based <code>i, j</code> (from 0 to n-1), so it uses <code>A[i]</code>.
+  <code>Set</code> and <code>Get</code> use 1-based <code>i, j</code>, so they use <code>A[i-1]</code>. Mixing the two styles in one
+  function is the most common bug in this section. Pick one style per function and stick to it.</p>
+</div>
+
+<h3>C++ class for diagonal matrix</h3>
+<p>In C++ the struct becomes a class. The data (<code>A</code> and <code>n</code>) is <b>private</b>. The array is now created in the
+heap with <code>new</code> inside the constructor, so its size can be any <code>n</code>. The destructor frees it with
+<code>delete []</code>. The member functions are declared inside the class and defined outside with the scope operator
+<code>Diagonal::</code>. A second constructor with no arguments makes a default 2 × 2 matrix.</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Diagonal {
+private:
+    int *A;
+    int n;
+public:
+    Diagonal() { n = 2; A = new int[2]; }
+    Diagonal(int n) { this-&gt;n = n; A = new int[n]; }
+    ~Diagonal() { delete[] A; }
+    void Set(int i, int j, int x);
+    int Get(int i, int j);
+    void Display();
+    int GetDimension() { return n; }
+};
+
+void Diagonal::Set(int i, int j, int x) {
+    if (i == j)
+        A[i - 1] = x;
+}
+
+int Diagonal::Get(int i, int j) {
+    if (i == j)
+        return A[i - 1];
+    return 0;
+}
+
+void Diagonal::Display() {
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 1; j &lt;= n; j++) {
+            if (i == j)
+                cout &lt;&lt; A[i - 1] &lt;&lt; " ";
+            else
+                cout &lt;&lt; "0 ";
+        }
+        cout &lt;&lt; endl;
+    }
+}
+
+int main() {
+    int d;
+    cout &lt;&lt; "Enter Dimensions: ";
+    cin &gt;&gt; d;
+    Diagonal dm(d);
+
+    int x;
+    cout &lt;&lt; "Enter All Elements" &lt;&lt; endl;
+    for (int i = 1; i &lt;= d; i++) {
+        for (int j = 1; j &lt;= d; j++) {
+            cin &gt;&gt; x;
+            dm.Set(i, j, x);
+        }
+    }
+    dm.Display();
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="3\n4 0 0\n0 7 0\n0 0 2\n">Enter Dimensions: <span class="in">3
+</span>Enter All Elements
+<span class="in">4 0 0
+0 7 0
+0 0 2
+</span>4 0 0
+0 7 0
+0 0 2</pre>
+<p>The user types all n² values (zeros included), because that is how people think of a matrix. <code>Set</code> silently keeps only the
+diagonal ones. Inside the object only 3 integers are stored.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>This class owns heap memory, so copying it (<code>Diagonal b = dm;</code>) would copy only the pointer, and both destructors would
+  <code>delete[]</code> the same block (double free). Real code follows the <b>rule of three</b>: write a copy constructor and copy
+  assignment, or forbid them with <code>Diagonal(const Diagonal&amp;) = delete;</code>. Simplest modern fix: use
+  <code>std::vector&lt;int&gt; A;</code> and no destructor at all.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="lower-row">3. Lower triangular matrix: row-major mapping</h2>
+<p>A square matrix is <b>lower triangular</b> if every cell <b>above</b> the main diagonal is zero:
+<code>M[i][j] = 0</code> when <code>i &lt; j</code>. Non-zero cells: <code>i ≥ j</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 270" role="img" aria-label="Lower triangular matrix with row-major and column-major arrays"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">Lower triangular (4 × 4)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">21</tspan></text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">31</tspan></text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">32</tspan></text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">41</tspan></text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">42</tspan></text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">43</tspan></text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="180" y="52" class="svg-ink" font-size="13" font-weight="700">Row-major: row 1, then row 2, …</text><rect x="180" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="202.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><text x="202.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="224" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="246.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">21</tspan></text><text x="246.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="268" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="290.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><text x="290.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="312" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="334.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">31</tspan></text><text x="334.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="356" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="378.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">32</tspan></text><text x="378.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="400" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="422.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><text x="422.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="444" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="466.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">41</tspan></text><text x="466.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="488" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="510.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">42</tspan></text><text x="510.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="532" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="554.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">43</tspan></text><text x="554.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="576" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="598.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="598.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">9</text><text x="180" y="162" class="svg-ink" font-size="13" font-weight="700">Column-major: column 1, then column 2, …</text><rect x="180" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="202.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><text x="202.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="224" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="246.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">21</tspan></text><text x="246.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="268" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="290.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">31</tspan></text><text x="290.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="312" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="334.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">41</tspan></text><text x="334.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="356" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="378.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><text x="378.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="400" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="422.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">32</tspan></text><text x="422.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="444" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="466.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">42</tspan></text><text x="466.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="488" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="510.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><text x="510.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="532" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="554.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">43</tspan></text><text x="554.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="576" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="598.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="598.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">9</text></svg>
+  <figcaption>Lower triangular: non-zero when <code>i ≥ j</code>. n(n+1)/2 = 10 cells. Yellow: row 3 in row-major, column 2 in column-major.</figcaption>
+</figure>
+<p><b>How many non-zero cells?</b> Row 1 has 1, row 2 has 2, …, row n has n.
+Total = 1 + 2 + … + n = <mark><code>n(n+1)/2</code></mark>. Zeros = n² − n(n+1)/2 = <code>n(n−1)/2</code>.
+For n = 4: 10 stored, 6 zeros. For n = 1000: about 500 000 cells saved.</p>
+
+<h3>Deriving the row-major formula</h3>
+<p>Row-major means: store row 1, then row 2, then row 3… Where does <code>M[4][3]</code> go (n = 5)? Abdul Bari's trick: count
+how many elements come <b>before</b> it.</p>
+<ul>
+  <li>Rows 1, 2, 3 come fully before row 4: that is 1 + 2 + 3 = 6 elements.</li>
+  <li>Inside row 4, columns 1 and 2 come before column 3: 2 more elements.</li>
+  <li>So 6 + 2 = 8 elements are before it → it sits at index <b>8</b>.</li>
+</ul>
+<p>In general, for <code>M[i][j]</code>: rows 1 … i−1 hold <code>1 + 2 + … + (i−1) = i(i−1)/2</code> elements, then
+<code>j−1</code> more elements in row i.</p>
+<pre data-lang="shell" class="code">
+Index( M[i][j] ) = i(i-1)/2 + (j-1)        (lower triangular, row-major, i >= j)
+</pre>
+<p>Check: <code>M[4][3]</code> → 4·3/2 + 2 = 6 + 2 = 8 ✓. <code>M[1][1]</code> → 0 + 0 = 0 ✓. <code>M[n][n]</code> → n(n−1)/2 + n − 1 = n(n+1)/2 − 1, the last cell ✓.
+Note it does <b>not</b> depend on n.</p>
+
+<!-- ============================================================ -->
+<h2 id="lower-col">4. Lower triangular matrix: column-major mapping</h2>
+<p>Column-major means: store column 1 (rows 1…n), then column 2 (rows 2…n), then column 3 (rows 3…n)…
+Column 1 has n elements, column 2 has n−1, column 3 has n−2, and so on.</p>
+<p>Where is <code>M[4][3]</code> (n = 5)? Columns 1 and 2 come before: 5 + 4 = 9 elements. Inside column 3, the cells start at
+row 3, so rows 3 comes before row 4: 1 more (that is <code>i − j</code>). Index = 9 + 1 = <b>10</b>.</p>
+<p>In general, columns 1 … j−1 hold <code>n + (n−1) + … + (n−(j−2))</code>. That is <code>(j−1)</code> terms of n minus
+<code>0 + 1 + … + (j−2) = (j−2)(j−1)/2</code>:</p>
+<pre data-lang="shell" class="code">
+Index( M[i][j] ) = [ n(j-1) - (j-2)(j-1)/2 ] + (i-j)     (lower triangular, column-major, i >= j)
+</pre>
+<p>Check: <code>M[4][3]</code>, n = 5 → 5·2 − 1·2/2 + 1 = 10 − 1 + 1 = 10 ✓. <code>M[1][1]</code> → 0 − 0 + 0 = 0 ✓.
+This formula <b>does</b> need n (the column lengths depend on n).</p>
+
+<div class="box warn"><span class="box-title">⚠️ Sign bug in the course PDF</span>
+  <p>The "Lower-Triangular-C" PDF writes the index as <code>n*(j-1) + (j-2)*(j-1)/2 + i-j</code> (plus). The correct formula has a
+  <b>minus</b>: <code>n*(j-1) - (j-2)*(j-1)/2 + i-j</code>. With plus, j = 3 gives index 11 instead of 10, and the last cells run past
+  the end of the array. The code below uses the correct version (the course's C++ text file also uses minus).</p>
+</div>
+
+<h3>Let's code: lower triangular in C</h3>
+<p>Now the array must have <code>n(n+1)/2</code> cells, and n is known only at run time, so the struct holds a <b>pointer</b> and
+<code>main</code> uses <code>malloc</code>. This version uses the row-major formula; swap in the column-major formula and the output is the same,
+only the inside order of <code>A</code> changes.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Matrix {
+    int *A;
+    int n;
+};
+
+/* row-major index of M[i][j], i &gt;= j, 1-based */
+int Index(struct Matrix *m, int i, int j) {
+    return i * (i - 1) / 2 + j - 1;
+}
+
+void Set(struct Matrix *m, int i, int j, int x) {
+    if (i &gt;= j)
+        m-&gt;A[Index(m, i, j)] = x;
+}
+
+int Get(struct Matrix m, int i, int j) {
+    if (i &gt;= j)
+        return m.A[Index(&amp;m, i, j)];
+    return 0;
+}
+
+void Display(struct Matrix m) {
+    for (int i = 1; i &lt;= m.n; i++) {
+        for (int j = 1; j &lt;= m.n; j++)
+            printf("%d ", Get(m, i, j));
+        printf("\n");
+    }
+}
+
+int main(void) {
+    struct Matrix m;
+    int x;
+    printf("Enter Dimension: ");
+    scanf("%d", &amp;m.n);
+    m.A = (int *)malloc(m.n * (m.n + 1) / 2 * sizeof(int));
+
+    printf("Enter all elements\n");
+    for (int i = 1; i &lt;= m.n; i++)
+        for (int j = 1; j &lt;= m.n; j++) {
+            scanf("%d", &amp;x);
+            Set(&amp;m, i, j, x);
+        }
+
+    printf("\nStored array: ");
+    for (int k = 0; k &lt; m.n * (m.n + 1) / 2; k++)
+        printf("%d ", m.A[k]);
+    printf("\n\n");
+    Display(m);
+    free(m.A);
+    return 0;
+}
+</pre>
+<pre class="output" data-open data-stdin="4\n1 0 0 0\n2 3 0 0\n4 5 6 0\n7 8 9 10\n">Enter Dimension: <span class="in">4
+</span>Enter all elements
+<span class="in">1 0 0 0
+2 3 0 0
+4 5 6 0
+7 8 9 10
+</span>
+Stored array: 1 2 3 4 5 6 7 8 9 10
+
+1 0 0 0
+2 3 0 0
+4 5 6 0
+7 8 9 10</pre>
+<p>Row-major storage of this matrix is just 1 … 10 in order. Good sanity check: read the triangle row by row and you get the array.</p>
+
+<h3>Let's code: lower triangular in C++ (both mappings)</h3>
+<p>The course's C++ version (<code>LTMatrix</code>) has a set/get pair for each mapping, and <code>Display(bool row)</code> chooses one.
+Here it is filled through both mappings with the same values, and we also print the raw arrays so you can see the different order.</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class LTMatrix {
+private:
+    int n;
+    int *A;
+public:
+    LTMatrix(int n) { this-&gt;n = n; A = new int[n * (n + 1) / 2]; }
+    ~LTMatrix() { delete[] A; }
+    int rowIndex(int i, int j) { return i * (i - 1) / 2 + j - 1; }
+    int colIndex(int i, int j) { return n * (j - 1) - (j - 2) * (j - 1) / 2 + (i - j); }
+    void setRowMajor(int i, int j, int x) { if (i &gt;= j) A[rowIndex(i, j)] = x; }
+    void setColMajor(int i, int j, int x) { if (i &gt;= j) A[colIndex(i, j)] = x; }
+    int getRowMajor(int i, int j) { return i &gt;= j ? A[rowIndex(i, j)] : 0; }
+    int getColMajor(int i, int j) { return i &gt;= j ? A[colIndex(i, j)] : 0; }
+    void Display(bool row = true);
+    void Raw();
+};
+
+void LTMatrix::Display(bool row) {
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 1; j &lt;= n; j++)
+            cout &lt;&lt; (row ? getRowMajor(i, j) : getColMajor(i, j)) &lt;&lt; " ";
+        cout &lt;&lt; endl;
+    }
+}
+
+void LTMatrix::Raw() {
+    for (int k = 0; k &lt; n * (n + 1) / 2; k++)
+        cout &lt;&lt; A[k] &lt;&lt; " ";
+    cout &lt;&lt; endl;
+}
+
+int main() {
+    int n = 4, v = 1;
+    LTMatrix rm(n), cm(n);
+    for (int i = 1; i &lt;= n; i++)
+        for (int j = 1; j &lt;= i; j++) {
+            rm.setRowMajor(i, j, v);
+            cm.setColMajor(i, j, v);
+            v++;
+        }
+    cout &lt;&lt; "Row-major array:    "; rm.Raw();
+    cout &lt;&lt; "Column-major array: "; cm.Raw();
+    cout &lt;&lt; "Matrix (from column-major):" &lt;&lt; endl;
+    cm.Display(false);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Row-major array:    1 2 3 4 5 6 7 8 9 10 
+Column-major array: 1 2 4 7 3 5 8 6 9 10 
+Matrix (from column-major):
+1 0 0 0 
+2 3 0 0 
+4 5 6 0 
+7 8 9 10</pre>
+<p>Same matrix, two different arrays: column-major stores column 1 (1, 2, 4, 7) first, then column 2 (3, 5, 8), and so on.</p>
+
+<!-- ============================================================ -->
+<h2 id="upper">5. Upper triangular matrix (row-major and column-major)</h2>
+<p><b>Upper triangular</b>: every cell <b>below</b> the diagonal is zero: <code>M[i][j] = 0</code> when <code>i &gt; j</code>.
+Non-zero cells: <code>i ≤ j</code>. Size again <code>n(n+1)/2</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 270" role="img" aria-label="Upper triangular matrix with row-major and column-major arrays"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">Upper triangular (4 × 4)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">12</tspan></text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">13</tspan></text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">14</tspan></text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">23</tspan></text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">24</tspan></text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">34</tspan></text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="180" y="52" class="svg-ink" font-size="13" font-weight="700">Row-major</text><rect x="180" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="202.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><text x="202.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="224" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="246.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">12</tspan></text><text x="246.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="268" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="290.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">13</tspan></text><text x="290.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="312" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="334.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">14</tspan></text><text x="334.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="356" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="378.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><text x="378.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="400" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="422.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">23</tspan></text><text x="422.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="444" y="60" width="44" height="30" rx="3" class="svg-mark"/><text x="466.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">24</tspan></text><text x="466.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="488" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="510.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><text x="510.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="532" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="554.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">34</tspan></text><text x="554.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="576" y="60" width="44" height="30" rx="3" class="svg-box"/><text x="598.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="598.0" y="105" text-anchor="middle" class="svg-muted mono" font-size="11">9</text><text x="180" y="162" class="svg-ink" font-size="13" font-weight="700">Column-major</text><rect x="180" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="202.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><text x="202.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="224" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="246.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">12</tspan></text><text x="246.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="268" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="290.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><text x="290.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="312" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="334.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">13</tspan></text><text x="334.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="356" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="378.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">23</tspan></text><text x="378.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="400" y="170" width="44" height="30" rx="3" class="svg-mark"/><text x="422.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><text x="422.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="444" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="466.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">14</tspan></text><text x="466.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="488" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="510.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">24</tspan></text><text x="510.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="532" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="554.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">34</tspan></text><text x="554.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="576" y="170" width="44" height="30" rx="3" class="svg-box"/><text x="598.0" y="190.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="598.0" y="215" text-anchor="middle" class="svg-muted mono" font-size="11">9</text></svg>
+  <figcaption>Upper triangular is the mirror picture: non-zero when <code>i ≤ j</code>. Row-major of upper looks like column-major of lower, and the other way round.</figcaption>
+</figure>
+<h3>Row-major</h3>
+<p>Row 1 has n elements (columns 1…n), row 2 has n−1 (columns 2…n), and so on. This is the same shape as column-major of a lower
+triangular matrix, with i and j swapped. For <code>M[i][j]</code>: rows 1…i−1 hold
+<code>n + (n−1) + … + (n−(i−2)) = n(i−1) − (i−2)(i−1)/2</code>, then <code>j − i</code> more in row i (row i starts at column i).</p>
+<pre data-lang="shell" class="code">
+Index( M[i][j] ) = [ n(i-1) - (i-2)(i-1)/2 ] + (j-i)     (upper triangular, row-major, i <= j)
+</pre>
+<p>Example, n = 5, <code>M[2][4]</code>: 5·1 − 0 + 2 = 7. Check by counting: row 1 has 5 elements (0…4), row 2 starts at index 5 with
+<code>M[2][2]</code>, so <code>M[2][4]</code> is at 7 ✓.</p>
+
+<h3>Column-major</h3>
+<p>Column 1 has 1 element, column 2 has 2, …, column j has j. Columns 1…j−1 hold <code>j(j−1)/2</code>, then <code>i − 1</code> more inside column j:</p>
+<pre data-lang="shell" class="code">
+Index( M[i][j] ) = j(j-1)/2 + (i-1)                       (upper triangular, column-major, i <= j)
+</pre>
+<p>Example: <code>M[2][4]</code> → 4·3/2 + 1 = 7. (Same number as before only by chance.) <code>M[3][4]</code> → 6 + 2 = 8.</p>
+
+<div class="box tip"><span class="box-title">💡 Memory trick</span>
+  <p>There are only two shapes of formula. <b>"Growing" rows/columns</b> (1, 2, 3, …): <code>k(k−1)/2 + offset</code>.
+  <b>"Shrinking"</b> (n, n−1, n−2, …): <code>n(k−1) − (k−2)(k−1)/2 + offset</code>.
+  Lower-row-major and upper-column-major grow. Lower-column-major and upper-row-major shrink.
+  The transpose of a lower triangular matrix is upper triangular, which is why the formulas just swap i and j.</p>
+</div>
+
+<p>A program that prints the index of every non-zero cell of a 4 × 4 upper triangular matrix with both formulas:</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+
+int n = 4;
+
+int upperRow(int i, int j) { return n * (i - 1) - (i - 2) * (i - 1) / 2 + (j - i); }
+int upperCol(int i, int j) { return j * (j - 1) / 2 + (i - 1); }
+
+int main(void) {
+    printf("Row-major indices:\n");
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 1; j &lt;= n; j++)
+            if (i &lt;= j) printf("%3d", upperRow(i, j));
+            else        printf("  .");
+        printf("\n");
+    }
+    printf("Column-major indices:\n");
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 1; j &lt;= n; j++)
+            if (i &lt;= j) printf("%3d", upperCol(i, j));
+            else        printf("  .");
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Row-major indices:
+  0  1  2  3
+  .  4  5  6
+  .  .  7  8
+  .  .  .  9
+Column-major indices:
+  0  1  3  6
+  .  2  4  7
+  .  .  5  8
+  .  .  .  9</pre>
+<p>Read the first table row by row (0, 1, 2, 3, 4, …) and the second column by column (0, 1, 2, 3, …): each counts up with no gaps. That is the test
+for any index formula: <mark>all indices 0 … size−1 appear exactly once</mark>.</p>
+
+<!-- ============================================================ -->
+<h2 id="symmetric">6. Symmetric matrix</h2>
+<p>A matrix is <b>symmetric</b> if <code>M[i][j] = M[j][i]</code> for all i, j. It is equal to its own transpose. It can be full of
+non-zeros, but half of it is a copy of the other half.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 560 180" role="img" aria-label="Symmetric matrix storing only the lower triangle"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">Symmetric (4 × 4)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-mark"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-mark"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-mark"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-mark"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-mark"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-mark"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">5</text><text x="180" y="67" class="svg-ink" font-size="13" font-weight="700">store lower triangle only (row-major)</text><rect x="180" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="195.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="195.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="210" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="225.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="225.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="240" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="255.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><text x="255.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="270" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="285.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="285.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="300" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="315.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><text x="315.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="330" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="345.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><text x="345.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="360" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="375.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="375.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="390" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="405.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><text x="405.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="420" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="435.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><text x="435.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="450" y="75" width="30" height="30" rx="3" class="svg-box"/><text x="465.0" y="95.0" text-anchor="middle" class="svg-ink mono" font-size="13">5</text><text x="465.0" y="120" text-anchor="middle" class="svg-muted mono" font-size="11">9</text><text x="180" y="160" class="svg-muted mono" font-size="12">if i &lt; j: swap(i, j), then use the lower formula</text></svg>
+  <figcaption>Symmetric: <code>M[i][j] = M[j][i]</code>. The yellow upper half is a copy of the blue lower half, so store only one triangle.</figcaption>
+</figure>
+<p>So store only the <b>lower triangle</b> (or only the upper) in a 1-D array of <code>n(n+1)/2</code>. For any request
+<code>M[i][j]</code> with <code>i &lt; j</code>, swap i and j first, then use the lower triangular formula.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Sym { int *A; int n; };
+
+int Index(int i, int j) {          /* lower triangle, row-major */
+    if (i &lt; j) { int t = i; i = j; j = t; }   /* use M[j][i] instead */
+    return i * (i - 1) / 2 + j - 1;
+}
+
+void Set(struct Sym *s, int i, int j, int x) { s-&gt;A[Index(i, j)] = x; }
+int  Get(struct Sym *s, int i, int j)        { return s-&gt;A[Index(i, j)]; }
+
+int main(void) {
+    struct Sym s;
+    s.n = 4;
+    s.A = malloc(s.n * (s.n + 1) / 2 * sizeof(int));
+    for (int i = 1; i &lt;= s.n; i++)
+        for (int j = 1; j &lt;= i; j++)
+            Set(&amp;s, i, j, j + 1);        /* M[i][j] = j+1 for i &gt;= j */
+    Set(&amp;s, 1, 4, 9);                    /* also changes M[4][1] */
+    for (int i = 1; i &lt;= s.n; i++) {
+        for (int j = 1; j &lt;= s.n; j++)
+            printf("%d ", Get(&amp;s, i, j));
+        printf("\n");
+    }
+    free(s.A);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>2 2 2 9 
+2 3 3 3 
+2 3 4 4 
+9 3 4 5</pre>
+<p>Setting <code>M[1][4] = 9</code> wrote into the single shared cell, so <code>M[4][1]</code> became 9 too. That is the point: one
+copy, so the two halves can never disagree.</p>
+
+<!-- ============================================================ -->
+<h2 id="tridiagonal">7. Tri-diagonal and tri-band matrices</h2>
+<p>A <b>tri-diagonal</b> matrix has non-zeros only on the main diagonal and the two diagonals next to it:</p>
+<ul>
+  <li>main diagonal: <code>i − j = 0</code> (n elements)</li>
+  <li>lower diagonal (just below): <code>i − j = 1</code> (n−1 elements)</li>
+  <li>upper diagonal (just above): <code>i − j = −1</code> (n−1 elements)</li>
+</ul>
+<p>So the condition is <mark><code>|i − j| ≤ 1</code></mark>, and the count is <code>(n−1) + n + (n−1) = 3n − 2</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 260" role="img" aria-label="Tri-diagonal matrix stored diagonal by diagonal"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">Tri-diagonal (5 × 5)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-mark"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">12</tspan></text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="30" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="50.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-mark"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">21</tspan></text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-mark"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">23</tspan></text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="140" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-mark"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">32</tspan></text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-mark"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">34</tspan></text><rect x="140" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-mark"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">43</tspan></text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><rect x="140" y="120" width="30" height="30" rx="3" class="svg-mark"/><text x="155.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">45</tspan></text><rect x="20" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="35.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="50" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="80" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">0</text><rect x="110" y="150" width="30" height="30" rx="3" class="svg-mark"/><text x="125.0" y="170.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">54</tspan></text><rect x="140" y="150" width="30" height="30" rx="3" class="svg-box"/><text x="155.0" y="170.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">55</tspan></text><text x="200" y="102" class="svg-ink" font-size="13" font-weight="700">A[3n-2]: lower diag | main diag | upper diag</text><rect x="200" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="216.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">21</tspan></text><text x="216.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="232" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="248.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">32</tspan></text><text x="248.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="264" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="280.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">43</tspan></text><text x="280.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="296" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="312.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">54</tspan></text><text x="312.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="328" y="110" width="32" height="30" rx="3" class="svg-box"/><text x="344.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">11</tspan></text><text x="344.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="360" y="110" width="32" height="30" rx="3" class="svg-box"/><text x="376.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">22</tspan></text><text x="376.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="392" y="110" width="32" height="30" rx="3" class="svg-box"/><text x="408.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">33</tspan></text><text x="408.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="424" y="110" width="32" height="30" rx="3" class="svg-box"/><text x="440.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">44</tspan></text><text x="440.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="456" y="110" width="32" height="30" rx="3" class="svg-box"/><text x="472.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">55</tspan></text><text x="472.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><rect x="488" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="504.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">12</tspan></text><text x="504.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">9</text><rect x="520" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="536.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">23</tspan></text><text x="536.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">10</text><rect x="552" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="568.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">34</tspan></text><text x="568.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">11</text><rect x="584" y="110" width="32" height="30" rx="3" class="svg-mark"/><text x="600.0" y="130.0" text-anchor="middle" class="svg-ink mono" font-size="13">a<tspan font-size="9">45</tspan></text><text x="600.0" y="155" text-anchor="middle" class="svg-muted mono" font-size="11">12</text><text x="200" y="200" class="svg-muted mono" font-size="12">i-j = 1 → A[i-2]   i = j → A[n+i-2]   i-j = -1 → A[2n+i-2]</text></svg>
+  <figcaption>Only three diagonals are non-zero: <code>|i - j| ≤ 1</code>. Store them diagonal by diagonal: 4 + 5 + 4 = 3n − 2 cells.</figcaption>
+</figure>
+<p>Row-major or column-major would give a messy formula here, so the course stores it <b>diagonal by diagonal</b>: first the lower
+diagonal, then the main, then the upper. Inside each diagonal, the element's position is given by its row i:</p>
+<table>
+  <tr><th>Case</th><th>Which diagonal</th><th>Index in A (0-based)</th></tr>
+  <tr><td><code>i − j == 1</code></td><td>lower (starts at row 2)</td><td><code>i − 2</code></td></tr>
+  <tr><td><code>i − j == 0</code></td><td>main (after n−1 lower cells)</td><td><code>(n − 1) + (i − 1) = n + i − 2</code></td></tr>
+  <tr><td><code>i − j == −1</code></td><td>upper (after 2n−1 cells)</td><td><code>(2n − 1) + (i − 1) = 2n + i − 2</code></td></tr>
+  <tr><td>otherwise</td><td>zero, not stored</td><td>—</td></tr>
+</table>
+<p>Example, n = 5: <code>M[3][4]</code> is upper (i − j = −1) → 2·5 + 3 − 2 = 11. <code>M[4][3]</code> is lower → 4 − 2 = 2.
+<code>M[5][5]</code> is main → 5 + 5 − 2 = 8.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+
+#define N 5
+int A[3 * N - 2];
+
+int Index(int i, int j) {
+    if (i - j == 1)  return i - 2;            /* lower diagonal */
+    if (i - j == 0)  return N + i - 2;        /* main diagonal  */
+    if (i - j == -1) return 2 * N + i - 2;    /* upper diagonal */
+    return -1;                                /* not stored     */
+}
+
+void Set(int i, int j, int x) { int k = Index(i, j); if (k &gt;= 0) A[k] = x; }
+int  Get(int i, int j)        { int k = Index(i, j); return k &gt;= 0 ? A[k] : 0; }
+
+int main(void) {
+    for (int i = 1; i &lt;= N; i++)
+        for (int j = 1; j &lt;= N; j++)
+            Set(i, j, 10 * i + j);            /* off-band values are ignored */
+    for (int i = 1; i &lt;= N; i++) {
+        for (int j = 1; j &lt;= N; j++)
+            printf("%3d", Get(i, j));
+        printf("\n");
+    }
+    printf("A: ");
+    for (int k = 0; k &lt; 3 * N - 2; k++) printf("%d ", A[k]);
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open> 11 12  0  0  0
+ 21 22 23  0  0
+  0 32 33 34  0
+  0  0 43 44 45
+  0  0  0 54 55
+A: 21 32 43 54 11 22 33 44 55 12 23 34 45</pre>
+<p>Value <code>10·i + j</code> lets you read the position off the number: 21 is <code>M[2][1]</code>, and so on. The array shows lower (21 32 43 54),
+main (11 22 33 44 55), upper (12 23 34 45).</p>
+
+<h3>Tri-band and general band matrices</h3>
+<p>A <b>band matrix</b> keeps non-zeros only near the diagonal: <code>|i − j| ≤ k</code> for some small k. Tri-diagonal is the case
+k = 1. The course's <b>tri-band</b> matrix is the next step: more diagonals on each side of the main one (for k = 2 there are 5 diagonals). The
+storage idea is the same: store diagonal by diagonal, from the lowest to the highest. Diagonal number <code>d = j − i</code>
+(from −k to k) has <code>n − |d|</code> elements. So:</p>
+<ul>
+  <li>Size: <code>n + 2·[(n−1) + (n−2) + … + (n−k)] = (2k+1)n − k(k+1)</code>. For k = 1: 3n − 2 ✓.</li>
+  <li>Index: (all cells of diagonals below d) + (position inside diagonal d). Position inside diagonal d is <code>min(i, j) − 1</code>.</li>
+</ul>
+<p>Band matrices appear in physics and engineering: solving heat flow or springs-in-a-row gives tri-diagonal systems, and there is a
+fast O(n) solver for them (the Thomas algorithm).</p>
+
+<!-- ============================================================ -->
+<h2 id="toeplitz">8. Toeplitz matrix</h2>
+<p>In a <b>Toeplitz</b> matrix every diagonal (top-left to bottom-right) has one repeated value:
+<mark><code>M[i][j] = M[i−1][j−1]</code></mark>. Nothing needs to be zero, but most values repeat.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Toeplitz matrix with first row and first column stored"><text x="20" y="22" class="svg-ink" font-size="13" font-weight="700">Toeplitz (5 × 5)</text><rect x="20" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="35.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><rect x="50" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="65.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><rect x="80" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="95.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><rect x="110" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="125.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">5</text><rect x="140" y="30" width="30" height="30" rx="3" class="svg-box"/><text x="155.0" y="50.0" text-anchor="middle" class="svg-ink mono" font-size="13">6</text><rect x="20" y="60" width="30" height="30" rx="3" class="svg-mark"/><text x="35.0" y="80.0" text-anchor="middle" class="svg-ink mono" font-size="13">7</text><rect x="50" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">2</text><rect x="80" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">3</text><rect x="110" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">4</text><rect x="140" y="60" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="80.0" text-anchor="middle" class="svg-muted mono" font-size="13">5</text><rect x="20" y="90" width="30" height="30" rx="3" class="svg-mark"/><text x="35.0" y="110.0" text-anchor="middle" class="svg-ink mono" font-size="13">8</text><rect x="50" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">7</text><rect x="80" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">2</text><rect x="110" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">3</text><rect x="140" y="90" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="110.0" text-anchor="middle" class="svg-muted mono" font-size="13">4</text><rect x="20" y="120" width="30" height="30" rx="3" class="svg-mark"/><text x="35.0" y="140.0" text-anchor="middle" class="svg-ink mono" font-size="13">9</text><rect x="50" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">8</text><rect x="80" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">7</text><rect x="110" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">2</text><rect x="140" y="120" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="140.0" text-anchor="middle" class="svg-muted mono" font-size="13">3</text><rect x="20" y="150" width="30" height="30" rx="3" class="svg-mark"/><text x="35.0" y="170.0" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="50" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="65.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">9</text><rect x="80" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="95.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">8</text><rect x="110" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="125.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">7</text><rect x="140" y="150" width="30" height="30" rx="3" class="svg-line"/><text x="155.0" y="170.0" text-anchor="middle" class="svg-muted mono" font-size="13">2</text><text x="210" y="92" class="svg-ink" font-size="13" font-weight="700">A[2n-1]: first row, then first column (below row 1)</text><rect x="210" y="100" width="30" height="30" rx="3" class="svg-box"/><text x="225.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><text x="225.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">0</text><rect x="240" y="100" width="30" height="30" rx="3" class="svg-box"/><text x="255.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><text x="255.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">1</text><rect x="270" y="100" width="30" height="30" rx="3" class="svg-box"/><text x="285.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">4</text><text x="285.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">2</text><rect x="300" y="100" width="30" height="30" rx="3" class="svg-box"/><text x="315.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">5</text><text x="315.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">3</text><rect x="330" y="100" width="30" height="30" rx="3" class="svg-box"/><text x="345.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">6</text><text x="345.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">4</text><rect x="360" y="100" width="30" height="30" rx="3" class="svg-mark"/><text x="375.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">7</text><text x="375.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">5</text><rect x="390" y="100" width="30" height="30" rx="3" class="svg-mark"/><text x="405.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">8</text><text x="405.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">6</text><rect x="420" y="100" width="30" height="30" rx="3" class="svg-mark"/><text x="435.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">9</text><text x="435.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">7</text><rect x="450" y="100" width="30" height="30" rx="3" class="svg-mark"/><text x="465.0" y="120.0" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><text x="465.0" y="145" text-anchor="middle" class="svg-muted mono" font-size="11">8</text><text x="210" y="185" class="svg-muted mono" font-size="12">i ≤ j → A[j-i]      i &gt; j → A[n+i-j-1]</text></svg>
+  <figcaption>Every diagonal holds one repeated value: <code>M[i][j] = M[i-1][j-1]</code>. So the first row (blue) and first column (yellow) decide everything.</figcaption>
+</figure>
+<p>If you know the <b>first row</b> (n values) and the <b>first column</b> (n values, but <code>M[1][1]</code> is shared), you know
+the whole matrix. So store <code>2n − 1</code> elements: row 1 first, then column 1 from row 2 down.</p>
+<table>
+  <tr><th>Case</th><th>Same value as</th><th>Index in A</th></tr>
+  <tr><td><code>i ≤ j</code> (on or above diagonal)</td><td><code>M[1][j−i+1]</code> in row 1</td><td><code>j − i</code></td></tr>
+  <tr><td><code>i &gt; j</code> (below diagonal)</td><td><code>M[i−j+1][1]</code> in column 1</td><td><code>n + (i − j) − 1</code></td></tr>
+</table>
+<p>Example from the picture (n = 5): <code>M[2][4]</code> → i ≤ j → A[2] = 4 ✓. <code>M[5][2]</code> → i &gt; j → A[5 + 3 − 1] = A[7] = 9 ✓.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+
+#define N 5
+int A[2 * N - 1] = {2, 3, 4, 5, 6,     /* first row          */
+                    7, 8, 9, 10};      /* first column, i&gt;=2 */
+
+int Get(int i, int j) {
+    if (i &lt;= j) return A[j - i];
+    return A[N + i - j - 1];
+}
+
+int main(void) {
+    for (int i = 1; i &lt;= N; i++) {
+        for (int j = 1; j &lt;= N; j++)
+            printf("%3d", Get(i, j));
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>  2  3  4  5  6
+  7  2  3  4  5
+  8  7  2  3  4
+  9  8  7  2  3
+ 10  9  8  7  2</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Checking whether a given 2-D matrix <i>is</i> Toeplitz is a classic easy interview problem (LeetCode 766): compare each
+  <code>M[i][j]</code> with <code>M[i−1][j−1]</code> for i, j ≥ 2. One pass, <span class="cx good">O(mn)</span> time,
+  <span class="cx good">O(1)</span> space. Toeplitz matrices also show up in signal processing: convolution is multiplication by a Toeplitz matrix.</p>
+</div>
+
+<h2 id="formulas">9. All formulas in one table + visualiser</h2>
+<table>
+  <tr><th>Matrix</th><th>Non-zero when</th><th>Size</th><th>Index of M[i][j] (0-based)</th></tr>
+  <tr><td>Diagonal</td><td><code>i = j</code></td><td>n</td><td><code>i − 1</code></td></tr>
+  <tr><td>Lower, row-major</td><td><code>i ≥ j</code></td><td>n(n+1)/2</td><td><code>i(i−1)/2 + j − 1</code></td></tr>
+  <tr><td>Lower, column-major</td><td><code>i ≥ j</code></td><td>n(n+1)/2</td><td><code>n(j−1) − (j−2)(j−1)/2 + i − j</code></td></tr>
+  <tr><td>Upper, row-major</td><td><code>i ≤ j</code></td><td>n(n+1)/2</td><td><code>n(i−1) − (i−2)(i−1)/2 + j − i</code></td></tr>
+  <tr><td>Upper, column-major</td><td><code>i ≤ j</code></td><td>n(n+1)/2</td><td><code>j(j−1)/2 + i − 1</code></td></tr>
+  <tr><td>Symmetric</td><td>all (half stored)</td><td>n(n+1)/2</td><td>swap so i ≥ j, then lower formula</td></tr>
+  <tr><td>Tri-diagonal</td><td><code>|i − j| ≤ 1</code></td><td>3n − 2</td><td><code>i−2</code> / <code>n+i−2</code> / <code>2n+i−2</code></td></tr>
+  <tr><td>Toeplitz</td><td>all (repeats)</td><td>2n − 1</td><td><code>j − i</code> if i ≤ j, else <code>n + i − j − 1</code></td></tr>
+</table>
+
+<div class="viz" id="viz-map">
+  <p class="viz-title">where does M[i][j] go?</p>
+  <div class="viz-controls">
+    <select id="vm-type" aria-label="Matrix type">
+      <option value="diag">Diagonal</option>
+      <option value="ltr" selected>Lower triangular · row-major</option>
+      <option value="ltc">Lower triangular · column-major</option>
+      <option value="utr">Upper triangular · row-major</option>
+      <option value="utc">Upper triangular · column-major</option>
+      <option value="sym">Symmetric (lower stored)</option>
+      <option value="tri">Tri-diagonal</option>
+      <option value="toe">Toeplitz</option>
+    </select>
+    <label>n <input id="vm-n" type="number" min="2" max="8" value="5" style="width:4em"></label>
+    <label>i <input id="vm-i" type="number" min="1" max="8" value="4" style="width:4em"></label>
+    <label>j <input id="vm-j" type="number" min="1" max="8" value="3" style="width:4em"></label>
+    <button id="vm-go">Map it</button>
+    <button id="vm-all">Fill order ▶</button>
+  </div>
+  <div class="viz-stage" id="vm-grid"></div>
+  <div class="viz-stage" id="vm-arr"></div>
+  <div class="viz-log" id="vm-log"></div>
+</div>
+<p>Each stored cell of the matrix shows its index in the 1-D array; zeros (or copies) are dimmed. Click any cell of the grid to pick it.
+<b>Fill order</b> walks through the array 0, 1, 2, … and lights up the matrix cell stored there, so you can see row-major vs column-major order.</p>
+
+<!-- ============================================================ -->
+<h2 id="menu">10. Menu-driven program for matrices</h2>
+<p>A real program should let the user choose what to do: create the matrix, get one element, set one element, display, exit.
+The course builds a <b>menu</b> with a <code>do … while</code> loop and a <code>switch</code>. First version: everything inside
+<code>main</code> (here for a lower triangular matrix, row-major).</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    int *A = NULL, n = 0, ch, i, j, x;
+    do {
+        printf("Menu\n1. Create\n2. Get\n3. Set\n4. Display\n5. Exit\n");
+        printf("Enter choice: ");
+        if (scanf("%d", &amp;ch) != 1) break;
+        switch (ch) {
+        case 1:
+            printf("Enter dimension: ");
+            scanf("%d", &amp;n);
+            free(A);
+            A = malloc(n * (n + 1) / 2 * sizeof(int));
+            printf("Enter all elements\n");
+            for (i = 1; i &lt;= n; i++)
+                for (j = 1; j &lt;= n; j++) {
+                    scanf("%d", &amp;x);
+                    if (i &gt;= j) A[i * (i - 1) / 2 + j - 1] = x;
+                }
+            break;
+        case 2:
+            printf("Enter row and column: ");
+            scanf("%d %d", &amp;i, &amp;j);
+            printf("M[%d][%d] = %d\n", i, j, i &gt;= j ? A[i * (i - 1) / 2 + j - 1] : 0);
+            break;
+        case 3:
+            printf("Enter row, column, value: ");
+            scanf("%d %d %d", &amp;i, &amp;j, &amp;x);
+            if (i &gt;= j) A[i * (i - 1) / 2 + j - 1] = x;
+            break;
+        case 4:
+            for (i = 1; i &lt;= n; i++) {
+                for (j = 1; j &lt;= n; j++)
+                    printf("%d ", i &gt;= j ? A[i * (i - 1) / 2 + j - 1] : 0);
+                printf("\n");
+            }
+            break;
+        }
+    } while (ch != 5);
+    free(A);
+    return 0;
+}
+</pre>
+<pre class="output" data-stdin="1\n3\n1 0 0\n2 3 0\n4 5 6\n2\n3 2\n3\n1 1 9\n4\n5\n">Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">1
+</span>Enter dimension: <span class="in">3
+</span>Enter all elements
+<span class="in">1 0 0
+2 3 0
+4 5 6
+</span>Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">2
+</span>Enter row and column: <span class="in">3 2
+</span>M[3][2] = 5
+Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">3
+</span>Enter row, column, value: <span class="in">1 1 9
+</span>Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">4
+</span>9 0 0
+2 3 0
+4 5 6
+Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">5</span></pre>
+<p>It works, but the formula <code>i*(i-1)/2 + j-1</code> is copied four times, and <code>main</code> is long. Change the matrix type
+and you must edit every copy.</p>
+
+<h2 id="menu-functions">11. Menu-driven program using functions</h2>
+<p>Second version: each menu item calls a function. The index formula lives in <b>one</b> function, <code>Index</code>. To switch to
+column-major, or to upper triangular, you change only <code>Index</code> (and the condition in <code>Stored</code>).
+<code>main</code> is now just the menu. Same input, same output as above.</p>
+<pre class="code" data-file="main.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Matrix { int *A; int n; };
+
+int Stored(int i, int j) { return i &gt;= j; }                 /* lower triangular */
+int Index(int i, int j)  { return i * (i - 1) / 2 + j - 1; } /* row-major        */
+
+void Create(struct Matrix *m) {
+    int x;
+    printf("Enter dimension: ");
+    scanf("%d", &amp;m-&gt;n);
+    free(m-&gt;A);
+    m-&gt;A = malloc(m-&gt;n * (m-&gt;n + 1) / 2 * sizeof(int));
+    printf("Enter all elements\n");
+    for (int i = 1; i &lt;= m-&gt;n; i++)
+        for (int j = 1; j &lt;= m-&gt;n; j++) {
+            scanf("%d", &amp;x);
+            if (Stored(i, j)) m-&gt;A[Index(i, j)] = x;
+        }
+}
+
+int Get(struct Matrix *m, int i, int j) { return Stored(i, j) ? m-&gt;A[Index(i, j)] : 0; }
+
+void Set(struct Matrix *m, int i, int j, int x) { if (Stored(i, j)) m-&gt;A[Index(i, j)] = x; }
+
+void Display(struct Matrix *m) {
+    for (int i = 1; i &lt;= m-&gt;n; i++) {
+        for (int j = 1; j &lt;= m-&gt;n; j++)
+            printf("%d ", Get(m, i, j));
+        printf("\n");
+    }
+}
+
+int main(void) {
+    struct Matrix m = {NULL, 0};
+    int ch, i, j, x;
+    do {
+        printf("Menu\n1. Create\n2. Get\n3. Set\n4. Display\n5. Exit\n");
+        printf("Enter choice: ");
+        if (scanf("%d", &amp;ch) != 1) break;
+        switch (ch) {
+        case 1: Create(&amp;m); break;
+        case 2: printf("Enter row and column: ");
+                scanf("%d %d", &amp;i, &amp;j);
+                printf("M[%d][%d] = %d\n", i, j, Get(&amp;m, i, j));
+                break;
+        case 3: printf("Enter row, column, value: ");
+                scanf("%d %d %d", &amp;i, &amp;j, &amp;x);
+                Set(&amp;m, i, j, x);
+                break;
+        case 4: Display(&amp;m); break;
+        }
+    } while (ch != 5);
+    free(m.A);
+    return 0;
+}
+</pre>
+<pre class="output" data-stdin="1\n3\n1 0 0\n2 3 0\n4 5 6\n2\n3 2\n3\n1 1 9\n4\n5\n">Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">1
+</span>Enter dimension: <span class="in">3
+</span>Enter all elements
+<span class="in">1 0 0
+2 3 0
+4 5 6
+</span>Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">2
+</span>Enter row and column: <span class="in">3 2
+</span>M[3][2] = 5
+Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">3
+</span>Enter row, column, value: <span class="in">1 1 9
+</span>Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">4
+</span>9 0 0
+2 3 0
+4 5 6
+Menu
+1. Create
+2. Get
+3. Set
+4. Display
+5. Exit
+Enter choice: <span class="in">5</span></pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistakes in menu programs</span>
+  <ul>
+    <li>Choosing Get/Display before Create: <code>A</code> is still <code>NULL</code> → crash. Guard with <code>if (m.A == NULL)</code>.</li>
+    <li>Forgetting <code>break</code> in a <code>case</code>: control falls into the next case.</li>
+    <li>If the user types a letter, <code>scanf("%d")</code> fails and the loop spins forever. Check its return value (done above).</li>
+    <li>No range check: <code>Set(9, 9, x)</code> on a 3 × 3 matrix writes outside the array. Check <code>1 ≤ i, j ≤ n</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="cpp-classes">12. How to write C++ classes for all matrices</h2>
+<p>The course's advice: write <b>one class per matrix type</b>, with the same shape every time:</p>
+<ul>
+  <li>private: <code>int n; int *A;</code></li>
+  <li>constructor: <code>A = new int[size]</code> where size is the count for that type (n, n(n+1)/2, 3n−2, 2n−1…)</li>
+  <li>destructor: <code>delete[] A;</code></li>
+  <li><code>Set(i, j, x)</code>, <code>Get(i, j)</code>, <code>Display()</code>, <code>GetDimension()</code></li>
+</ul>
+<p>Only two things change between classes: the <b>condition</b> (which cells are stored) and the <b>index formula</b>. So, as an
+extra step, you can put everything common in a base class and let each matrix give just those two pieces as <b>virtual</b> functions.</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+#include &lt;iomanip&gt;
+using namespace std;
+
+class SpecialMatrix {
+protected:
+    int n;
+    int *A;
+    virtual bool stored(int i, int j) = 0;   // is M[i][j] kept in A?
+    virtual int index(int i, int j) = 0;     // where in A?
+public:
+    SpecialMatrix(int n, int size) : n(n), A(new int[size]()) {}
+    virtual ~SpecialMatrix() { delete[] A; }
+    SpecialMatrix(const SpecialMatrix &amp;) = delete;
+    SpecialMatrix &amp;operator=(const SpecialMatrix &amp;) = delete;
+    virtual void Set(int i, int j, int x) { if (stored(i, j)) A[index(i, j)] = x; }
+    virtual int Get(int i, int j) { return stored(i, j) ? A[index(i, j)] : 0; }
+    int GetDimension() { return n; }
+    void Display() {
+        for (int i = 1; i &lt;= n; i++) {
+            for (int j = 1; j &lt;= n; j++) cout &lt;&lt; setw(3) &lt;&lt; Get(i, j);
+            cout &lt;&lt; endl;
+        }
+    }
+};
+
+class Diagonal : public SpecialMatrix {
+    bool stored(int i, int j) override { return i == j; }
+    int index(int i, int) override { return i - 1; }
+public:
+    Diagonal(int n) : SpecialMatrix(n, n) {}
+};
+
+class LowerTri : public SpecialMatrix {
+    bool stored(int i, int j) override { return i &gt;= j; }
+    int index(int i, int j) override { return i * (i - 1) / 2 + j - 1; }
+public:
+    LowerTri(int n) : SpecialMatrix(n, n * (n + 1) / 2) {}
+};
+
+class UpperTri : public SpecialMatrix {
+    bool stored(int i, int j) override { return i &lt;= j; }
+    int index(int i, int j) override { return j * (j - 1) / 2 + i - 1; }   // column-major
+public:
+    UpperTri(int n) : SpecialMatrix(n, n * (n + 1) / 2) {}
+};
+
+class Symmetric : public SpecialMatrix {
+    bool stored(int, int) override { return true; }
+    int index(int i, int j) override {
+        if (i &lt; j) swap(i, j);
+        return i * (i - 1) / 2 + j - 1;
+    }
+public:
+    Symmetric(int n) : SpecialMatrix(n, n * (n + 1) / 2) {}
+};
+
+class TriDiagonal : public SpecialMatrix {
+    bool stored(int i, int j) override { return i - j &gt;= -1 &amp;&amp; i - j &lt;= 1; }
+    int index(int i, int j) override {
+        if (i - j == 1) return i - 2;
+        if (i == j) return n + i - 2;
+        return 2 * n + i - 2;
+    }
+public:
+    TriDiagonal(int n) : SpecialMatrix(n, 3 * n - 2) {}
+};
+
+class Toeplitz : public SpecialMatrix {
+    bool stored(int, int) override { return true; }
+    int index(int i, int j) override { return i &lt;= j ? j - i : n + i - j - 1; }
+public:
+    Toeplitz(int n) : SpecialMatrix(n, 2 * n - 1) {}
+};
+
+void fill(SpecialMatrix &amp;m, const char *name) {
+    int n = m.GetDimension();
+    for (int i = 1; i &lt;= n; i++)
+        for (int j = 1; j &lt;= n; j++)
+            m.Set(i, j, 10 * i + j);   // classes keep what they can
+    cout &lt;&lt; name &lt;&lt; endl;
+    m.Display();
+}
+
+int main() {
+    Diagonal d(4);     fill(d, "Diagonal");
+    LowerTri l(4);     fill(l, "Lower triangular");
+    UpperTri u(4);     fill(u, "Upper triangular");
+    TriDiagonal t(4);  fill(t, "Tri-diagonal");
+    Symmetric s(3);    fill(s, "Symmetric (last Set wins for each pair)");
+    Toeplitz z(3);     fill(z, "Toeplitz (last Set wins for each diagonal)");
+    return 0;
+}
+</pre>
+<pre class="output">Diagonal
+ 11  0  0  0
+  0 22  0  0
+  0  0 33  0
+  0  0  0 44
+Lower triangular
+ 11  0  0  0
+ 21 22  0  0
+ 31 32 33  0
+ 41 42 43 44
+Upper triangular
+ 11 12 13 14
+  0 22 23 24
+  0  0 33 34
+  0  0  0 44
+Tri-diagonal
+ 11 12  0  0
+ 21 22 23  0
+  0 32 33 34
+  0  0 43 44
+Symmetric (last Set wins for each pair)
+ 11 21 31
+ 21 22 32
+ 31 32 33
+Toeplitz (last Set wins for each diagonal)
+ 33 23 13
+ 32 33 23
+ 31 32 33</pre>
+<p>One function <code>fill</code> works for every matrix through a base-class reference: that is <b>runtime polymorphism</b>.
+For symmetric and Toeplitz, many (i, j) share one cell, so the last write wins: <code>M[1][2]</code> and <code>M[2][1]</code> both show 21.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><b>STL:</b> in modern C++ you would hold the storage in <code>std::vector&lt;int&gt;</code>, so no destructor and copying is safe.</li>
+    <li><b>Libraries:</b> LAPACK / Eigen have special storage modes: "packed" storage for triangular/symmetric (exactly the n(n+1)/2 layout above, column-major),
+    and "band" storage for band matrices.</li>
+    <li><b>Interview angle:</b> "Store a triangular matrix / Pascal's triangle in a 1-D array and give the index of (i, j)" is a common
+    question. Say the count-what-comes-before method out loud: it shows you can derive, not just remember.</li>
+    <li>With 0-based i, j (common in interviews), lower row-major becomes <code>i(i+1)/2 + j</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Add two lower triangular matrices in compact form</h3>
+  <p>Two 4 × 4 lower triangular matrices are stored row-major in 1-D arrays. Write a C program that adds them <b>without</b> ever
+  building the 2-D matrix, then displays the result as a 4 × 4 matrix. What is the time complexity?</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Both arrays use the same layout, so <code>C[k] = A[k] + B[k]</code> for every k. That is n(n+1)/2 additions:
+  <span class="cx good">O(n²/2)</span>, half the work of normal addition.</p>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+#define N 4
+#define SIZE (N * (N + 1) / 2)
+
+int main(void) {
+    int A[SIZE] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    int B[SIZE] = {10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+    int C[SIZE];
+    for (int k = 0; k &lt; SIZE; k++)
+        C[k] = A[k] + B[k];
+    for (int i = 1; i &lt;= N; i++) {
+        for (int j = 1; j &lt;= N; j++)
+            printf("%3d", i &gt;= j ? C[i * (i - 1) / 2 + j - 1] : 0);
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output"> 11  0  0  0
+ 11 11  0  0
+ 11 11 11  0
+ 11 11 11 11</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Penta-diagonal index formula</h3>
+  <p>A matrix has non-zeros only where <code>|i − j| ≤ 2</code>. Store it diagonal by diagonal (d = j − i from −2 to +2).
+  Give the size and write <code>Index(i, j)</code>. Print the index table for n = 5 to check that 0 … size−1 each appear once.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Diagonal d has <code>n − |d|</code> cells. Size = (n−2) + (n−1) + n + (n−1) + (n−2) = <b>5n − 6</b> (19 for n = 5).
+  Start of diagonal d = sum of sizes of lower diagonals; position inside = <code>min(i, j) − 1</code>.</p>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+
+#define N 5
+#define K 2
+
+int Index(int i, int j) {
+    int d = j - i, start = 0;
+    for (int e = -K; e &lt; d; e++)          /* skip the diagonals before d */
+        start += N - (e &lt; 0 ? -e : e);
+    return start + (i &lt; j ? i : j) - 1;
+}
+
+int main(void) {
+    for (int i = 1; i &lt;= N; i++) {
+        for (int j = 1; j &lt;= N; j++) {
+            int d = j - i;
+            if (d &gt;= -K &amp;&amp; d &lt;= K) printf("%3d", Index(i, j));
+            else                   printf("  .");
+        }
+        printf("\n");
+    }
+    return 0;
+}
+</pre>
+<pre class="output">  7 12 16  .  .
+  3  8 13 17  .
+  0  4  9 14 18
+  .  1  5 10 15
+  .  .  2  6 11</pre>
+  <p>Diagonal d = −2 holds 0–2, d = −1 holds 3–6, main 7–11, d = 1 holds 12–15, d = 2 holds 16–18. All 19 indices appear once ✓.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Upper triangular class with both mappings (C++)</h3>
+  <p>Write a <code>UTMatrix</code> class like the course's <code>LTMatrix</code>: <code>setRowMajor</code>, <code>setColMajor</code>, getters,
+  and a <code>Display(bool row)</code>. Fill one object each way with 1, 2, 3, … in row order and print both raw arrays.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class UTMatrix {
+    int n;
+    int *A;
+    int rowIndex(int i, int j) { return n * (i - 1) - (i - 2) * (i - 1) / 2 + (j - i); }
+    int colIndex(int i, int j) { return j * (j - 1) / 2 + (i - 1); }
+public:
+    UTMatrix(int n) : n(n), A(new int[n * (n + 1) / 2]) {}
+    ~UTMatrix() { delete[] A; }
+    UTMatrix(const UTMatrix &amp;) = delete;
+    void setRowMajor(int i, int j, int x) { if (i &lt;= j) A[rowIndex(i, j)] = x; }
+    void setColMajor(int i, int j, int x) { if (i &lt;= j) A[colIndex(i, j)] = x; }
+    int getRowMajor(int i, int j) { return i &lt;= j ? A[rowIndex(i, j)] : 0; }
+    int getColMajor(int i, int j) { return i &lt;= j ? A[colIndex(i, j)] : 0; }
+    void Display(bool row = true) {
+        for (int i = 1; i &lt;= n; i++) {
+            for (int j = 1; j &lt;= n; j++)
+                cout &lt;&lt; (row ? getRowMajor(i, j) : getColMajor(i, j)) &lt;&lt; " ";
+            cout &lt;&lt; endl;
+        }
+    }
+    void Raw() {
+        for (int k = 0; k &lt; n * (n + 1) / 2; k++) cout &lt;&lt; A[k] &lt;&lt; " ";
+        cout &lt;&lt; endl;
+    }
+};
+
+int main() {
+    UTMatrix r(4), c(4);
+    int v = 1;
+    for (int i = 1; i &lt;= 4; i++)
+        for (int j = i; j &lt;= 4; j++) {
+            r.setRowMajor(i, j, v);
+            c.setColMajor(i, j, v);
+            v++;
+        }
+    cout &lt;&lt; "Row-major:    "; r.Raw();
+    cout &lt;&lt; "Column-major: "; c.Raw();
+    c.Display(false);
+    return 0;
+}
+</pre>
+<pre class="output">Row-major:    1 2 3 4 5 6 7 8 9 10 
+Column-major: 1 2 5 3 6 8 4 7 9 10 
+1 2 3 4 
+0 5 6 7 
+0 0 8 9 
+0 0 0 10</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/toeplitz-matrix/">LeetCode 766 · Toeplitz Matrix</a></td><td class="diff-e">Easy</td><td>Check <code>M[i][j] == M[i-1][j-1]</code> for all i, j ≥ 1</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/matrix-diagonal-sum/">LeetCode 1572 · Matrix Diagonal Sum</a></td><td class="diff-e">Easy</td><td>Main diagonal <code>i == j</code> + anti-diagonal <code>i + j == n-1</code>; subtract the centre once if n is odd</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/pascals-triangle/">LeetCode 118 · Pascal's Triangle</a></td><td class="diff-e">Easy</td><td>A lower-triangular shape; row i has i+1 values</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/transpose-matrix/">LeetCode 867 · Transpose Matrix</a></td><td class="diff-e">Easy</td><td><code>T[j][i] = M[i][j]</code>; a symmetric matrix equals its transpose</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/rotate-image/">LeetCode 48 · Rotate Image</a></td><td class="diff-m">Medium</td><td>Transpose (swap across the diagonal, only i &lt; j), then reverse each row</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/spiral-matrix/">LeetCode 54 · Spiral Matrix</a></td><td class="diff-m">Medium</td><td>Index arithmetic on a 2-D array with four shrinking bounds</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">(Course quiz) In a compact 1-D representation of an n × n lower triangular matrix, the elements of each row are stored one after
+  another, starting from the first row. The index of the (i, j)th element is:</p>
+  <ol class="opts">
+    <li>i + j</li>
+    <li>i + j − 1</li>
+    <li data-correct>(j − 1) + i(i − 1)/2</li>
+    <li>(i − 1) + j(j − 1)/2</li>
+  </ol>
+  <p class="why">Row-major: rows 1…i−1 hold 1 + 2 + … + (i−1) = i(i−1)/2 elements, then j−1 more in row i. Option 4 is the
+  upper triangular column-major formula with i and j swapped.</p>
+</div>
+<div class="quiz">
+  <p class="q">(Course quiz) An n × n array v is defined by v[i, j] = i − j for all 1 ≤ i, j ≤ n. The sum of all elements of v is:</p>
+  <ol class="opts">
+    <li data-correct>0</li>
+    <li>1</li>
+    <li>n² − 3n + 2</li>
+    <li>n²(n+1)/2</li>
+  </ol>
+  <p class="why">v[i][j] = −v[j][i] (the matrix is skew-symmetric), so each pair cancels, and the diagonal is i − i = 0. Total 0.</p>
+</div>
+<div class="quiz">
+  <p class="q">(Course quiz) For a square n × n matrix A: <code>C = 100; for i = 1..n, for j = 1..n { Temp = A[i][j] + C; A[i][j] = A[j][i]; A[j][i] = Temp − C; }</code>
+  then print A. What is printed?</p>
+  <ol class="opts">
+    <li data-correct>The matrix A itself</li>
+    <li>The transpose of A</li>
+    <li>A with 100 added above the diagonal and subtracted below</li>
+    <li>None</li>
+  </ol>
+  <p class="why">The body swaps A[i][j] and A[j][i] (+C then −C cancels). Both loops run over <b>all</b> (i, j), so every pair is swapped
+  twice: once at (i, j), once at (j, i). Two swaps undo each other. To transpose, the inner loop must run only for j &gt; i.</p>
+</div>
+<div class="quiz">
+  <p class="q">How many elements must be stored for a 10 × 10 lower triangular matrix?</p>
+  <ol class="opts">
+    <li>45</li>
+    <li data-correct>55</li>
+    <li>100</li>
+    <li>50</li>
+  </ol>
+  <p class="why">n(n+1)/2 = 10·11/2 = 55. (45 = n(n−1)/2 is the number of zeros.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Lower triangular, column-major, n = 5. At which index is M[4][3] stored?</p>
+  <ol class="opts">
+    <li>8</li>
+    <li>9</li>
+    <li data-correct>10</li>
+    <li>11</li>
+  </ol>
+  <p class="why">n(j−1) − (j−2)(j−1)/2 + (i−j) = 5·2 − 1 + 1 = 10. Columns 1 and 2 hold 5 + 4 = 9 cells, and M[3][3] is index 9, so M[4][3] is 10.
+  (8 is its row-major index.)</p>
+</div>
+<div class="quiz">
+  <p class="q">A tri-diagonal matrix of size 6 × 6 needs an array of size:</p>
+  <ol class="opts">
+    <li>18</li>
+    <li data-correct>16</li>
+    <li>21</li>
+    <li>11</li>
+  </ol>
+  <p class="why">3n − 2 = 16: 5 lower + 6 main + 5 upper.</p>
+</div>
+<div class="quiz">
+  <p class="q">In a Toeplitz matrix stored as first row then first column (2n − 1 cells), where is M[i][j] when i &gt; j?</p>
+  <ol class="opts">
+    <li>A[j − i]</li>
+    <li data-correct>A[n + i − j − 1]</li>
+    <li>A[i − j]</li>
+    <li>A[n + j − i]</li>
+  </ol>
+  <p class="why">Below the diagonal M[i][j] equals M[i−j+1][1]. Column-1 part starts at index n with M[2][1], so M[k][1] is at n + k − 2; with k = i − j + 1 that is n + i − j − 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which formula needs the dimension n?</p>
+  <ol class="opts">
+    <li>Lower triangular, row-major</li>
+    <li>Upper triangular, column-major</li>
+    <li data-correct>Lower triangular, column-major</li>
+    <li>Diagonal</li>
+  </ol>
+  <p class="why">When the earlier rows/columns have sizes n, n−1, n−2…, their sizes depend on n. Growing sizes 1, 2, 3… do not.</p>
+</div>
+
+<!-- ============================================================ -->
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Matrix</th><th>Stored cells</th><th>Index (1-based i, j → 0-based A)</th></tr>
+    <tr><td>Diagonal</td><td>n</td><td><code>i−1</code> (if i = j)</td></tr>
+    <tr><td>Lower · row-major</td><td>n(n+1)/2</td><td><code>i(i−1)/2 + j−1</code></td></tr>
+    <tr><td>Lower · column-major</td><td>n(n+1)/2</td><td><code>n(j−1) − (j−2)(j−1)/2 + i−j</code></td></tr>
+    <tr><td>Upper · row-major</td><td>n(n+1)/2</td><td><code>n(i−1) − (i−2)(i−1)/2 + j−i</code></td></tr>
+    <tr><td>Upper · column-major</td><td>n(n+1)/2</td><td><code>j(j−1)/2 + i−1</code></td></tr>
+    <tr><td>Symmetric</td><td>n(n+1)/2</td><td>if i &lt; j swap, then lower formula</td></tr>
+    <tr><td>Tri-diagonal</td><td>3n − 2</td><td><code>i−2</code> | <code>n+i−2</code> | <code>2n+i−2</code></td></tr>
+    <tr><td>Band |i−j| ≤ k</td><td>(2k+1)n − k(k+1)</td><td>cells of lower diagonals + <code>min(i,j)−1</code></td></tr>
+    <tr><td>Toeplitz</td><td>2n − 1</td><td><code>j−i</code> if i ≤ j, else <code>n+i−j−1</code></td></tr>
+  </table>
+  <table>
+    <tr><th>Operation</th><th>Cost</th></tr>
+    <tr><td>Get / Set one element</td><td><span class="cx good">O(1)</span> (one formula)</td></tr>
+    <tr><td>Display</td><td><span class="cx">O(n²)</span> (must print every cell)</td></tr>
+    <tr><td>Add two matrices of the same type</td><td>O(stored cells): <span class="cx good">O(n)</span> diagonal / tri-diagonal, O(n²/2) triangular</td></tr>
+    <tr><td>Space</td><td>O(stored cells) instead of <span class="cx bad">O(n²)</span></td></tr>
+  </table>
+  <p>Derive any formula by asking: <b>how many stored elements come before M[i][j]?</b> Then test: indices 0 … size−1 must each appear once.</p>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// Matrix mapping visualiser: matrix type + n + (i, j) -> index in the 1-D array
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const grid = $('vm-grid'), arrEl = $('vm-arr'), log = $('vm-log');
+  const T = {
+    diag: { size: (n) => n, st: (i, j) => i === j, idx: (n, i) => i - 1, f: 'i - 1' },
+    ltr: { size: (n) => n * (n + 1) / 2, st: (i, j) => i >= j, idx: (n, i, j) => i * (i - 1) / 2 + j - 1, f: 'i(i-1)/2 + (j-1)' },
+    ltc: { size: (n) => n * (n + 1) / 2, st: (i, j) => i >= j, idx: (n, i, j) => n * (j - 1) - (j - 2) * (j - 1) / 2 + (i - j), f: 'n(j-1) - (j-2)(j-1)/2 + (i-j)' },
+    utr: { size: (n) => n * (n + 1) / 2, st: (i, j) => i <= j, idx: (n, i, j) => n * (i - 1) - (i - 2) * (i - 1) / 2 + (j - i), f: 'n(i-1) - (i-2)(i-1)/2 + (j-i)' },
+    utc: { size: (n) => n * (n + 1) / 2, st: (i, j) => i <= j, idx: (n, i, j) => j * (j - 1) / 2 + i - 1, f: 'j(j-1)/2 + (i-1)' },
+    sym: { size: (n) => n * (n + 1) / 2, st: () => true, own: (i, j) => i >= j,
+           idx: (n, i, j) => { if (i < j) { const t = i; i = j; j = t; } return i * (i - 1) / 2 + j - 1; }, f: 'swap if i<j, then i(i-1)/2 + (j-1)' },
+    tri: { size: (n) => 3 * n - 2, st: (i, j) => Math.abs(i - j) <= 1,
+           idx: (n, i, j) => (i - j === 1 ? i - 2 : i === j ? n + i - 2 : 2 * n + i - 2), f: 'i-j=1: i-2 | i=j: n+i-2 | i-j=-1: 2n+i-2' },
+    toe: { size: (n) => 2 * n - 1, st: () => true, own: (i, j) => i === 1 || j === 1,
+           idx: (n, i, j) => (i <= j ? j - i : n + i - j - 1), f: 'i<=j: j-i | i>j: n+i-j-1' },
+  };
+  let timer = null;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function read() {
+    const n = clamp(parseInt($('vm-n').value, 10) || 5, 2, 8);
+    const i = clamp(parseInt($('vm-i').value, 10) || 1, 1, n);
+    const j = clamp(parseInt($('vm-j').value, 10) || 1, 1, n);
+    $('vm-n').value = n; $('vm-i').value = i; $('vm-j').value = j;
+    return { t: T[$('vm-type').value], n, i, j };
+  }
+  function draw(hiIdx, pick) {
+    const { t, n } = read();
+    grid.style.display = 'grid';
+    grid.style.gridTemplateColumns = `repeat(${n}, 2.6rem)`;
+    grid.style.alignItems = 'center';
+    let g = '';
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= n; j++) {
+      const s = t.st(i, j), k = s ? t.idx(n, i, j) : -1;
+      const own = s && (!t.own || t.own(i, j));
+      let cls = 'cell';
+      if (!s) cls += ' dim';
+      else if (pick && pick[0] === i && pick[1] === j) cls += ' hl';
+      else if (k === hiIdx) cls += ' ok';
+      else if (!own) cls += ' dim';
+      g += `<div class="${cls}" data-i="${i}" data-j="${j}" title="M[${i}][${j}]" style="cursor:pointer">${s ? k : 0}</div>`;
+    }
+    grid.innerHTML = g;
+    let a = '';
+    for (let k = 0; k < t.size(n); k++)
+      a += `<div style="display:flex;flex-direction:column;align-items:center"><div class="cell${k === hiIdx ? ' hl' : ''}">${k}</div></div>`;
+    arrEl.innerHTML = a;
+  }
+  function map() {
+    stop();
+    const { t, n, i, j } = read();
+    if (!t.st(i, j)) {
+      draw(-1, [i, j]);
+      log.textContent = `M[${i}][${j}] is a known zero for this type: not stored, Get returns 0. Array size = ${t.size(n)}.`;
+      return;
+    }
+    const k = t.idx(n, i, j);
+    draw(k, [i, j]);
+    log.textContent = `M[${i}][${j}] → index = ${t.f} = ${k}   (n = ${n}, array size = ${t.size(n)}, saved ${n * n - t.size(n)} of ${n * n} cells)`;
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function fillOrder() {
+    stop();
+    const { t, n } = read();
+    const size = t.size(n);
+    const where = [];
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= n; j++)
+      if (t.st(i, j) && (!t.own || t.own(i, j))) where[t.idx(n, i, j)] = [i, j];
+    let k = 0;
+    const step = () => {
+      if (k >= size) { stop(); log.textContent = `Done: all ${size} array cells visited, each holds one matrix cell.`; return; }
+      const p = where[k];
+      draw(k, p);
+      log.textContent = `A[${k}] holds M[${p[0]}][${p[1]}]`;
+      k++;
+    };
+    step();
+    timer = setInterval(step, 600);
+  }
+  grid.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-i]');
+    if (!c) return;
+    $('vm-i').value = c.dataset.i; $('vm-j').value = c.dataset.j;
+    map();
+  });
+  $('vm-go').onclick = map;
+  $('vm-all').onclick = fillOrder;
+  $('vm-type').onchange = map;
+  $('vm-n').onchange = map;
+  map();
+})();
+</script>
+</body>
+</html>

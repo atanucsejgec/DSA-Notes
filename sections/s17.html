@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Search trees: 2-3, 2-3-4, red-black · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="17" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 17 · Trees · Course folder "18 - Search Trees"</p>
+<h1>Search trees: 2-3, 2-3-4, red-black</h1>
+<p class="lead">AVL trees stay balanced with rotations. This section shows two other ways. <b>2-3</b> and <b>2-3-4 trees</b>
+keep a node with many keys and grow <em>upwards</em> from the root, so every leaf is always on the same level.
+A <b>red-black tree</b> is a normal binary search tree that copies a 2-3-4 tree using node colours. It is the tree
+behind C++ <code>std::map</code> and <code>std::set</code>.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>2-3 trees: 1 or 2 keys per node, insertion by <b>split</b>, deletion by <b>borrow</b> or <b>merge</b>, height bounds</li>
+    <li>2-3-4 trees: 1 to 3 keys per node, same ideas with one more key</li>
+    <li>The 5 red-black properties and why height stays ≤ 2 log n</li>
+    <li>Red-black insertion: <b>uncle red → recolour</b>, <b>uncle black → rotate</b> (LL, RR, LR, RL)</li>
+    <li>How one black node + its red children = one 2-3-4 node, and why recolour = split</li>
+    <li>Red-black deletion cases (red leaf, double black, sibling red/black) and their 2-3-4 meaning (borrow / merge)</li>
+    <li>A complete C++ red-black insertion program, checked for the properties</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>This folder is mostly whiteboard work: the instructor draws trees and does not run code. Here you also get a
+  complete red-black insertion program. Save it as <code>main.cpp</code> and run
+  <code>g++ -std=c++17 -Wall main.cpp -o main &amp;&amp; ./main</code> in the VS Code terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>).
+  Put a breakpoint inside <code>fixInsert</code> and step with F10 to watch the recolours and rotations.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="two-three">1. 2-3 trees</h2>
+<p>A binary search tree can become tall (a straight line) when keys come in sorted order. AVL fixes this with rotations.
+A <b>2-3 tree</b> fixes it in a different way: it is a <b>B-tree of degree 3</b>. It is a search tree where a node can hold
+more than one key.</p>
+<ul>
+  <li>Every node has <b>1 or 2 keys</b>, so it has <b>2 or 3 children</b> (that is the name: 2-node, 3-node).</li>
+  <li>Keys inside a node are sorted. In a node <code>[a | b]</code>: left subtree &lt; a, middle subtree between a and b, right subtree &gt; b.</li>
+  <li><mark>All leaves are at the same level.</mark> The tree is always perfectly height-balanced.</li>
+  <li>Every node except the root is at least half full: ⌈3/2⌉ = 2 children (1 key) minimum.</li>
+</ul>
+
+<h3>Insertion: always in a leaf, split when full</h3>
+<p>Search for the key like in a BST and put it in the leaf where the search ends. If the leaf now has <b>3 keys</b> it
+overflows. <mark>Split it: the middle key goes up to the parent, the left and right keys become two nodes.</mark>
+If the parent overflows too, split it as well. If the root splits, a new root is made, and the tree grows by one level
+<em>at the top</em>. That is why leaves always stay on one level.</p>
+
+<p>Trace: insert <code>20, 30, 40, 50, 60, 10, 15, 70, 80</code>.</p>
+<table>
+  <tr><th>Insert</th><th>What happens</th></tr>
+  <tr><td>20, 30</td><td>Root leaf becomes <code>[20 | 30]</code></td></tr>
+  <tr><td>40</td><td><code>[20 | 30 | 40]</code> overflows → 30 goes up. Root <code>[30]</code>, children <code>[20]</code> <code>[40]</code></td></tr>
+  <tr><td>50</td><td>Goes right: <code>[40 | 50]</code></td></tr>
+  <tr><td>60</td><td><code>[40 | 50 | 60]</code> overflows → 50 goes up. Root <code>[30 | 50]</code>, leaves <code>[20] [40] [60]</code></td></tr>
+  <tr><td>10</td><td><code>[10 | 20]</code></td></tr>
+  <tr><td>15</td><td><code>[10 | 15 | 20]</code> → 15 goes up. Root becomes <code>[15 | 30 | 50]</code>: overflow again → 30 goes up, new root</td></tr>
+  <tr><td>70</td><td><code>[60 | 70]</code></td></tr>
+  <tr><td>80</td><td><code>[60 | 70 | 80]</code> → 70 goes up into <code>[50]</code> making <code>[50 | 70]</code></td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 120 58" style="max-width:120px" role="img" aria-label="2-3 tree node holding 20 and 30"><rect x="16" y="13" width="76" height="30" rx="5" class="svg-box"/><text x="54" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20 | 30</text></svg>
+  <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="after split: 30 is root, 20 and 40 children"><path d="M55 44 L78 74" class="svg-line"/><path d="M55 44 L32 74" class="svg-line"/><rect x="38" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="55" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="16" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="32" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="61" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="78" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">40</text></svg>
+  <figcaption>Insert 40 into <code>[20 | 30]</code>: three keys do not fit, so the middle key 30 moves up and becomes the new root.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 540 120" style="max-width:540px" role="img" aria-label="root overflows with 15 30 50"><path d="M270 44 L465 74" class="svg-line"/><path d="M270 44 L335 74" class="svg-line"/><path d="M270 44 L205 74" class="svg-line"/><path d="M270 44 L75 74" class="svg-line"/><rect x="211" y="13" width="118" height="30" rx="5" class="svg-mark"/><text x="270" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">15 | 30 | 50</text><rect x="58" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="75" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="188" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="205" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="318" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="335" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="448" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="465" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60</text></svg>
+  <figcaption>After inserting 15 the root holds three keys (yellow) and has four children. It must split: 30 goes up.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 458 182" style="max-width:458px" role="img" aria-label="final 2-3 tree"><path d="M316 106 L404 136" class="svg-line"/><path d="M316 106 L316 136" class="svg-line"/><path d="M316 106 L229 136" class="svg-line"/><path d="M98 106 L141 136" class="svg-line"/><path d="M98 106 L54 136" class="svg-line"/><path d="M207 44 L316 74" class="svg-line"/><path d="M207 44 L98 74" class="svg-line"/><rect x="190" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="207" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="81" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="98" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="37" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="54" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="125" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="141" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="278" y="75" width="76" height="30" rx="5" class="svg-box"/><text x="316" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">50 | 70</text><rect x="212" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="229" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="300" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="316" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><rect x="387" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="404" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">80</text></svg>
+  <figcaption>Final 2-3 tree after all nine keys. Height 2, every leaf on level 2.</figcaption>
+</figure>
+
+<h3>Deletion: borrow from a sibling, or merge</h3>
+<p>If the key is in an internal node, replace it with its <b>in-order predecessor</b> (or successor), which is always in a
+leaf, then delete from that leaf. So deletion always happens in a leaf. Now:</p>
+<ol>
+  <li><b>Leaf still has 1 key</b> → done.</li>
+  <li><b>Leaf becomes empty and a near sibling has 2 keys → borrow.</b> The sibling's key goes up into the parent and
+  the parent's key comes down into the empty node (like a rotation).</li>
+  <li><b>Sibling has only 1 key → merge.</b> The parent key comes down and joins the sibling. The parent loses a key;
+  if the parent becomes empty, repeat the same fix one level up. If the root becomes empty, the tree loses a level.</li>
+</ol>
+<figure class="diagram">
+  <svg viewBox="0 0 370 182" style="max-width:370px" role="img" aria-label="after deleting 80 with merge"><path d="M272 106 L316 136" class="svg-line"/><path d="M272 106 L229 136" class="svg-line"/><path d="M98 106 L141 136" class="svg-line"/><path d="M98 106 L54 136" class="svg-line"/><path d="M185 44 L272 74" class="svg-line"/><path d="M185 44 L98 74" class="svg-line"/><rect x="168" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="185" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="81" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="98" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="37" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="54" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="125" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="141" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="256" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="272" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="212" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="229" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="278" y="137" width="76" height="30" rx="5" class="svg-box"/><text x="316" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">60 | 70</text></svg>
+  <svg viewBox="0 0 200 182" style="max-width:200px" role="img" aria-label="after deleting 40 with borrow"><path d="M145 106 L168 136" class="svg-line"/><path d="M145 106 L122 136" class="svg-line"/><path d="M55 106 L78 136" class="svg-line"/><path d="M55 106 L32 136" class="svg-line"/><path d="M100 44 L145 74" class="svg-line"/><path d="M100 44 L55 74" class="svg-line"/><rect x="84" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="100" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="38" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="55" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="16" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="32" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="61" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="78" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="128" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="145" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><rect x="106" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="122" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="151" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="168" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">70</text></svg>
+  <figcaption>Left: delete 80 from the final tree. Sibling <code>[60]</code> has only one key, so 70 comes down and merges:
+  <code>[60 | 70]</code>. Right: then delete 40. Sibling <code>[60 | 70]</code> has two keys, so borrow: 60 goes up, 50 comes down.</figcaption>
+</figure>
+
+<h3>Height analysis</h3>
+<p>Let height <i>h</i> count edges (a single node has h = 0).</p>
+<ul>
+  <li><b>Minimum keys</b>: every node is a 2-node: 1 + 2 + 4 + … + 2<sup>h</sup> = <b>2<sup>h+1</sup> − 1</b> keys.</li>
+  <li><b>Maximum keys</b>: every node is a 3-node with 2 keys: 2(1 + 3 + … + 3<sup>h</sup>) = <b>3<sup>h+1</sup> − 1</b> keys.</li>
+  <li>So for n keys: log<sub>3</sub>(n+1) − 1 ≤ h ≤ log<sub>2</sub>(n+1) − 1. Height is <span class="cx good">O(log n)</span> always.</li>
+</ul>
+<p>Search, insert and delete each walk one root-to-leaf path and do O(1) work per level (split, borrow or merge):
+<span class="cx good">O(log n)</span>.</p>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Do not create a new child below a leaf when it is full. A 2-3 tree <b>never</b> grows downward. New keys always go
+  into an existing leaf, and only a root split adds a level.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="two-three-four">2. 2-3-4 trees</h2>
+<p>A <b>2-3-4 tree</b> is a B-tree of degree 4. Every node has <b>1, 2 or 3 keys</b> and so <b>2, 3 or 4 children</b>.
+All the rules are the same as 2-3 trees: insert in a leaf, split when it overflows, all leaves on one level.</p>
+<p>A node with 3 keys is <b>full</b> (a 4-node). When a 4th key arrives, split it. We send the <mark>middle of the old three
+keys</mark> up and the new key joins the correct half. (Either middle key gives a valid tree; this choice matches what
+the red-black tree does later.)</p>
+
+<p>Trace: insert <code>10, 20, 30, …, 100</code>.</p>
+<table>
+  <tr><th>Insert</th><th>What happens</th></tr>
+  <tr><td>10, 20, 30</td><td><code>[10 | 20 | 30]</code> (full)</td></tr>
+  <tr><td>40</td><td>Full → 20 goes up. Root <code>[20]</code>, leaves <code>[10]</code> <code>[30 | 40]</code></td></tr>
+  <tr><td>50</td><td><code>[30 | 40 | 50]</code></td></tr>
+  <tr><td>60</td><td>Full → 40 goes up: root <code>[20 | 40]</code>, leaves <code>[10] [30] [50 | 60]</code></td></tr>
+  <tr><td>70, 80</td><td><code>[50 | 60 | 70]</code>, then 80 → 60 goes up: root <code>[20 | 40 | 60]</code>, leaf <code>[70 | 80]</code></td></tr>
+  <tr><td>90</td><td><code>[70 | 80 | 90]</code></td></tr>
+  <tr><td>100</td><td>Leaf full → 80 goes up, root becomes 4 keys → root splits, 40 goes up. Height 2.</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 500 182" style="max-width:500px" role="img" aria-label="2-3-4 tree of 10 to 100"><path d="M346 106 L442 136" class="svg-line"/><path d="M346 106 L346 136" class="svg-line"/><path d="M346 106 L250 136" class="svg-line"/><path d="M106 106 L154 136" class="svg-line"/><path d="M106 106 L58 136" class="svg-line"/><path d="M226 44 L346 74" class="svg-line"/><path d="M226 44 L106 74" class="svg-line"/><rect x="210" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="226" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="90" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="106" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="42" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="58" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="138" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="154" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="308" y="75" width="76" height="30" rx="5" class="svg-box"/><text x="346" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60 | 80</text><rect x="234" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="250" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="330" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="346" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">70</text><rect x="400" y="137" width="84" height="30" rx="5" class="svg-box"/><text x="442" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">90 | 100</text></svg>
+  <figcaption>2-3-4 tree after inserting 10 … 100 in sorted order. Sorted input, yet the tree is perfectly balanced.</figcaption>
+</figure>
+<p><b>Height:</b> minimum keys 2<sup>h+1</sup> − 1 (all 2-nodes), maximum 4<sup>h+1</sup> − 1 (all 4-nodes). Height is
+between log<sub>4</sub>(n+1) − 1 and log<sub>2</sub>(n+1) − 1. Operations are <span class="cx good">O(log n)</span>.</p>
+<p><b>Deletion</b> is the same as for 2-3 trees: delete from a leaf; if a node becomes empty, <b>borrow</b> from a sibling
+that has 2 or 3 keys, otherwise <b>merge</b> with a sibling and pull the parent key down.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>Real databases and file systems (MySQL InnoDB, PostgreSQL indexes, NTFS, ext4 directories) use <b>B-trees / B+ trees</b>
+  of very high degree (hundreds of keys per node) so that one node = one disk page. 2-3 and 2-3-4 trees are the small
+  classroom versions of the same idea. B-trees get their own section in this course.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="rb-intro">3. Red-black trees: introduction</h2>
+<p>A 2-3-4 tree is great on paper, but nodes with different sizes are awkward to code. A <b>red-black tree</b> is an
+ordinary <b>binary</b> search tree where every node carries one extra bit: its colour. The rules are:</p>
+<ol>
+  <li>It is a <b>binary search tree</b>.</li>
+  <li>Every node is either <b>red</b> or <b>black</b>.</li>
+  <li>The <b>root is black</b>. Every <code>NULL</code> (empty leaf) is also counted as black.</li>
+  <li><mark>No two reds in a row</mark>: a red node's children are black (parent and child cannot both be red).</li>
+  <li><mark>Every path from a node down to its NULL leaves has the same number of black nodes</mark> (the black height).</li>
+</ol>
+<p>Extra facts from the lecture: a <b>newly inserted node is always red</b> (so rule 5 is never broken by inserting;
+only rule 4 can break). A red-black tree is <em>roughly</em> balanced, not perfectly balanced like AVL.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 186 182" style="max-width:186px" role="img" aria-label="valid red-black tree"><path d="M139 106 L153 136" class="svg-line"/><path d="M56 106 L79 136" class="svg-line"/><path d="M56 106 L33 136" class="svg-line"/><path d="M97 44 L139 74" class="svg-line"/><path d="M97 44 L56 74" class="svg-line"/><circle cx="97" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="97" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="56" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="56" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text><circle cx="33" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">5</text><circle cx="79" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><circle cx="139" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="139" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="153" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="153" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text></svg>
+  <figcaption>A valid red-black tree (filled circle = red, outlined circle = black). Every root-to-NULL path has 2 black
+  nodes plus the NULL. 40 is red, its parent 30 is black: allowed.</figcaption>
+</figure>
+
+<h3>Why the height is at most 2 log n</h3>
+<p>Say the black height is <i>bh</i>. The shortest root-to-leaf path is all black: <i>bh</i> nodes. The longest path
+alternates black, red, black, red…: at most <b>2·bh</b> nodes, because reds cannot touch. So
+<mark>longest path ≤ 2 × shortest path</mark>. A tree whose shortest path is <i>bh</i> has at least 2<sup>bh</sup> − 1
+nodes, so bh ≤ log<sub>2</sub>(n+1) and <b>height ≤ 2 log<sub>2</sub>(n+1)</b>.</p>
+<table>
+  <tr><th></th><th>AVL</th><th>Red-black</th></tr>
+  <tr><td>Height</td><td>≤ 1.44 log n (more strictly balanced)</td><td>≤ 2 log n</td></tr>
+  <tr><td>Search</td><td>slightly faster</td><td><span class="cx good">O(log n)</span></td></tr>
+  <tr><td>Rotations per insert</td><td>at most 1 (single or double)</td><td>at most 2 (recolours can go up)</td></tr>
+  <tr><td>Rotations per delete</td><td>up to O(log n)</td><td>at most 3</td></tr>
+  <tr><td>Extra data per node</td><td>height / balance factor</td><td>1 bit colour</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="rb-create">4. Red-black tree creation (insertion)</h2>
+<p>Insert like a normal BST and colour the new node <b>red</b>. If its parent is black, nothing more to do. If its
+parent is also red, we have a <b>red-red conflict</b>. Look at the <b>uncle</b> (the parent's sibling):</p>
+<ul>
+  <li><b>Uncle is red → recolour.</b> Parent and uncle become black, grandparent becomes red. Now the grandparent may
+  conflict with <em>its</em> parent, so check again from the grandparent. (If the grandparent is the root, colour it black.)</li>
+  <li><b>Uncle is black (or NULL) → rotate.</b> Use the same LL, RR, LR, RL rotations as AVL at the grandparent.
+  After the rotation the <b>new middle node is black</b> and its two children are <b>red</b>. Done, no more checks.</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 140 182" style="max-width:140px" role="img" aria-label="before recolour"><path d="M93 106 L107 136" class="svg-line"/><path d="M63 44 L93 74" class="svg-line"/><path d="M63 44 L33 74" class="svg-line"/><circle cx="63" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="63" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text><circle cx="93" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="93" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">30</text><rect x="90" y="137" width="33" height="30" rx="5" class="svg-mark"/><text x="107" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">40</text></svg>
+  <svg viewBox="0 0 140 182" style="max-width:140px" role="img" aria-label="after recolour"><path d="M93 106 L107 136" class="svg-line"/><path d="M63 44 L93 74" class="svg-line"/><path d="M63 44 L33 74" class="svg-line"/><circle cx="63" cy="28" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="63" y="33" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">20</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="93" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="93" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="107" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="107" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text></svg>
+  <figcaption>Uncle red. 40 (yellow, new, red) conflicts with red 30; uncle 10 is red. Recolour: 10 and 30 black, 20 red.
+  20 is the root, so it is made black again at the end.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 121 182" style="max-width:121px" role="img" aria-label="before rotation"><path d="M74 106 L88 136" class="svg-line"/><path d="M54 44 L74 74" class="svg-line"/><circle cx="54" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="54" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="74" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="74" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">20</text><rect x="72" y="137" width="33" height="30" rx="5" class="svg-mark"/><text x="88" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text></svg>
+  <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="after rotation"><path d="M56 44 L79 74" class="svg-line"/><path d="M56 44 L33 74" class="svg-line"/><circle cx="56" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text><circle cx="79" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="79" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">30</text></svg>
+  <svg viewBox="0 0 120 182" style="max-width:120px" role="img" aria-label="LR case before"><path d="M47 106 L61 136" class="svg-line"/><path d="M47 44 L47 74" class="svg-line"/><circle cx="47" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="47" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="47" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="47" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text><rect x="44" y="137" width="33" height="30" rx="5" class="svg-mark"/><text x="61" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">20</text></svg>
+  <figcaption>Uncle black (NULL). Left: 30 is new under red 20, uncle is NULL → RR rotation at 10. Middle: result, 20 black,
+  10 and 30 red. Right: an LR shape (20 is the right child of a left child): first rotate at 10, then at 30, giving the same middle picture.</figcaption>
+</figure>
+
+<h3>Full trace (the lecture's keys)</h3>
+<p>Insert <code>10, 18, 7, 15, 16, 30, 25, 40, 60, 2, 1, 70</code>:</p>
+<table>
+  <tr><th>Insert</th><th>Conflict?</th><th>Action</th></tr>
+  <tr><td>10</td><td>root</td><td>colour black</td></tr>
+  <tr><td>18, 7</td><td>parent 10 black</td><td>none: 10B with red children 7 and 18</td></tr>
+  <tr><td>15</td><td>15 under red 18, uncle 7 red</td><td><b>recolour</b>: 7, 18 black, 10 red → root, so back to black</td></tr>
+  <tr><td>16</td><td>16 under red 15, uncle NULL</td><td><b>LR rotation</b> at 18 → 16B with 15R, 18R</td></tr>
+  <tr><td>30</td><td>under red 18, uncle 15 red</td><td><b>recolour</b>: 15, 18 black, 16 red (parent 10 black: ok)</td></tr>
+  <tr><td>25</td><td>under red 30, uncle NULL</td><td><b>RL rotation</b> at 18 → 25B with 18R, 30R</td></tr>
+  <tr><td>40</td><td>under red 30, uncle 18 red</td><td><b>recolour</b> at 25 → 25 red under red 16, uncle 7 black → <b>RR rotation</b> at 10: 16 becomes root</td></tr>
+  <tr><td>60</td><td>under red 40, uncle NULL</td><td><b>RR rotation</b> at 30 → 40B with 30R, 60R</td></tr>
+  <tr><td>2</td><td>parent 7 black</td><td>none</td></tr>
+  <tr><td>1</td><td>under red 2, uncle NULL</td><td><b>LL rotation</b> at 7 → 2B with 1R, 7R</td></tr>
+  <tr><td>70</td><td>under red 60, uncle 30 red</td><td><b>recolour</b> at 40 (30, 60 black, 40 red) → 40 red under red 25, uncle 10 red → <b>recolour</b> at 16: 10, 25 black; 16 is the root, so it stays black</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 324 306" style="max-width:324px" role="img" aria-label="red-black tree of Bari keys"><path d="M277 230 L291 260" class="svg-line"/><path d="M247 168 L277 198" class="svg-line"/><path d="M247 168 L217 198" class="svg-line"/><path d="M209 106 L247 136" class="svg-line"/><path d="M209 106 L171 136" class="svg-line"/><path d="M56 168 L79 198" class="svg-line"/><path d="M56 168 L33 198" class="svg-line"/><path d="M90 106 L125 136" class="svg-line"/><path d="M90 106 L56 136" class="svg-line"/><path d="M150 44 L209 74" class="svg-line"/><path d="M150 44 L90 74" class="svg-line"/><circle cx="150" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="150" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">16</text><circle cx="90" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="90" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="56" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><circle cx="33" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">1</text><circle cx="79" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="79" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">7</text><circle cx="125" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="125" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><circle cx="209" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="209" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">25</text><circle cx="171" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="171" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">18</text><circle cx="247" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="247" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text><circle cx="217" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="217" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="277" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="277" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><circle cx="291" cy="276" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="291" y="281" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">70</text></svg>
+  <figcaption>Final red-black tree. Height 4 for 12 keys. Every path from 16 to a NULL meets 3 black nodes (+ the NULL).</figcaption>
+</figure>
+
+<p>The program below does exactly this. <code>fixInsert</code> is the whole algorithm: a loop for recolouring, and a
+rotation that ends it.</p>
+<pre class="code" data-file="main.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+enum Color { RED, BLACK };
+
+struct Node {
+    int key;
+    Color color;
+    Node *left, *right, *parent;
+    Node(int k) : key(k), color(RED), left(nullptr), right(nullptr), parent(nullptr) {}
+};
+
+class RBTree {
+    Node *root = nullptr;
+
+    void rotateLeft(Node *x) {          // x's right child y comes up
+        Node *y = x-&gt;right;
+        x-&gt;right = y-&gt;left;
+        if (y-&gt;left) y-&gt;left-&gt;parent = x;
+        y-&gt;parent = x-&gt;parent;
+        if (!x-&gt;parent) root = y;
+        else if (x == x-&gt;parent-&gt;left) x-&gt;parent-&gt;left = y;
+        else x-&gt;parent-&gt;right = y;
+        y-&gt;left = x;
+        x-&gt;parent = y;
+    }
+    void rotateRight(Node *x) {         // x's left child y comes up
+        Node *y = x-&gt;left;
+        x-&gt;left = y-&gt;right;
+        if (y-&gt;right) y-&gt;right-&gt;parent = x;
+        y-&gt;parent = x-&gt;parent;
+        if (!x-&gt;parent) root = y;
+        else if (x == x-&gt;parent-&gt;left) x-&gt;parent-&gt;left = y;
+        else x-&gt;parent-&gt;right = y;
+        y-&gt;right = x;
+        x-&gt;parent = y;
+    }
+    static bool isRed(Node *n) { return n &amp;&amp; n-&gt;color == RED; }
+
+    void fixInsert(Node *z) {
+        while (isRed(z-&gt;parent)) {                  // red-red conflict
+            Node *p = z-&gt;parent, *g = p-&gt;parent;
+            Node *u = (p == g-&gt;left) ? g-&gt;right : g-&gt;left;
+            if (isRed(u)) {                         // case 1: uncle red -&gt; recolour
+                cout &lt;&lt; "  recolour at " &lt;&lt; g-&gt;key &lt;&lt; "\n";
+                p-&gt;color = BLACK; u-&gt;color = BLACK; g-&gt;color = RED;
+                z = g;                              // check again higher up
+            } else {                                // case 2: uncle black -&gt; rotate
+                if (p == g-&gt;left) {
+                    if (z == p-&gt;right) { cout &lt;&lt; "  LR rotation at " &lt;&lt; g-&gt;key &lt;&lt; "\n"; rotateLeft(p); p = z; }
+                    else cout &lt;&lt; "  LL rotation at " &lt;&lt; g-&gt;key &lt;&lt; "\n";
+                    rotateRight(g);
+                } else {
+                    if (z == p-&gt;left) { cout &lt;&lt; "  RL rotation at " &lt;&lt; g-&gt;key &lt;&lt; "\n"; rotateRight(p); p = z; }
+                    else cout &lt;&lt; "  RR rotation at " &lt;&lt; g-&gt;key &lt;&lt; "\n";
+                    rotateLeft(g);
+                }
+                p-&gt;color = BLACK; g-&gt;color = RED;   // new middle black, sides red
+                break;
+            }
+        }
+        root-&gt;color = BLACK;                        // root is always black
+    }
+    void pre(Node *n) {
+        if (!n) return;
+        cout &lt;&lt; n-&gt;key &lt;&lt; (n-&gt;color == RED ? "R " : "B ");
+        pre(n-&gt;left); pre(n-&gt;right);
+    }
+    int blackHeight(Node *n) {                      // -1 if the rule is broken
+        if (!n) return 1;
+        int l = blackHeight(n-&gt;left), r = blackHeight(n-&gt;right);
+        if (l &lt; 0 || r &lt; 0 || l != r) return -1;
+        return l + (n-&gt;color == BLACK);
+    }
+public:
+    void insert(int key) {
+        Node *p = nullptr, *t = root;
+        while (t) {                                 // normal BST insert
+            p = t;
+            if (key &lt; t-&gt;key) t = t-&gt;left;
+            else if (key &gt; t-&gt;key) t = t-&gt;right;
+            else return;                            // no duplicates
+        }
+        Node *z = new Node(key);                    // new node is RED
+        z-&gt;parent = p;
+        if (!p) root = z;
+        else if (key &lt; p-&gt;key) p-&gt;left = z;
+        else p-&gt;right = z;
+        cout &lt;&lt; "insert " &lt;&lt; key &lt;&lt; "\n";
+        fixInsert(z);
+    }
+    void print() { cout &lt;&lt; "preorder: "; pre(root); cout &lt;&lt; "\n"; }
+    int blackHeight() { return blackHeight(root); }
+};
+
+int main() {
+    RBTree t;
+    int keys[] = {10, 18, 7, 15, 16, 30, 25, 40, 60, 2, 1, 70};
+    for (int k : keys) t.insert(k);
+    t.print();
+    cout &lt;&lt; "black height = " &lt;&lt; t.blackHeight() &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 10
+insert 18
+insert 7
+insert 15
+  recolour at 10
+insert 16
+  LR rotation at 18
+insert 30
+  recolour at 16
+insert 25
+  RL rotation at 18
+insert 40
+  recolour at 25
+  RR rotation at 10
+insert 60
+  RR rotation at 30
+insert 2
+insert 1
+  LL rotation at 7
+insert 70
+  recolour at 40
+  recolour at 16
+preorder: 16B 10B 2B 1R 7R 15B 25B 18B 40R 30B 60B 70R
+black height = 4</pre>
+<p><b>Complexity:</b> BST search down <span class="cx good">O(log n)</span>, recolouring may go up the tree
+<span class="cx good">O(log n)</span>, at most 2 rotations <span class="cx good">O(1)</span>. Insert total
+<span class="cx good">O(log n)</span>.</p>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Deciding by the <b>sibling</b> of the new node. The rule looks at the <b>uncle</b> (parent's sibling).</li>
+    <li>Forgetting that a NULL uncle counts as <b>black</b> → rotation, not recolour.</li>
+    <li>Forgetting the last line <code>root-&gt;color = BLACK</code> after recolouring reaches the root.</li>
+    <li>In the rotation code, forgetting to update <code>parent</code> pointers or the <code>root</code> when the rotated node was the root.</li>
+  </ul>
+</div>
+
+<div class="viz" id="viz-rb">
+  <p class="viz-title">Red-black insertion, step by step</p>
+  <div class="viz-controls">
+    <input id="rb-key" value="15" aria-label="Key to insert">
+    <button id="rb-ins">Insert</button>
+    <button id="rb-demo">Lecture keys</button>
+    <button id="rb-seq">Insert 10…100</button>
+    <button id="rb-view">Show as 2-3-4</button>
+    <button id="rb-reset">Reset</button>
+  </div>
+  <div class="viz-stage" id="rb-stage" style="display:block"></div>
+  <div class="viz-log" id="rb-log">Type a key and press Insert. Filled circle = red, outlined = black, yellow ring = node being fixed.</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="rb-vs-234">5. Red-black trees vs 2-3-4 trees</h2>
+<p>The big idea of this section: <mark>a red node is glued to its black parent; together they form one 2-3-4 node.</mark>
+Take every black node, pull its red children up beside it, and you get a 2-3-4 tree. Black height of the red-black
+tree = height of the 2-3-4 tree (+1).</p>
+<figure class="diagram">
+  <svg viewBox="0 0 120 58" style="max-width:120px" role="img" aria-label="2-node"><circle cx="33" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text></svg> &nbsp; <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="3-node left lean"><path d="M33 44 L33 74" class="svg-line"/><circle cx="33" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text></svg> <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="3-node right lean"><path d="M47 44 L61 74" class="svg-line"/><circle cx="47" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="47" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="61" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="61" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">20</text></svg> &nbsp; <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="4-node"><path d="M56 44 L79 74" class="svg-line"/><path d="M56 44 L33 74" class="svg-line"/><circle cx="56" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">10</text><circle cx="79" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="79" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">30</text></svg>
+  <figcaption>2-node = one black node. 3-node <code>[10 | 20]</code> = black with one red child (it can lean left or right,
+  so two shapes). 4-node <code>[10 | 20 | 30]</code> = black middle with two red children.</figcaption>
+</figure>
+<figure class="diagram">
+  <svg viewBox="0 0 278 306" style="max-width:278px" role="img" aria-label="red-black tree of 10 to 100"><path d="M231 230 L245 260" class="svg-line"/><path d="M201 168 L231 198" class="svg-line"/><path d="M201 168 L171 198" class="svg-line"/><path d="M163 106 L201 136" class="svg-line"/><path d="M163 106 L125 136" class="svg-line"/><path d="M56 106 L79 136" class="svg-line"/><path d="M56 106 L33 136" class="svg-line"/><path d="M109 44 L163 74" class="svg-line"/><path d="M109 44 L56 74" class="svg-line"/><circle cx="109" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="109" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><circle cx="56" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="79" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="163" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="163" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><circle cx="125" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="125" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><circle cx="201" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="201" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">80</text><circle cx="171" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="171" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">70</text><circle cx="231" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="231" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">90</text><circle cx="245" cy="276" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="245" y="281" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">100</text></svg>
+  <svg viewBox="0 0 500 182" style="max-width:500px" role="img" aria-label="2-3-4 tree of 10 to 100"><path d="M346 106 L442 136" class="svg-line"/><path d="M346 106 L346 136" class="svg-line"/><path d="M346 106 L250 136" class="svg-line"/><path d="M106 106 L154 136" class="svg-line"/><path d="M106 106 L58 136" class="svg-line"/><path d="M226 44 L346 74" class="svg-line"/><path d="M226 44 L106 74" class="svg-line"/><rect x="210" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="226" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><rect x="90" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="106" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><rect x="42" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="58" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="138" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="154" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="308" y="75" width="76" height="30" rx="5" class="svg-box"/><text x="346" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">60 | 80</text><rect x="234" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="250" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text><rect x="330" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="346" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">70</text><rect x="400" y="137" width="84" height="30" rx="5" class="svg-box"/><text x="442" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">90 | 100</text></svg>
+  <figcaption>The red-black tree from inserting 10 … 100 (top) and the 2-3-4 tree from section 2 (bottom).
+  Glue 80 to 60 and 100 to 90 and they are the same tree.</figcaption>
+</figure>
+<p>This also explains rule 4 and rule 5. Two reds in a row would mean a node with 4+ keys (not allowed).
+All leaves of a 2-3-4 tree are on one level, which is exactly "same number of black nodes on every path".</p>
+
+<!-- ============================================================ -->
+<h2 id="rb-like-234">6. Creating a red-black tree like a 2-3-4 tree</h2>
+<p>Every insertion step has a 2-3-4 meaning:</p>
+<table>
+  <tr><th>Red-black step</th><th>2-3-4 meaning</th></tr>
+  <tr><td>New node is red, parent black</td><td>Key joins a 2-node or 3-node that has room</td></tr>
+  <tr><td>Red-red, <b>uncle black → rotation</b></td><td>Key joins a 3-node, making a 4-node. The rotation just re-arranges the 4-node into "black middle + two red sides"</td></tr>
+  <tr><td>Red-red, <b>uncle red → recolour</b></td><td>The node was already a full 4-node (black + two reds). <b>Split</b> it: the middle (grandparent) turns red = moves up into its parent node; the two sides turn black = become separate nodes</td></tr>
+  <tr><td>Recolour reaches the root, root turns black</td><td>The root split; the tree is one level taller</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 324 306" style="max-width:324px" role="img" aria-label="red-black tree of Bari keys"><path d="M277 230 L291 260" class="svg-line"/><path d="M247 168 L277 198" class="svg-line"/><path d="M247 168 L217 198" class="svg-line"/><path d="M209 106 L247 136" class="svg-line"/><path d="M209 106 L171 136" class="svg-line"/><path d="M56 168 L79 198" class="svg-line"/><path d="M56 168 L33 198" class="svg-line"/><path d="M90 106 L125 136" class="svg-line"/><path d="M90 106 L56 136" class="svg-line"/><path d="M150 44 L209 74" class="svg-line"/><path d="M150 44 L90 74" class="svg-line"/><circle cx="150" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="150" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">16</text><circle cx="90" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="90" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="56" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><circle cx="33" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="33" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">1</text><circle cx="79" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="79" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">7</text><circle cx="125" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="125" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><circle cx="209" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="209" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">25</text><circle cx="171" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="171" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">18</text><circle cx="247" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="247" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text><circle cx="217" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="217" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="277" cy="214" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="277" y="219" text-anchor="middle" class="svg-ink mono" font-size="13">60</text><circle cx="291" cy="276" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="291" y="281" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">70</text></svg>
+  <svg viewBox="0 0 542 182" style="max-width:542px" role="img" aria-label="2-3-4 equivalent"><path d="M376 106 L480 136" class="svg-line"/><path d="M376 106 L376 136" class="svg-line"/><path d="M376 106 L271 136" class="svg-line"/><path d="M114 106 L167 136" class="svg-line"/><path d="M114 106 L62 136" class="svg-line"/><path d="M245 44 L376 74" class="svg-line"/><path d="M245 44 L114 74" class="svg-line"/><rect x="229" y="13" width="33" height="30" rx="5" class="svg-box"/><text x="245" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">16</text><rect x="98" y="75" width="33" height="30" rx="5" class="svg-box"/><text x="114" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><rect x="16" y="137" width="92" height="30" rx="5" class="svg-box"/><text x="62" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">1 | 2 | 7</text><rect x="150" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="167" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">15</text><rect x="338" y="75" width="76" height="30" rx="5" class="svg-box"/><text x="376" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">25 | 40</text><rect x="255" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="271" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">18</text><rect x="359" y="137" width="33" height="30" rx="5" class="svg-box"/><text x="376" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><rect x="442" y="137" width="76" height="30" rx="5" class="svg-box"/><text x="480" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">60 | 70</text></svg>
+  <figcaption>The lecture tree as a red-black tree and as a 2-3-4 tree. <code>[1 | 2 | 7]</code> is a black 2 with red children;
+  <code>[25 | 40]</code> is black 25 with red right child 40.</figcaption>
+</figure>
+<div class="box tip"><span class="box-title">💡 Tip</span>
+  <p>In an exam, if you are unsure of a red-black result, build the 2-3-4 tree for the same keys (with "middle of old three
+  goes up"), then convert. The shapes must match. Press "Show as 2-3-4" in the visualiser above to see this live.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="rb-delete">7. Red-black deletion cases</h2>
+<p>Step 1 is a normal BST delete. If the node has two children, copy its in-order predecessor (or successor) into it and
+delete that node instead. So the node really removed has <b>at most one child</b>. Then:</p>
+<ol>
+  <li><b>Removed node is red</b> → just remove it. Black counts do not change. Done.</li>
+  <li><b>Removed node is black and its one child is red</b> → the child takes its place and becomes black. Done.</li>
+  <li><b>Removed node is black with no red child</b> → that path now has one black too few. We mark the empty spot as
+  <b>double black</b> and fix it by looking at the <b>sibling</b> <i>s</i>:
+    <ul>
+      <li><b>Sibling red</b> → <b>rotation</b> at the parent (sibling comes up, becomes black, parent becomes red). Now the
+      sibling is black; continue with the cases below.</li>
+      <li><b>Sibling black, both its children black</b> → <b>recolour</b>: sibling becomes red, the missing black moves up
+      to the parent. If the parent was red, make it black and stop; if it was black, it becomes double black, repeat there.</li>
+      <li><b>Sibling black, at least one red child</b> → <b>rotation</b> (LL/RR if the red child is on the far side,
+      LR/RL if on the near side). The new top takes the parent's old colour, its two children become black. Done.</li>
+    </ul>
+  </li>
+</ol>
+<p>Short version from the lecture: <mark>red removed → nothing; black removed → sibling red: rotate; sibling black: recolour
+if its children are black, rotate if it has a red child.</mark></p>
+<p><b>Complexity:</b> <span class="cx good">O(log n)</span> time; at most <b>3 rotations</b>, recolouring may climb up.</p>
+
+<!-- ============================================================ -->
+<h2 id="rb-delete-ex">8. Red-black deletion examples</h2>
+<h3>Example A: sibling black with black children → recolour</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="delete 10 start"><path d="M56 44 L79 74" class="svg-line"/><path d="M56 44 L33 74" class="svg-line"/><circle cx="56" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="79" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">30</text></svg>
+  <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="after recolour"><path d="M47 44 L61 74" class="svg-line"/><circle cx="47" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="47" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="61" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="61" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">30</text></svg>
+  <figcaption>Delete 10 (black leaf). Sibling 30 is black, its children are NULL (black). Recolour: 30 becomes red, the
+  extra black goes up to 20, the root, which just stays black. Paths: 20→NULL and 20→30→NULL both have 1 black + NULL.</figcaption>
+</figure>
+<h3>Example B: sibling black with a red child → rotation</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 140 182" style="max-width:140px" role="img" aria-label="delete 10 start"><path d="M93 106 L107 136" class="svg-line"/><path d="M63 44 L93 74" class="svg-line"/><path d="M63 44 L33 74" class="svg-line"/><circle cx="63" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="63" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="93" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="93" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="107" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="107" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text></svg>
+  <svg viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="after rotation"><path d="M56 44 L79 74" class="svg-line"/><path d="M56 44 L33 74" class="svg-line"/><circle cx="56" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="56" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="79" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">40</text></svg>
+  <figcaption>Delete 10. Sibling 30 is black and has red child 40 on the far side → RR rotation at 20. 30 takes 20's colour
+  (black), 20 and 40 become black.</figcaption>
+</figure>
+<h3>Example C: sibling red → rotation, then recolour</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 158 182" style="max-width:158px" role="img" aria-label="delete 10 start"><path d="M102 106 L125 136" class="svg-line"/><path d="M102 106 L79 136" class="svg-line"/><path d="M68 44 L102 74" class="svg-line"/><path d="M68 44 L33 74" class="svg-line"/><circle cx="68" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="68" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">10</text><circle cx="102" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="102" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">40</text><circle cx="79" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="125" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="125" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">50</text></svg>
+  <svg viewBox="0 0 140 182" style="max-width:140px" role="img" aria-label="after rotation"><path d="M47 106 L61 136" class="svg-line"/><path d="M77 44 L107 74" class="svg-line"/><path d="M77 44 L47 74" class="svg-line"/><circle cx="77" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="77" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><circle cx="47" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="47" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">20</text><circle cx="61" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="61" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">30</text><circle cx="107" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="107" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">50</text></svg>
+  <svg viewBox="0 0 140 182" style="max-width:140px" role="img" aria-label="after recolour"><path d="M47 106 L61 136" class="svg-line"/><path d="M77 44 L107 74" class="svg-line"/><path d="M77 44 L47 74" class="svg-line"/><circle cx="77" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="77" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">40</text><circle cx="47" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="47" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">20</text><circle cx="61" cy="152" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="61" y="157" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">30</text><circle cx="107" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="107" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">50</text></svg>
+  <figcaption>Delete 10. Sibling 40 is red → rotate left at 20: 40 up and black, 20 red. Now the double black at 20's
+  left has sibling 30, black with NULL children → recolour: 30 red, 20 (red) absorbs the black and becomes black.</figcaption>
+</figure>
+<h3>Example D: red leaf</h3>
+<p>In the lecture tree, delete 70: it is a red leaf, remove it, nothing else changes. Delete 16 (the root, two children):
+copy in-order successor 18 into the root, then delete the black leaf 18. Its sibling 40 is red → rotation first, then
+continue as in example C.</p>
+
+<!-- ============================================================ -->
+<h2 id="rb-vs-234-delete">9. Red-black vs 2-3-4 deletion</h2>
+<table>
+  <tr><th>Red-black step</th><th>2-3-4 meaning</th></tr>
+  <tr><td>Delete a red node</td><td>Remove one key from a 3-node or 4-node; the node is still non-empty</td></tr>
+  <tr><td>Double black, sibling black with a red child → <b>rotation</b></td><td>Node became empty, sibling has 2+ keys → <b>borrow</b> through the parent</td></tr>
+  <tr><td>Double black, sibling black with black children → <b>recolour</b></td><td>Sibling has 1 key → <b>merge</b>: parent key comes down, sibling + parent key form one node (sibling turns red = glued)</td></tr>
+  <tr><td>Double black moves up to a black parent</td><td>Parent became empty after merge; fix it one level up</td></tr>
+  <tr><td>Sibling red → rotation first</td><td>Nothing changes in the 2-3-4 tree; it only changes which red-black shape represents the parent 3-node, so the real sibling becomes visible</td></tr>
+</table>
+<p>So: <mark>rotation = borrow, recolour = merge</mark> for deletion, and <mark>rotation = fill a 3-node, recolour = split
+a 4-node</mark> for insertion.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><b>STL</b>: in GCC's libstdc++, <code>std::map</code>, <code>std::set</code>, <code>std::multimap</code> and
+    <code>std::multiset</code> are all red-black trees (<code>_Rb_tree</code> in <code>&lt;bits/stl_tree.h&gt;</code>).
+    So <code>insert</code>, <code>erase</code>, <code>find</code>, <code>lower_bound</code> are O(log n) worst case.
+    Java's <code>TreeMap</code> and the Linux kernel's <code>rbtree</code> (CPU scheduler, memory areas) are red-black too.</li>
+    <li><b>Interview</b>: you are almost never asked to code red-black delete. You are asked: "how is <code>std::map</code>
+    implemented?", "why O(log n) worst case and not average?", "map vs unordered_map?" (tree O(log n) sorted vs hash O(1)
+    average, unsorted), and "AVL vs red-black?" (AVL faster lookups, red-black cheaper updates).</li>
+    <li>Sedgewick's <b>left-leaning red-black tree</b> only allows red left children, so each 3-node has one shape. It
+    corresponds to a 2-3 tree and makes the code much shorter.</li>
+  </ul>
+</div>
+<pre class="code" data-file="stl.cpp">
+#include &lt;iostream&gt;
+#include &lt;set&gt;
+using namespace std;
+
+int main() {
+    set&lt;int&gt; s = {10, 18, 7, 15, 16, 30, 25, 40, 60, 2, 1, 70};  // a red-black tree inside
+    s.erase(16);
+    auto it = s.lower_bound(20);              // first key &gt;= 20
+    cout &lt;&lt; "first key >= 20: " &lt;&lt; *it &lt;&lt; "\n";
+    for (int x : s) cout &lt;&lt; x &lt;&lt; " ";       // in-order = sorted
+    cout &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output">first key &gt;= 20: 25
+1 2 7 10 15 18 25 30 40 60 70</pre>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Is this a red-black tree?</h3>
+  <p>Write a C function <code>isRedBlack(root)</code> that checks the BST order, root black, no red-red, and equal black
+  height on every path. Test it on one valid tree and two broken ones.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>One recursive function returns the black height of a subtree, or −1 if anything is wrong. It passes a (lo, hi) range down for the BST check.</p>
+<pre class="code" data-file="check.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+#define RED 1
+#define BLACK 0
+
+struct Node {
+    int key, color;
+    struct Node *left, *right;
+};
+
+struct Node *mk(int key, int color, struct Node *l, struct Node *r) {
+    struct Node *t = malloc(sizeof *t);
+    t-&gt;key = key; t-&gt;color = color; t-&gt;left = l; t-&gt;right = r;
+    return t;
+}
+
+/* returns black height (NULL counts 1), or -1 if a rule is broken */
+int check(struct Node *t, int lo, int hi) {
+    if (t == NULL) return 1;
+    if (t-&gt;key &lt;= lo || t-&gt;key &gt;= hi) return -1;              /* BST order */
+    if (t-&gt;color == RED &amp;&amp;
+        ((t-&gt;left &amp;&amp; t-&gt;left-&gt;color == RED) ||
+         (t-&gt;right &amp;&amp; t-&gt;right-&gt;color == RED))) return -1;    /* red-red */
+    int l = check(t-&gt;left, lo, t-&gt;key);
+    int r = check(t-&gt;right, t-&gt;key, hi);
+    if (l &lt; 0 || r &lt; 0 || l != r) return -1;                  /* black count */
+    return l + (t-&gt;color == BLACK);
+}
+
+int isRedBlack(struct Node *root) {
+    if (root &amp;&amp; root-&gt;color == RED) return 0;                 /* root black */
+    return check(root, -1000000, 1000000) &gt; 0;
+}
+
+int main(void) {
+    /* 20B (10R (5B, 15B), 30B (-, 40R)) : valid */
+    struct Node *a = mk(20, BLACK,
+                        mk(10, RED, mk(5, BLACK, NULL, NULL), mk(15, BLACK, NULL, NULL)),
+                        mk(30, BLACK, NULL, mk(40, RED, NULL, NULL)));
+    /* 20B (10R (5R, -), 30B) : red-red */
+    struct Node *b = mk(20, BLACK, mk(10, RED, mk(5, RED, NULL, NULL), NULL),
+                        mk(30, BLACK, NULL, NULL));
+    /* 20B (10B, -) : black heights 3 and 2 */
+    struct Node *c = mk(20, BLACK, mk(10, BLACK, NULL, NULL), NULL);
+    printf("tree a: %s\n", isRedBlack(a) ? "valid" : "NOT valid");
+    printf("tree b: %s\n", isRedBlack(b) ? "valid" : "NOT valid");
+    printf("tree c: %s\n", isRedBlack(c) ? "valid" : "NOT valid");
+    return 0;
+}
+</pre>
+<pre class="output">tree a: valid
+tree b: NOT valid
+tree c: NOT valid</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. How many keys can it hold?</h3>
+  <p>Print, for heights 0 to 4, the minimum and maximum number of keys in a 2-3 tree, and the maximum in a 2-3-4 tree.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="height.c">
+#include &lt;stdio.h&gt;
+
+/* height h = number of edges on the longest root-to-leaf path */
+long power(long b, int e) {
+    long r = 1;
+    while (e--) r *= b;
+    return r;
+}
+
+int main(void) {
+    printf("h  2-3 min  2-3 max  2-3-4 max\n");
+    for (int h = 0; h &lt;= 4; h++) {
+        long min23 = power(2, h + 1) - 1;   /* every node 1 key, 2 children */
+        long max23 = power(3, h + 1) - 1;   /* every node 2 keys, 3 children */
+        long max234 = power(4, h + 1) - 1;  /* every node 3 keys, 4 children */
+        printf("%d  %7ld  %7ld  %9ld\n", h, min23, max23, max234);
+    }
+    return 0;
+}
+</pre>
+<pre class="output">h  2-3 min  2-3 max  2-3-4 max
+0        1        2          3
+1        3        8         15
+2        7       26         63
+3       15       80        255
+4       31      242       1023</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Trace by hand: insert 1 to 7</h3>
+  <p>Insert <code>1, 2, 3, 4, 5, 6, 7</code> into an empty red-black tree. Write each recolour/rotation, draw the final
+  tree, then draw the matching 2-3-4 tree.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>3: RR rotation at 1 → 2B(1R, 3R). 4: uncle 1 red → recolour, 2 is root so stays black. 5: RR rotation at 3 → 4B(3R, 5R).
+  6: uncle 3 red → recolour at 4 (4 red, parent 2 black: ok). 7: RR rotation at 5 → 6B(5R, 7R).</p>
+  <figure class="diagram"><svg viewBox="0 0 204 244" style="max-width:204px" role="img" aria-label="red-black tree of 1 to 7"><path d="M148 168 L171 198" class="svg-line"/><path d="M148 168 L125 198" class="svg-line"/><path d="M114 106 L148 136" class="svg-line"/><path d="M114 106 L79 136" class="svg-line"/><path d="M73 44 L114 74" class="svg-line"/><path d="M73 44 L33 74" class="svg-line"/><circle cx="73" cy="28" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="73" y="33" text-anchor="middle" class="svg-ink mono" font-size="13">2</text><circle cx="33" cy="90" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="33" y="95" text-anchor="middle" class="svg-ink mono" font-size="13">1</text><circle cx="114" cy="90" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="114" y="95" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">4</text><circle cx="79" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="79" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">3</text><circle cx="148" cy="152" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/><text x="148" y="157" text-anchor="middle" class="svg-ink mono" font-size="13">6</text><circle cx="125" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="125" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">5</text><circle cx="171" cy="214" r="16" style="fill:var(--red);stroke:var(--red)"/><text x="171" y="219" text-anchor="middle" class="mono" font-size="13" style="fill:var(--surface)">7</text></svg>
+  <figcaption>Final: preorder 2B 1B 4R 3B 6B 5R 7R. As 2-3-4: root <code>[2 | 4]</code>, leaves <code>[1] [3] [5 | 6 | 7]</code>.</figcaption></figure>
+  <p>Check it with the visualiser or by changing <code>keys[]</code> in the program above.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>4. 2-3 tree deletion</h3>
+  <p>Starting from the final 2-3 tree of section 1 (root 30), delete <code>10</code>. Say whether you borrow or merge, and draw the result.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Leaf <code>[10]</code> becomes empty. Its sibling <code>[20]</code> has 1 key → <b>merge</b>: 15 comes down,
+  giving <code>[15 | 20]</code>. Now node <code>[15]</code>'s place is empty; its sibling <code>[50 | 70]</code> has 2 keys →
+  <b>borrow</b>: 50 goes up to the root, 30 comes down, and child <code>[40]</code> moves across. Result: root <code>[50]</code>,
+  left <code>[30]</code> with leaves <code>[15 | 20] [40]</code>, right <code>[70]</code> with leaves <code>[60] [80]</code>.</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<p>No platform asks you to code a full red-black tree. These problems are solved with the balanced-tree containers
+(<code>std::set</code> / <code>std::map</code> / <code>multiset</code>) that red-black trees give you.</p>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/validate-binary-search-tree/">LeetCode 98 · Validate Binary Search Tree</a></td><td class="diff-m">Medium</td><td>Pass (lo, hi) range down, same as practice 1</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/balance-a-binary-search-tree/">LeetCode 1382 · Balance a Binary Search Tree</a></td><td class="diff-m">Medium</td><td>In-order to array, rebuild from middle</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/my-calendar-i/">LeetCode 729 · My Calendar I</a></td><td class="diff-m">Medium</td><td><code>map</code> + <code>lower_bound</code> to find neighbours</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit/">LeetCode 1438 · Longest Continuous Subarray With Absolute Diff ≤ Limit</a></td><td class="diff-m">Medium</td><td>Sliding window + <code>multiset</code> for min and max</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/contains-duplicate-iii/">LeetCode 220 · Contains Duplicate III</a></td><td class="diff-h">Hard</td><td>Window of k in a <code>set</code>, <code>lower_bound(x − t)</code></td></tr>
+  <tr><td><a href="https://leetcode.com/problems/data-stream-as-disjoint-intervals/">LeetCode 352 · Data Stream as Disjoint Intervals</a></td><td class="diff-h">Hard</td><td>Ordered map of intervals, merge neighbours</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">In a 2-3 tree, where does a new level get added?</p>
+  <ol class="opts">
+    <li>Below the leaf where the key goes</li>
+    <li data-correct>At the top, when the root splits</li>
+    <li>Wherever the tree is shortest</li>
+    <li>A 2-3 tree never grows</li>
+  </ol>
+  <p class="why">Keys always go into existing leaves. Overflow pushes the middle key up; only a root split creates a new root. So all leaves stay on one level.</p>
+</div>
+<div class="quiz">
+  <p class="q">Maximum number of keys in a 2-3 tree of height 2 (root at height 0)?</p>
+  <ol class="opts">
+    <li>7</li>
+    <li>9</li>
+    <li data-correct>26</li>
+    <li>27</li>
+  </ol>
+  <p class="why">All 3-nodes: 1 + 3 + 9 = 13 nodes × 2 keys = 26 = 3<sup>3</sup> − 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">What colour is a newly inserted node in a red-black tree, and why?</p>
+  <ol class="opts">
+    <li>Black, so that no red-red conflict happens</li>
+    <li data-correct>Red, so that the black height of paths does not change</li>
+    <li>Same as its parent</li>
+    <li>Red only if it is a left child</li>
+  </ol>
+  <p class="why">A red node adds no black to any path, so rule 5 stays true. Only the red-red rule can break, and that is fixed locally.</p>
+</div>
+<div class="quiz">
+  <p class="q">New node and its parent are red. The uncle is red. What do you do?</p>
+  <ol class="opts">
+    <li data-correct>Recolour: parent and uncle black, grandparent red, then check the grandparent</li>
+    <li>LL or RR rotation at the grandparent</li>
+    <li>Colour the new node black</li>
+    <li>Nothing, it is allowed</li>
+  </ol>
+  <p class="why">Uncle red → recolour (= splitting a 4-node in the 2-3-4 view). Uncle black or NULL → rotation.</p>
+</div>
+<div class="quiz">
+  <p class="q">What is the maximum height of a red-black tree with n nodes?</p>
+  <ol class="opts">
+    <li>log<sub>2</sub> n</li>
+    <li>1.44 log<sub>2</sub> n</li>
+    <li data-correct>2 log<sub>2</sub>(n + 1)</li>
+    <li>n</li>
+  </ol>
+  <p class="why">The longest path alternates black and red, so it is at most twice the black height, and black height ≤ log<sub>2</sub>(n+1).</p>
+</div>
+<div class="quiz">
+  <p class="q">A black node with two red children corresponds to which 2-3-4 node?</p>
+  <ol class="opts">
+    <li>2-node</li>
+    <li>3-node</li>
+    <li data-correct>4-node (3 keys)</li>
+    <li>Two separate nodes</li>
+  </ol>
+  <p class="why">Reds are glued to their black parent: three keys in one node = a 4-node.</p>
+</div>
+<div class="quiz">
+  <p class="q">During red-black deletion, a recolour (sibling black with black children) is the same as which 2-3-4 operation?</p>
+  <ol class="opts">
+    <li>Split</li>
+    <li>Borrow from sibling</li>
+    <li data-correct>Merge with sibling</li>
+    <li>Root split</li>
+  </ol>
+  <p class="why">The sibling has only one key, so it cannot lend. The parent key comes down and merges with it; in the red-black tree the sibling turns red (glued).</p>
+</div>
+<div class="quiz">
+  <p class="q">Which data structure is <code>std::map</code> in GCC's library?</p>
+  <ol class="opts">
+    <li>Hash table</li>
+    <li>AVL tree</li>
+    <li data-correct>Red-black tree</li>
+    <li>B+ tree</li>
+  </ol>
+  <p class="why">libstdc++ uses <code>_Rb_tree</code> for map, set, multimap and multiset. <code>unordered_map</code> is the hash table.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Tree</th><th>Rule</th><th>Operations</th></tr>
+    <tr><td>2-3 tree</td><td>1–2 keys, 2–3 children, all leaves same level</td><td>insert: overflow → split, middle up; delete: borrow or merge; all <span class="cx good">O(log n)</span></td></tr>
+    <tr><td>2-3-4 tree</td><td>1–3 keys, 2–4 children, all leaves same level</td><td>same as 2-3; <span class="cx good">O(log n)</span></td></tr>
+    <tr><td>2-3 height</td><td colspan="2">min keys 2<sup>h+1</sup>−1, max 3<sup>h+1</sup>−1 (2-3-4 max: 4<sup>h+1</sup>−1)</td></tr>
+    <tr><td>Red-black rules</td><td colspan="2">BST · red/black · root black, NULL black · no red-red · same black count on every path</td></tr>
+    <tr><td>RB height</td><td colspan="2">log<sub>2</sub>(n+1) ≤ h ≤ 2 log<sub>2</sub>(n+1)</td></tr>
+    <tr><td>RB insert</td><td colspan="2">new node red · uncle red → recolour, go up · uncle black → LL/RR/LR/RL rotation, middle black · root black · <span class="cx good">O(log n)</span>, ≤ 2 rotations</td></tr>
+    <tr><td>RB delete</td><td colspan="2">red removed → done · black removed → double black: sibling red → rotate; sibling black + black kids → recolour; sibling black + red kid → rotate · <span class="cx good">O(log n)</span>, ≤ 3 rotations</td></tr>
+    <tr><td>RB ↔ 2-3-4</td><td colspan="2">black + its red children = one node · insert: recolour = split, rotation = fill · delete: recolour = merge, rotation = borrow</td></tr>
+    <tr><td>In C++</td><td colspan="2"><code>std::set</code>, <code>std::map</code>, <code>multiset</code>, <code>multimap</code> = red-black trees</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+// Red-black insertion visualiser with 2-3-4 view
+(function () {
+  const stage = document.getElementById('rb-stage'), log = document.getElementById('rb-log');
+  let root = null, busy = false, view234 = false, last = null;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isRed = (n) => !!n && n.c === 'R';
+
+  function rotL(x) {
+    const y = x.r; x.r = y.l; if (y.l) y.l.p = x; y.p = x.p;
+    if (!x.p) root = y; else if (x === x.p.l) x.p.l = y; else x.p.r = y;
+    y.l = x; x.p = y;
+  }
+  function rotR(x) {
+    const y = x.l; x.l = y.r; if (y.r) y.r.p = x; y.p = x.p;
+    if (!x.p) root = y; else if (x === x.p.l) x.p.l = y; else x.p.r = y;
+    y.r = x; x.p = y;
+  }
+  function circle(x, y, n, hl) {
+    const red = n.c === 'R';
+    let s = '';
+    if (hl) s += `<circle cx="${x}" cy="${y}" r="21" class="svg-mark"/>`;
+    s += red ? `<circle cx="${x}" cy="${y}" r="16" style="fill:var(--red);stroke:var(--red)"/>`
+             : `<circle cx="${x}" cy="${y}" r="16" style="fill:var(--surface);stroke:var(--ink);stroke-width:3"/>`;
+    s += `<text x="${x}" y="${y + 5}" text-anchor="middle" class="mono${red ? '' : ' svg-ink'}" font-size="13"${red ? ' style="fill:var(--surface)"' : ''}>${n.k}</text>`;
+    return s;
+  }
+  function drawRB(hl) {
+    if (!root) { stage.innerHTML = '<p class="svg-muted">(empty tree)</p>'; return; }
+    let i = 0, maxD = 0; const pos = new Map();
+    (function ino(n, d) { if (!n) return; ino(n.l, d + 1); pos.set(n, [i++, d]); maxD = Math.max(maxD, d); ino(n.r, d + 1); })(root, 0);
+    const gx = 44, W = i * gx + 20, H = maxD * 60 + 50, X = (n) => 10 + gx / 2 + pos.get(n)[0] * gx, Y = (n) => 25 + pos.get(n)[1] * 60;
+    let lines = '', nodes = '';
+    pos.forEach((v, n) => {
+      for (const c of [n.l, n.r]) if (c) lines += `<path d="M${X(n)} ${Y(n)} L${X(c)} ${Y(c)}" class="svg-line"/>`;
+      nodes += circle(X(n), Y(n), n, n === hl);
+    });
+    stage.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W}px;width:100%">${lines}${nodes}</svg>`;
+  }
+  function draw234() {
+    if (!root) { stage.innerHTML = '<p class="svg-muted">(empty tree)</p>'; return; }
+    // group: a black node plus its red children
+    function group(n) {
+      const keys = [], kids = [];
+      const parts = [];
+      if (isRed(n.l)) parts.push(n.l.l, n.l.k, n.l.r); else parts.push(n.l);
+      parts.push(n.k);
+      if (isRed(n.r)) parts.push(n.r.l, n.r.k, n.r.r); else parts.push(n.r);
+      for (const p of parts) if (typeof p === 'number') keys.push(p); else kids.push(p);
+      return { keys, kids: kids.every((k) => !k) ? [] : kids.map((k) => (k ? group(k) : null)) };
+    }
+    const g = group(root);
+    let slot = 0, maxD = 0;
+    const w = (n) => 16 + 8.5 * n.keys.join(' | ').length;
+    const gx = 96;
+    (function lay(n, d) {
+      maxD = Math.max(maxD, d);
+      if (!n.kids.length) { n.x = slot++; } else { const xs = n.kids.map((c) => lay(c, d + 1)); n.x = (xs[0] + xs[xs.length - 1]) / 2; }
+      n.d = d; return n.x;
+    })(g, 0);
+    const W = slot * gx + 20, H = maxD * 62 + 50, X = (n) => 10 + gx / 2 + n.x * gx, Y = (n) => 25 + n.d * 62;
+    let lines = '', nodes = '';
+    (function dr(n) {
+      for (const c of n.kids) if (c) { lines += `<path d="M${X(n)} ${Y(n) + 15} L${X(c)} ${Y(c) - 15}" class="svg-line"/>`; dr(c); }
+      const ww = w(n);
+      nodes += `<rect x="${X(n) - ww / 2}" y="${Y(n) - 15}" width="${ww}" height="30" rx="5" class="svg-box"/><text x="${X(n)}" y="${Y(n) + 5}" text-anchor="middle" class="svg-ink mono" font-size="13">${n.keys.join(' | ')}</text>`;
+    })(g);
+    stage.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W}px;width:100%">${lines}${nodes}</svg>`;
+  }
+  const draw = (hl) => { last = hl; view234 ? draw234() : drawRB(hl); };
+  function blackHeight(n) { if (!n) return 1; const l = blackHeight(n.l); return l + (n.c === 'B' ? 1 : 0); }
+
+  async function insert(k) {
+    let p = null, t = root;
+    while (t) { p = t; if (k === t.k) { log.textContent = `${k} is already in the tree (no duplicates).`; return; } t = k < t.k ? t.l : t.r; }
+    const z = { k, c: 'R', l: null, r: null, p };
+    if (!p) root = z; else if (k < p.k) p.l = z; else p.r = z;
+    draw(z); log.textContent = `insert ${k}: BST insert as a RED node` + (p ? ` under ${p.k} (${p.c === 'R' ? 'red' : 'black'})` : ' (empty tree)');
+    await sleep(900);
+    let x = z;
+    while (isRed(x.p)) {
+      const par = x.p, g = par.p, u = par === g.l ? g.r : g.l;
+      draw(x); log.textContent = `red-red: ${x.k} and parent ${par.k} are both red. Uncle = ${u ? u.k + (isRed(u) ? ' (RED)' : ' (black)') : 'NULL (black)'}`;
+      await sleep(1100);
+      if (isRed(u)) {
+        par.c = 'B'; u.c = 'B'; g.c = 'R';
+        draw(g); log.textContent = `uncle red → RECOLOUR: ${par.k}, ${u.k} black, ${g.k} red (2-3-4: split a full node, ${g.k} moves up). Check again at ${g.k}.`;
+        await sleep(1300);
+        x = g;
+      } else {
+        let kind, mid;
+        if (par === g.l) {
+          if (x === par.r) { kind = 'LR'; rotL(par); mid = x; } else { kind = 'LL'; mid = par; }
+          rotR(g);
+        } else {
+          if (x === par.l) { kind = 'RL'; rotR(par); mid = x; } else { kind = 'RR'; mid = par; }
+          rotL(g);
+        }
+        mid.c = 'B'; g.c = 'R';
+        draw(mid); log.textContent = `uncle black → ${kind} ROTATION at ${g.k}: ${mid.k} goes up as black, ${g.k} becomes red.`;
+        await sleep(1300);
+        break;
+      }
+    }
+    if (root.c === 'R') { root.c = 'B'; draw(root); log.textContent = `root ${root.k} is red → make it black (rule 3).`; await sleep(900); }
+    draw(null); log.textContent = `done inserting ${k}. Black height (counting NULL) = ${blackHeight(root)}.`;
+  }
+  async function run(keys) {
+    if (busy) return; busy = true;
+    try { for (const k of keys) await insert(k); } finally { busy = false; }
+  }
+  document.getElementById('rb-ins').onclick = () => {
+    const k = parseInt(document.getElementById('rb-key').value, 10);
+    if (Number.isNaN(k)) { log.textContent = 'Type a whole number.'; return; }
+    run([k]);
+  };
+  document.getElementById('rb-demo').onclick = () => { if (busy) return; root = null; run([10, 18, 7, 15, 16, 30, 25, 40, 60, 2, 1, 70]); };
+  document.getElementById('rb-seq').onclick = () => { if (busy) return; root = null; run([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]); };
+  document.getElementById('rb-reset').onclick = () => { if (busy) return; root = null; draw(null); log.textContent = 'Empty tree.'; };
+  const vb = document.getElementById('rb-view');
+  vb.onclick = () => { view234 = !view234; vb.textContent = view234 ? 'Show as red-black' : 'Show as 2-3-4'; draw(last); };
+  draw(null);
+})();
+</script>
+</body>
+</html>
