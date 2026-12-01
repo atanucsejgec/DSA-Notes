@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Queues · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="13" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 13 · Linear data structures · Course folder "14 - Queues"</p>
+<h1>Queues</h1>
+<p class="lead">A queue is a line at a ticket counter: people join at the back and leave from the front.
+<b>FIFO</b> (first in first out) is the rule behind CPU scheduling, printers, BFS on graphs and every buffer.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The queue ADT and why we need <b>two</b> pointers (<code>front</code>, <code>rear</code>)</li>
+    <li>Queue using an array in C and as a C++ class, and the drawback of that simple queue</li>
+    <li>Circular queue: <code>(rear+1) % size</code>, full and empty conditions</li>
+    <li>Queue using a linked list</li>
+    <li>DEQUE (double ended queue), input/output restricted</li>
+    <li>Priority queues: two methods</li>
+    <li>Queue using two stacks</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The videos use CodeBlocks / Xcode. In VS Code: <code>gcc -Wall main.c -o main &amp;&amp; ./main</code> or
+  <code>g++ -Wall main.cpp -o main &amp;&amp; ./main</code> in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>).
+  While debugging a circular queue, watch <code>q.front</code>, <code>q.rear</code> and <code>q.Q[0]@7</code> together; seeing
+  <code>rear</code> wrap from 6 to 0 makes the idea click.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="adt">1. Queue ADT</h2>
+<p>A queue is a collection where <mark>insertion happens at one end (<b>rear</b>) and deletion at the other end (<b>front</b>)</mark>.
+The first element in is the first one out: <b>FIFO</b>. Compare with a stack, where both happen at the same end.</p>
+<table>
+  <tr><th>ADT part</th><th>What it is</th></tr>
+  <tr><td>Data</td><td>Space for elements + <code>front</code> pointer (for deletion) + <code>rear</code> pointer (for insertion)</td></tr>
+  <tr><td><code>enqueue(x)</code></td><td>Insert x at the rear</td></tr>
+  <tr><td><code>dequeue()</code></td><td>Delete and return the front element</td></tr>
+  <tr><td><code>isEmpty()</code>, <code>isFull()</code></td><td>Check state</td></tr>
+  <tr><td><code>first()</code>, <code>last()</code></td><td>Look at the front / rear element</td></tr>
+</table>
+<p>Implementations: <b>array</b> (simple, then circular) and <b>linked list</b>. Bari also notes a queue can be built from
+<b>two stacks</b> (section 10).</p>
+
+<!-- ============================================================ -->
+<h2 id="single">2. Queue using a single pointer</h2>
+<p>Use only <code>rear</code>, like the <code>length</code> of an array. Insert: <code>rear++; Q[rear] = x</code>
+<span class="cx good">O(1)</span>. Delete: the front element is always <code>Q[0]</code>, so after removing it every other element
+must <b>shift left</b> by one <span class="cx bad">O(n)</span>. Insertion and deletion should both be fast, so one pointer is not
+enough.</p>
+
+<h2 id="two">3. Queue using two pointers</h2>
+<p>Add a second index <code>front</code>. Bari's convention: <mark><code>front</code> points to the position <b>just before</b> the
+first element</mark>; <code>rear</code> points to the last element. Start with <code>front = rear = -1</code>.</p>
+<ul>
+  <li><b>enqueue</b>: <code>rear++; Q[rear] = x;</code> <span class="cx good">O(1)</span></li>
+  <li><b>dequeue</b>: <code>front++; x = Q[front];</code> <span class="cx good">O(1)</span>, no shifting</li>
+  <li><b>empty</b>: <code>front == rear</code></li>
+  <li><b>full</b>: <code>rear == size - 1</code></li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Array queue of size 7 after enqueue 5,8,9,3 and one dequeue">
+    <g class="mono">
+      <rect x="40"  y="40" width="60" height="40" class="svg-box"/><text x="60" y="66" class="svg-muted">5</text>
+      <rect x="100" y="40" width="60" height="40" class="svg-mark"/><text x="124" y="66" class="svg-ink">8</text>
+      <rect x="160" y="40" width="60" height="40" class="svg-mark"/><text x="184" y="66" class="svg-ink">9</text>
+      <rect x="220" y="40" width="60" height="40" class="svg-mark"/><text x="244" y="66" class="svg-ink">3</text>
+      <rect x="280" y="40" width="60" height="40" class="svg-box"/>
+      <rect x="340" y="40" width="60" height="40" class="svg-box"/>
+      <rect x="400" y="40" width="60" height="40" class="svg-box"/>
+      <text x="64" y="30" class="svg-muted">0</text><text x="124" y="30" class="svg-muted">1</text><text x="184" y="30" class="svg-muted">2</text>
+      <text x="244" y="30" class="svg-muted">3</text><text x="304" y="30" class="svg-muted">4</text><text x="364" y="30" class="svg-muted">5</text><text x="424" y="30" class="svg-muted">6</text>
+      <text x="45" y="105" class="svg-ink">↑ front = 0</text>
+      <text x="220" y="105" class="svg-ink">↑ rear = 3</text>
+      <text x="40" y="130" class="svg-muted">5 was dequeued: front moved to 0 (one before the first element 8)</text>
+    </g>
+  </svg>
+  <figcaption>Elements live in <code>front+1 … rear</code>. Count = <code>rear − front</code>.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="array">4. Implementing queue using array (C)</h2>
+<pre class="code" data-file="queue_array.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Queue {
+    int size;
+    int front;
+    int rear;
+    int *Q;
+};
+
+void create(struct Queue *q, int size) {
+    q-&gt;size = size;
+    q-&gt;front = q-&gt;rear = -1;
+    q-&gt;Q = (int *)malloc(q-&gt;size * sizeof(int));
+}
+
+void enqueue(struct Queue *q, int x) {
+    if (q-&gt;rear == q-&gt;size - 1)
+        printf("Queue is full\n");
+    else {
+        q-&gt;rear++;
+        q-&gt;Q[q-&gt;rear] = x;
+    }
+}
+
+int dequeue(struct Queue *q) {
+    int x = -1;
+    if (q-&gt;front == q-&gt;rear)
+        printf("Queue is empty\n");
+    else {
+        q-&gt;front++;
+        x = q-&gt;Q[q-&gt;front];
+    }
+    return x;
+}
+
+void display(struct Queue q) {
+    for (int i = q.front + 1; i &lt;= q.rear; i++)
+        printf("%d ", q.Q[i]);
+    printf("\n");
+}
+
+int main(void) {
+    struct Queue q;
+    create(&amp;q, 5);
+    enqueue(&amp;q, 10); enqueue(&amp;q, 20); enqueue(&amp;q, 30);
+    display(q);
+    printf("dequeued %d\n", dequeue(&amp;q));
+    display(q);
+    enqueue(&amp;q, 40); enqueue(&amp;q, 50);
+    enqueue(&amp;q, 60);                  // rear is at the end already
+    display(q);
+    free(q.Q);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>10 20 30
+dequeued 10
+20 30
+Queue is full
+20 30 40 50</pre>
+<p>Look at the last two lines: only 4 elements are in a queue of size 5, yet it says <b>full</b>. That is the drawback (section 5).</p>
+
+<h3>Let's code: queue in C++</h3>
+<pre class="code" data-file="queue_class.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Queue {
+    int size, front, rear;
+    int *Q;
+public:
+    Queue(int size = 10) : size(size), front(-1), rear(-1) { Q = new int[size]; }
+    ~Queue() { delete[] Q; }
+    bool isEmpty() const { return front == rear; }
+    bool isFull() const { return rear == size - 1; }
+    void enqueue(int x);
+    int dequeue();
+    void display() const;
+};
+
+void Queue::enqueue(int x) {
+    if (isFull()) cout &lt;&lt; "Queue Overflow" &lt;&lt; endl;
+    else Q[++rear] = x;
+}
+
+int Queue::dequeue() {
+    if (isEmpty()) { cout &lt;&lt; "Queue Underflow" &lt;&lt; endl; return -1; }
+    return Q[++front];
+}
+
+void Queue::display() const {
+    for (int i = front + 1; i &lt;= rear; i++) cout &lt;&lt; Q[i] &lt;&lt; (i &lt; rear ? " &lt;- " : "");
+    cout &lt;&lt; endl;
+}
+
+int main() {
+    Queue q(5);
+    int A[] = {1, 3, 5, 7, 9};
+    for (int x : A) q.enqueue(x);
+    q.display();
+    q.enqueue(11);
+    cout &lt;&lt; q.dequeue() &lt;&lt; " " &lt;&lt; q.dequeue() &lt;&lt; endl;
+    q.display();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 &lt;- 3 &lt;- 5 &lt;- 7 &lt;- 9
+Queue Overflow
+1 3
+5 &lt;- 7 &lt;- 9</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p><code>cout &lt;&lt; q.dequeue() &lt;&lt; " " &lt;&lt; q.dequeue()</code> relies on C++17's left-to-right order for <code>&lt;&lt;</code>.
+  Before C++17 the two calls could run in either order. When order matters, store in variables first.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="drawback">5. Drawback of queue using array</h2>
+<ol>
+  <li><b>Space of deleted elements cannot be reused.</b> <code>front</code> only moves forward, so the cells before it are wasted.</li>
+  <li><b>Every location can be used only once.</b></li>
+  <li><b>The queue can be both empty and full</b>: after filling and deleting everything, <code>front == rear == size-1</code>.
+    It is empty (<code>front==rear</code>) and full (<code>rear==size-1</code>) at the same time.</li>
+</ol>
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="Queue that is empty and full at the same time">
+    <g class="mono">
+      <rect x="40"  y="30" width="60" height="40" class="svg-box"/><text x="62" y="56" class="svg-muted">×</text>
+      <rect x="100" y="30" width="60" height="40" class="svg-box"/><text x="122" y="56" class="svg-muted">×</text>
+      <rect x="160" y="30" width="60" height="40" class="svg-box"/><text x="182" y="56" class="svg-muted">×</text>
+      <rect x="220" y="30" width="60" height="40" class="svg-box"/><text x="242" y="56" class="svg-muted">×</text>
+      <rect x="280" y="30" width="60" height="40" class="svg-mark"/><text x="302" y="56" class="svg-muted">×</text>
+      <text x="270" y="95" class="svg-ink">↑ front = rear = 4</text>
+      <text x="370" y="56" class="svg-ink">empty AND full!</text>
+    </g>
+  </svg>
+  <figcaption>All 5 cells were used once and dequeued. Nothing can be added any more.</figcaption>
+</figure>
+<p><b>Solutions</b>:</p>
+<ul>
+  <li><b>Resetting pointers</b>: whenever the queue becomes empty (<code>front == rear</code>), set both back to -1.
+    Helps only when the queue empties completely; no guarantee.</li>
+  <li><b>Circular queue</b>: let <code>rear</code> wrap around to index 0 and reuse the free cells. This is the real fix.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="circular">6. Circular queue</h2>
+<p>Think of the array as a ring: after the last index comes index 0. Bari's version starts with
+<code>front = rear = 0</code> and <mark>keeps one cell always empty</mark>, so full and empty can be told apart.</p>
+<ul>
+  <li>Move forward: <code>rear = (rear + 1) % size</code>, <code>front = (front + 1) % size</code></li>
+  <li><b>empty</b>: <code>front == rear</code></li>
+  <li><b>full</b>: <code>(rear + 1) % size == front</code> (the next cell after rear is front)</li>
+  <li>A circular queue of size n holds at most <b>n − 1</b> elements.</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Circular queue of size 7 with front 5 and rear 2, wrapping around">
+    <g class="mono">
+      <circle cx="160" cy="115" r="90" class="svg-line"/>
+      <rect x="140" y="12" width="40" height="30" class="svg-mark"/><text x="155" y="32" class="svg-ink">30</text>
+      <rect x="215" y="40" width="40" height="30" class="svg-mark"/><text x="228" y="60" class="svg-ink">40</text>
+      <rect x="240" y="110" width="40" height="30" class="svg-mark"/><text x="253" y="130" class="svg-ink">50</text>
+      <rect x="205" y="175" width="40" height="30" class="svg-box"/>
+      <rect x="75" y="175" width="40" height="30" class="svg-box"/>
+      <rect x="40" y="110" width="40" height="30" class="svg-box"/>
+      <rect x="65" y="40" width="40" height="30" class="svg-mark"/><text x="78" y="60" class="svg-ink">20</text>
+      <text x="150" y="58" class="svg-muted">0</text><text x="212" y="88" class="svg-muted">1</text>
+      <text x="222" y="125" class="svg-muted">2</text><text x="200" y="170" class="svg-muted">3</text>
+      <text x="110" y="170" class="svg-muted">4</text><text x="88" y="125" class="svg-muted">5</text>
+      <text x="100" y="88" class="svg-muted">6</text>
+      <text x="290" y="130" class="svg-ink">← rear = 2</text>
+      <text x="0" y="100" class="svg-ink">front=5→</text>
+      <text x="340" y="40" class="svg-ink">size = 7</text>
+      <text x="340" y="70" class="svg-ink">elements: Q[6], Q[0], Q[1], Q[2]</text>
+      <text x="340" y="100" class="svg-ink">          20   30   40   50</text>
+      <text x="340" y="140" class="svg-muted">next enqueue → index (2+1)%7 = 3</text>
+      <text x="340" y="165" class="svg-muted">next dequeue → index (5+1)%7 = 6</text>
+      <text x="340" y="195" class="svg-muted">full when (rear+1)%7 == front</text>
+    </g>
+  </svg>
+  <figcaption>The queue has wrapped: rear went past index 6 to 0, 1, 2. Front is the empty cell just before the first element.</figcaption>
+</figure>
+
+<h3>Let's code: circular queue (C)</h3>
+<pre class="code" data-file="circular.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Queue {
+    int size;
+    int front;
+    int rear;
+    int *Q;
+};
+
+void create(struct Queue *q, int size) {
+    q-&gt;size = size;
+    q-&gt;front = q-&gt;rear = 0;
+    q-&gt;Q = (int *)malloc(q-&gt;size * sizeof(int));
+}
+
+void enqueue(struct Queue *q, int x) {
+    if ((q-&gt;rear + 1) % q-&gt;size == q-&gt;front)
+        printf("Queue is full (cannot add %d)\n", x);
+    else {
+        q-&gt;rear = (q-&gt;rear + 1) % q-&gt;size;
+        q-&gt;Q[q-&gt;rear] = x;
+    }
+}
+
+int dequeue(struct Queue *q) {
+    int x = -1;
+    if (q-&gt;front == q-&gt;rear)
+        printf("Queue is empty\n");
+    else {
+        q-&gt;front = (q-&gt;front + 1) % q-&gt;size;
+        x = q-&gt;Q[q-&gt;front];
+    }
+    return x;
+}
+
+void display(struct Queue q) {
+    int i = q.front;
+    while (i != q.rear) {
+        i = (i + 1) % q.size;
+        printf("%d ", q.Q[i]);
+    }
+    printf("  (front=%d rear=%d)\n", q.front, q.rear);
+}
+
+int main(void) {
+    struct Queue q;
+    create(&amp;q, 5);                       // holds at most 4
+    enqueue(&amp;q, 10); enqueue(&amp;q, 20); enqueue(&amp;q, 30); enqueue(&amp;q, 40);
+    enqueue(&amp;q, 50);
+    display(q);
+    int a = dequeue(&amp;q);
+    int b = dequeue(&amp;q);
+    printf("dequeued %d, %d\n", a, b);
+    enqueue(&amp;q, 50); enqueue(&amp;q, 60);   // these wrap around to 0 and 1
+    display(q);
+    free(q.Q);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Queue is full (cannot add 50)
+10 20 30 40   (front=0 rear=4)
+dequeued 10, 20
+30 40 50 60   (front=2 rear=1)</pre>
+
+<div class="box tip"><span class="box-title">💡 Why one cell stays empty</span>
+  <p>If all 5 cells could be filled, a full queue would also have <code>front == rear</code>, the same as empty. Wasting one cell
+  keeps the two conditions different. The other fix is to keep a <code>count</code> variable (LeetCode 622 often does that).</p>
+</div>
+
+<div class="viz" id="viz-cq">
+  <p class="viz-title">Circular queue</p>
+  <p>Size n, one cell always kept empty. Watch <code>front</code> (F) and <code>rear</code> (R) move with <code>% n</code>.</p>
+  <div class="viz-controls">
+    <label class="mono">n <input id="cq-n" value="7" aria-label="Size" style="width:3.5rem"></label>
+    <button id="cq-reset">Reset</button>
+    <input id="cq-x" value="5" aria-label="Value to enqueue" style="width:4rem">
+    <button id="cq-enq">Enqueue</button><button id="cq-deq">Dequeue</button>
+  </div>
+  <div class="viz-stage" id="cq-stage" style="justify-content:center"></div>
+  <div class="viz-stage" id="cq-row" style="margin-top:.5rem"></div>
+  <div class="viz-log" id="cq-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="linked">7. Queue using linked list</h2>
+<p>Keep two pointers: <code>front</code> to the first node (delete here) and <code>rear</code> to the last node (insert here).
+Both operations are <span class="cx good">O(1)</span>. No fixed size: full only when <code>malloc</code> returns <code>NULL</code>.
+Empty when <code>front == NULL</code>.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Linked list queue with front at 6 and rear at 9">
+    <g class="mono">
+      <text x="40" y="25" class="svg-ink">front</text><path d="M60 30 V45" class="svg-line"/><path d="M55 39 L60 46 L65 39" class="svg-line"/>
+      <rect x="30" y="48" width="45" height="34" class="svg-box"/><text x="45" y="70" class="svg-ink">6</text>
+      <rect x="75" y="48" width="30" height="34" class="svg-box"/><text x="83" y="70" class="svg-ink">●</text>
+      <path d="M95 65 H150" class="svg-line"/><path d="M142 60 L150 65 L142 70" class="svg-line"/>
+      <rect x="150" y="48" width="45" height="34" class="svg-box"/><text x="165" y="70" class="svg-ink">3</text>
+      <rect x="195" y="48" width="30" height="34" class="svg-box"/><text x="203" y="70" class="svg-ink">●</text>
+      <path d="M215 65 H270" class="svg-line"/><path d="M262 60 L270 65 L262 70" class="svg-line"/>
+      <rect x="270" y="48" width="45" height="34" class="svg-box"/><text x="285" y="70" class="svg-ink">8</text>
+      <rect x="315" y="48" width="30" height="34" class="svg-box"/><text x="323" y="70" class="svg-ink">●</text>
+      <path d="M335 65 H390" class="svg-line"/><path d="M382 60 L390 65 L382 70" class="svg-line"/>
+      <rect x="390" y="48" width="45" height="34" class="svg-mark"/><text x="405" y="70" class="svg-ink">9</text>
+      <rect x="435" y="48" width="45" height="34" class="svg-mark"/><text x="438" y="70" class="svg-ink">NULL</text>
+      <text x="395" y="112" class="svg-ink">rear</text><path d="M412 98 V86" class="svg-line"/>
+      <text x="500" y="60" class="svg-muted">dequeue here ←</text>
+      <text x="500" y="85" class="svg-muted">enqueue after rear</text>
+    </g>
+  </svg>
+  <figcaption>Enqueue: <code>rear-&gt;next = t; rear = t</code>. Dequeue: <code>p = front; front = front-&gt;next; free(p)</code>.</figcaption>
+</figure>
+<pre class="code" data-file="queue_ll.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    int data;
+    struct Node *next;
+} *front = NULL, *rear = NULL;
+
+void enqueue(int x) {
+    struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+    if (t == NULL) {
+        printf("Queue is full\n");
+        return;
+    }
+    t-&gt;data = x;
+    t-&gt;next = NULL;
+    if (front == NULL)          // first node: both point to it
+        front = rear = t;
+    else {
+        rear-&gt;next = t;
+        rear = t;
+    }
+}
+
+int dequeue(void) {
+    int x = -1;
+    if (front == NULL)
+        printf("Queue is empty\n");
+    else {
+        struct Node *p = front;
+        front = front-&gt;next;
+        if (front == NULL) rear = NULL;   // queue became empty
+        x = p-&gt;data;
+        free(p);
+    }
+    return x;
+}
+
+void display(void) {
+    for (struct Node *p = front; p; p = p-&gt;next)
+        printf("%d ", p-&gt;data);
+    printf("\n");
+}
+
+int main(void) {
+    enqueue(6); enqueue(3); enqueue(8); enqueue(9);
+    display();
+    int a = dequeue();
+    int b = dequeue();
+    printf("dequeued %d %d\n", a, b);
+    display();
+    dequeue(); dequeue();
+    dequeue();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>6 3 8 9
+dequeued 6 3
+8 9
+Queue is empty</pre>
+
+<!-- ============================================================ -->
+<h2 id="deque">8. Double ended queue (DEQUE)</h2>
+<p>A DEQUE allows insertion <b>and</b> deletion at <b>both</b> ends. It does not follow strict FIFO. With an array and
+Bari's pointers, <code>front</code> is used for both inserting and deleting at the front, and <code>rear</code> for both at the rear.</p>
+<table>
+  <tr><th>Kind</th><th>Insert front</th><th>Insert rear</th><th>Delete front</th><th>Delete rear</th></tr>
+  <tr><td>Normal queue</td><td>✗</td><td>✓</td><td>✓</td><td>✗</td></tr>
+  <tr><td>DEQUE</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+  <tr><td>Input-restricted DEQUE</td><td>✗</td><td>✓</td><td>✓</td><td>✓</td></tr>
+  <tr><td>Output-restricted DEQUE</td><td>✓</td><td>✓</td><td>✓</td><td>✗</td></tr>
+</table>
+<p>The course's array DEQUE is linear: inserting at the front works only if <code>front</code> is not -1 (there is free space
+before the first element). Below is a <b>circular</b> deque so every free cell can be used. All four operations
+<span class="cx good">O(1)</span>.</p>
+<pre class="code" data-file="deque.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Deque {
+    int size, front, rear;   // front = cell before first, rear = last (circular, one cell empty)
+    int *Q;
+public:
+    Deque(int n) : size(n), front(0), rear(0) { Q = new int[n]; }
+    ~Deque() { delete[] Q; }
+    bool isEmpty() const { return front == rear; }
+    bool isFull() const { return (rear + 1) % size == front; }
+
+    void pushRear(int x) {
+        if (isFull()) { cout &lt;&lt; "Full" &lt;&lt; endl; return; }
+        rear = (rear + 1) % size;
+        Q[rear] = x;
+    }
+    void pushFront(int x) {
+        if (isFull()) { cout &lt;&lt; "Full" &lt;&lt; endl; return; }
+        Q[front] = x;                       // the empty cell becomes the first element
+        front = (front - 1 + size) % size;  // move back, wrapping to size-1
+    }
+    int popFront() {
+        if (isEmpty()) return -1;
+        front = (front + 1) % size;
+        return Q[front];
+    }
+    int popRear() {
+        if (isEmpty()) return -1;
+        int x = Q[rear];
+        rear = (rear - 1 + size) % size;
+        return x;
+    }
+    void display() const {
+        for (int i = (front + 1) % size; i != (rear + 1) % size; i = (i + 1) % size)
+            cout &lt;&lt; Q[i] &lt;&lt; " ";
+        cout &lt;&lt; endl;
+    }
+};
+
+int main() {
+    Deque d(6);
+    d.pushRear(3); d.pushRear(4);
+    d.pushFront(2); d.pushFront(1);
+    d.display();
+    int f = d.popFront();
+    int r = d.popRear();
+    cout &lt;&lt; "popFront " &lt;&lt; f &lt;&lt; ", popRear " &lt;&lt; r &lt;&lt; endl;
+    d.display();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1 2 3 4
+popFront 1, popRear 4
+2 3</pre>
+<div class="box info"><span class="box-title">🔍 Not in the video: STL</span>
+  <p><code>std::queue&lt;T&gt;</code>: <code>push</code>, <code>pop</code> (void), <code>front</code>, <code>back</code>, <code>empty</code>, <code>size</code>.
+  <code>std::deque&lt;T&gt;</code>: <code>push_front</code>, <code>push_back</code>, <code>pop_front</code>, <code>pop_back</code>, plus O(1) indexing <code>d[i]</code>.
+  A deque is the tool for <b>sliding window maximum</b> (LeetCode 239): keep indexes with decreasing values.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="priority">9. Priority queues</h2>
+<p>In a priority queue, each element has a <b>priority</b> and the element with the highest priority is deleted first, not the oldest.
+Bari shows two methods.</p>
+
+<h3>Method 1: limited set of priorities</h3>
+<p>Example: an OS has 3 priority levels for processes. Keep <b>one ordinary FIFO queue per priority</b>. Insert an element into the queue
+of its priority. Delete from Q1 first; only if Q1 is empty, from Q2; then Q3. Inside a level the order is still FIFO.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="Three queues, one per priority">
+    <g class="mono">
+      <text x="20" y="35" class="svg-ink">Q1 (high)</text>
+      <rect x="130" y="15" width="40" height="30" class="svg-mark"/><text x="145" y="35" class="svg-ink">A</text>
+      <rect x="170" y="15" width="40" height="30" class="svg-mark"/><text x="185" y="35" class="svg-ink">D</text>
+      <text x="20" y="80" class="svg-ink">Q2</text>
+      <rect x="130" y="60" width="40" height="30" class="svg-box"/><text x="145" y="80" class="svg-ink">B</text>
+      <rect x="170" y="60" width="40" height="30" class="svg-box"/><text x="185" y="80" class="svg-ink">E</text>
+      <rect x="210" y="60" width="40" height="30" class="svg-box"/><text x="225" y="80" class="svg-ink">G</text>
+      <text x="20" y="125" class="svg-ink">Q3 (low)</text>
+      <rect x="130" y="105" width="40" height="30" class="svg-box"/><text x="145" y="125" class="svg-ink">C</text>
+      <text x="320" y="60" class="svg-ink">delete order: A D B E G C</text>
+      <text x="320" y="90" class="svg-muted">insert O(1), delete O(#levels)</text>
+    </g>
+  </svg>
+  <figcaption>Higher queues are served first; lower ones wait (and can <b>starve</b> if high-priority work keeps coming).</figcaption>
+</figure>
+
+<h3>Method 2: element value is its priority</h3>
+<p>Here the element itself is its priority, e.g. "smaller number = higher priority". Using an array:</p>
+<table>
+  <tr><th>Choice</th><th>Insert</th><th>Delete (min)</th></tr>
+  <tr><td>Insert at end, search min to delete (then shift)</td><td><span class="cx good">O(1)</span></td><td><span class="cx bad">O(n)</span></td></tr>
+  <tr><td>Keep the array sorted (largest first), delete from the end</td><td><span class="cx bad">O(n)</span></td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td>Heap (section on Heap, later)</td><td><span class="cx">O(log n)</span></td><td><span class="cx">O(log n)</span></td></tr>
+</table>
+
+<pre class="code" data-file="priority.c">
+#include &lt;stdio.h&gt;
+
+/* Method 1: three priorities, one array-queue per level */
+#define LEVELS 3
+#define CAP 10
+char Q[LEVELS][CAP];
+int front[LEVELS] = {-1, -1, -1}, rear[LEVELS] = {-1, -1, -1};
+
+void insert(char x, int priority) {          // priority 1 = highest
+    int k = priority - 1;
+    if (rear[k] == CAP - 1) { printf("Q%d full\n", priority); return; }
+    Q[k][++rear[k]] = x;
+}
+
+char delete(void) {
+    for (int k = 0; k &lt; LEVELS; k++)
+        if (front[k] != rear[k])
+            return Q[k][++front[k]];
+    return '-';                               // all empty
+}
+
+int main(void) {
+    insert('A', 1); insert('B', 2); insert('C', 3);
+    insert('D', 1); insert('E', 2); insert('G', 2);
+    for (int i = 0; i &lt; 7; i++)
+        printf("%c ", delete());
+    printf("\n");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>A D B E G C -</pre>
+
+<!-- ============================================================ -->
+<h2 id="twostacks">10. Queue using 2 stacks</h2>
+<p>Two stacks <code>S1</code> (in-box) and <code>S2</code> (out-box):</p>
+<ul>
+  <li><b>enqueue(x)</b>: push x onto S1. <span class="cx good">O(1)</span></li>
+  <li><b>dequeue()</b>: if S2 is empty, pop <b>every</b> element of S1 and push it onto S2 (this reverses the order, so the oldest
+    element comes on top). Then pop S2.</li>
+</ul>
+<p>One dequeue can cost O(n), but each element moves from S1 to S2 only once, so over many operations the cost is
+<span class="cx good">O(1) amortised</span> per operation.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 160" role="img" aria-label="Moving elements from S1 to S2 reverses them">
+    <g class="mono">
+      <text x="50" y="20" class="svg-ink">S1</text>
+      <rect x="30" y="120" width="60" height="28" class="svg-box"/><text x="55" y="139" class="svg-ink">1</text>
+      <rect x="30" y="92" width="60" height="28" class="svg-box"/><text x="55" y="111" class="svg-ink">2</text>
+      <rect x="30" y="64" width="60" height="28" class="svg-box"/><text x="55" y="83" class="svg-ink">3</text>
+      <path d="M110 100 H220" class="svg-line"/><path d="M212 95 L220 100 L212 105" class="svg-line"/>
+      <text x="115" y="90" class="svg-muted">pop all, push</text>
+      <text x="260" y="20" class="svg-ink">S2</text>
+      <rect x="240" y="120" width="60" height="28" class="svg-box"/><text x="265" y="139" class="svg-ink">3</text>
+      <rect x="240" y="92" width="60" height="28" class="svg-box"/><text x="265" y="111" class="svg-ink">2</text>
+      <rect x="240" y="64" width="60" height="28" class="svg-mark"/><text x="265" y="83" class="svg-ink">1</text>
+      <text x="310" y="83" class="svg-ink">← pop: 1 (the oldest) ✓</text>
+    </g>
+  </svg>
+  <figcaption>Two reversals make FIFO out of LIFO.</figcaption>
+</figure>
+<pre class="code" data-file="queue2stacks.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+using namespace std;
+
+class Queue {
+    stack&lt;int&gt; s1, s2;
+public:
+    void enqueue(int x) { s1.push(x); }
+    int dequeue() {
+        if (s2.empty()) {
+            if (s1.empty()) { cout &lt;&lt; "Queue is empty" &lt;&lt; endl; return -1; }
+            while (!s1.empty()) { s2.push(s1.top()); s1.pop(); }
+        }
+        int x = s2.top();
+        s2.pop();
+        return x;
+    }
+};
+
+int main() {
+    Queue q;
+    q.enqueue(1); q.enqueue(2); q.enqueue(3);
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
+    q.enqueue(4);
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
+    cout &lt;&lt; q.dequeue() &lt;&lt; endl;
+    q.dequeue();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>1
+2
+3
+4
+Queue is empty</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Moving S1 into S2 when S2 is <b>not</b> empty. That puts newer elements on top of older ones and breaks FIFO.
+  Transfer only when S2 is empty.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Count elements in a circular queue</h3>
+  <p>Write <code>count(front, rear, size)</code> for Bari's circular queue without looping.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+
+int count(int front, int rear, int size) {
+    return (rear - front + size) % size;
+}
+
+int main(void) {
+    printf("%d\n", count(0, 4, 5));   // 4 elements, full
+    printf("%d\n", count(2, 1, 5));   // wrapped: indexes 3,4,0,1
+    printf("%d\n", count(3, 3, 5));   // empty
+    return 0;
+}
+</pre>
+<pre class="output">4
+4
+0</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Reverse a queue</h3>
+  <p>Reverse a <code>std::queue</code> using a stack (this is also what the recursive function in quiz Q2 does).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;stack&gt;
+using namespace std;
+
+int main() {
+    queue&lt;int&gt; q;
+    for (int i = 1; i &lt;= 5; i++) q.push(i);
+    stack&lt;int&gt; s;
+    while (!q.empty()) { s.push(q.front()); q.pop(); }
+    while (!s.empty()) { q.push(s.top()); s.pop(); }
+    while (!q.empty()) { cout &lt;&lt; q.front() &lt;&lt; " "; q.pop(); }
+    cout &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">5 4 3 2 1</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Stack using two queues</h3>
+  <p>The reverse of section 10. Make push O(n) and pop O(1).</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Push x into empty q2, then move all of q1 behind it, then swap q1 and q2. Now the front of q1 is always the newest element.</p>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+using namespace std;
+
+queue&lt;int&gt; q1, q2;
+
+void push(int x) {
+    q2.push(x);
+    while (!q1.empty()) { q2.push(q1.front()); q1.pop(); }
+    swap(q1, q2);
+}
+int pop() { int x = q1.front(); q1.pop(); return x; }
+
+int main() {
+    push(1); push(2); push(3);
+    int a = pop();
+    int b = pop();
+    cout &lt;&lt; a &lt;&lt; " " &lt;&lt; b &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">3 2</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/implement-queue-using-stacks/">LeetCode 232 · Implement Queue using Stacks</a></td><td class="diff-e">Easy</td><td>Section 10, amortised O(1)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/implement-stack-using-queues/">LeetCode 225 · Implement Stack using Queues</a></td><td class="diff-e">Easy</td><td>Practice 3</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/number-of-recent-calls/">LeetCode 933 · Number of Recent Calls</a></td><td class="diff-e">Easy</td><td>Queue of times, drop old ones from front</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/design-circular-queue/">LeetCode 622 · Design Circular Queue</a></td><td class="diff-m">Medium</td><td>Section 6 (track count or keep one cell empty)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/design-circular-deque/">LeetCode 641 · Design Circular Deque</a></td><td class="diff-m">Medium</td><td>Section 8 deque class</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">LeetCode 215 · Kth Largest Element in an Array</a></td><td class="diff-m">Medium</td><td>Min priority queue of size k</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sliding-window-maximum/">LeetCode 239 · Sliding Window Maximum</a></td><td class="diff-h">Hard</td><td>Deque of indexes, decreasing values</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">(i) FIFO computations are efficiently supported by STACKS. (ii) Lists on linked lists are more efficient than on arrays for almost all basic list operations. (iii) Queues on a circular array are more efficient than on a linear array with two indices. (iv) LIFO computations are efficiently supported by QUEUES. Which are true?</p>
+  <ol class="opts">
+    <li data-correct>(ii) and (iii)</li>
+    <li>(i) and (ii)</li>
+    <li>(iii) and (iv)</li>
+    <li>(ii) and (iv)</li>
+  </ol>
+  <p class="why">(i) and (iv) swap stack and queue, so they are false. A circular array reuses freed cells (iii).</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>void f(queue Q) { if (!isEmpty(Q)) { i = delete(Q); f(Q); insert(Q, i); } }</code> What does f do?</p>
+  <ol class="opts">
+    <li>Leaves Q unchanged</li>
+    <li data-correct>Reverses the order of the elements in Q</li>
+    <li>Moves the front element to the rear</li>
+    <li>Empties Q</li>
+  </ol>
+  <p class="why">The first element removed is inserted last (after all recursive calls return), so the order is reversed. The call stack acts as the stack in practice 2.</p>
+</div>
+<div class="quiz">
+  <p class="q">A circular queue with capacity n−1 uses an array of n elements, REAR for insertion and FRONT for deletion, both starting at 0. The full and empty conditions are:</p>
+  <ol class="opts">
+    <li>full: (REAR+1) mod n == FRONT; empty: (FRONT+1) mod n == REAR</li>
+    <li>full: REAR == FRONT; empty: (REAR+1) mod n == FRONT</li>
+    <li data-correct>full: (REAR+1) mod n == FRONT; empty: REAR == FRONT</li>
+    <li>full: (FRONT+1) mod n == REAR; empty: REAR == FRONT</li>
+  </ol>
+  <p class="why">Exactly Bari's circular queue: one cell kept empty, so "next of rear is front" means full.</p>
+</div>
+<div class="quiz">
+  <p class="q">Multi-Dequeue(Q) dequeues up to k elements. Worst-case time of a sequence of n queue operations (Enqueue, Dequeue, Multi-Dequeue) on an initially empty queue?</p>
+  <ol class="opts">
+    <li>Θ(n + k)</li>
+    <li data-correct>Θ(n)</li>
+    <li>Θ(nk)</li>
+    <li>Θ(n²)</li>
+  </ol>
+  <p class="why">An element can be dequeued only once after being enqueued once. With at most n enqueues, total dequeue work is at most n: amortised argument.</p>
+</div>
+<div class="quiz">
+  <p class="q">A queue is implemented with an array so that ENQUEUE and DEQUEUE are efficient. Which is correct?</p>
+  <ol class="opts">
+    <li data-correct>Both can be done in O(1)</li>
+    <li>At most one in O(1), the other Ω(n)</li>
+    <li>Both Ω(n) worst case</li>
+    <li>Both Ω(log n) worst case</li>
+  </ol>
+  <p class="why">Circular array with front and rear: each is one index update.</p>
+</div>
+<div class="quiz">
+  <p class="q">With Bari's two-pointer array queue (front = rear = -1 initially, size 5), you enqueue 5 elements and dequeue 5 elements. What happens on the next enqueue?</p>
+  <ol class="opts">
+    <li>It goes to index 0</li>
+    <li data-correct>"Queue is full", although the queue is empty</li>
+    <li>Segmentation fault</li>
+    <li>It overwrites index 4</li>
+  </ol>
+  <p class="why">front = rear = 4: empty and full together. That is the drawback fixed by the circular queue.</p>
+</div>
+<div class="quiz">
+  <p class="q">In a queue built from two stacks, when should elements move from S1 to S2?</p>
+  <ol class="opts">
+    <li>On every enqueue</li>
+    <li>On every dequeue</li>
+    <li data-correct>Only on a dequeue when S2 is empty</li>
+    <li>When S1 becomes full</li>
+  </ol>
+  <p class="why">Moving while S2 has elements would put newer items above older ones.</p>
+</div>
+
+<!-- ============================================================ -->
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning</th></tr>
+    <tr><td>Queue</td><td>FIFO: insert at <code>rear</code>, delete at <code>front</code></td></tr>
+    <tr><td>Single pointer</td><td>insert O(1), delete O(n) (shifting)</td></tr>
+    <tr><td>Two pointers (array)</td><td><code>front=rear=-1</code>; enq <code>Q[++rear]=x</code>; deq <code>x=Q[++front]</code>; empty <code>front==rear</code>; full <code>rear==size-1</code></td></tr>
+    <tr><td>Drawback</td><td>freed cells not reused; can be empty and full together</td></tr>
+    <tr><td>Circular queue</td><td><code>front=rear=0</code>; <code>(i+1)%size</code>; empty <code>front==rear</code>; full <code>(rear+1)%size==front</code>; holds size−1</td></tr>
+    <tr><td>Count (circular)</td><td><code>(rear - front + size) % size</code></td></tr>
+    <tr><td>Linked-list queue</td><td>front = first node, rear = last node; both ops <span class="cx good">O(1)</span>; full when <code>malloc</code> fails</td></tr>
+    <tr><td>DEQUE</td><td>insert/delete at both ends; input-restricted (insert rear only), output-restricted (delete front only)</td></tr>
+    <tr><td>Priority queue</td><td>M1: one queue per priority. M2: value = priority; O(1)/O(n) trade-off; heap gives O(log n)</td></tr>
+    <tr><td>Queue with 2 stacks</td><td>push S1; pop S2 (refill from S1 only when S2 empty); amortised <span class="cx good">O(1)</span></td></tr>
+    <tr><td>C++ STL</td><td><code>queue</code> (push, pop, front, back), <code>deque</code>, <code>priority_queue</code> (max-heap by default)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let n = 7, Q = [], front = 0, rear = 0;
+  function reset() {
+    n = Math.max(3, Math.min(12, parseInt($('cq-n').value, 10) || 7));
+    $('cq-n').value = n;
+    Q = new Array(n).fill(null); front = rear = 0;
+    draw(-1, `New circular queue: size ${n}, front = rear = 0. It can hold ${n - 1} elements.`);
+  }
+  function draw(hl, msg) {
+    const R = 95, cx = 140, cy = 125, W = 280, H = 250;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Circular queue ring">`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${R}" class="svg-line"/>`;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+      const used = Q[i] !== null;
+      svg += `<rect x="${x - 20}" y="${y - 15}" width="40" height="30" rx="4" class="${i === hl || used ? 'svg-mark' : 'svg-box'}"/>`;
+      svg += `<text x="${x}" y="${y + 5}" text-anchor="middle" class="svg-ink mono">${used ? Q[i] : ''}</text>`;
+      const lx = cx + (R - 34) * Math.cos(a), ly = cy + (R - 34) * Math.sin(a);
+      let lab = String(i);
+      if (i === front) lab += ' F';
+      if (i === rear) lab += ' R';
+      svg += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" class="${i === front || i === rear ? 'svg-ink' : 'svg-muted'} mono" font-size="12">${lab}</text>`;
+    }
+    const cnt = (rear - front + n) % n;
+    svg += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" class="svg-muted mono" font-size="12">${cnt}/${n - 1}</text></svg>`;
+    $('cq-stage').innerHTML = svg;
+    $('cq-row').innerHTML = Q.map((v, i) => `<div class="cell${i === hl ? ' hl' : v !== null ? ' ok' : ''}" title="index ${i}">${v === null ? '' : v}</div>`).join('') +
+      `<span class="mono">&nbsp;front=${front} rear=${rear}</span>`;
+    $('cq-log').textContent = msg;
+  }
+  $('cq-reset').onclick = reset;
+  $('cq-enq').onclick = () => {
+    const x = String($('cq-x').value).trim().slice(0, 4) || '?';
+    const nx = (rear + 1) % n;
+    if (nx === front) { draw(nx, `(rear+1)%${n} = ${nx} == front → FULL. One cell stays empty on purpose.`); return; }
+    rear = nx; Q[rear] = x;
+    draw(rear, `enqueue ${x}: rear = (rear+1)%${n} = ${rear}, Q[${rear}] = ${x}`);
+    const v = parseInt(x, 10); if (!isNaN(v)) $('cq-x').value = v + 1;
+  };
+  $('cq-deq').onclick = () => {
+    if (front === rear) { draw(-1, 'front == rear → EMPTY, nothing to dequeue.'); return; }
+    front = (front + 1) % n; const x = Q[front]; Q[front] = null;
+    draw(front, `dequeue: front = (front+1)%${n} = ${front}, returned ${x}. That cell is now the empty "front" cell.`);
+  };
+  reset();
+})();
+</script>
+</body>
+</html>

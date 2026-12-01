@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Stack · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="12" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 12 · Linear data structures · Course folder "13 - Stack"</p>
+<h1>Stack</h1>
+<p class="lead">A stack is a pile of plates: you add on top and you take from the top. This one rule
+(<b>LIFO</b>, last in first out) solves bracket matching, expression conversion and evaluation, undo, and recursion itself.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The stack ADT: data + operations <code>push</code>, <code>pop</code>, <code>peek</code>, <code>stackTop</code>, <code>isEmpty</code>, <code>isFull</code></li>
+    <li>Stack using an array (struct with <code>size</code>, <code>top</code>, <code>*S</code>) and using a linked list, in C and as a C++ class</li>
+    <li>Parenthesis matching, also with <code>( ) [ ] { }</code> together</li>
+    <li>Infix, prefix, postfix; precedence, associativity and unary operators</li>
+    <li>Infix → postfix by hand and with a stack (method 1, method 2, in/out precedence for <code>^</code> and brackets)</li>
+    <li>Evaluating a postfix expression with a stack</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor types the code in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> or <code>main.cpp</code>,
+  run with <code>gcc -Wall main.c -o main &amp;&amp; ./main</code> or <code>g++ -Wall main.cpp -o main &amp;&amp; ./main</code>
+  in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). To watch the stack grow, put a breakpoint in <code>push</code> and add
+  <code>st.S[0]@5</code> (gdb array syntax) to the Watch panel.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="adt">1. Stack ADT</h2>
+<p>A stack is a collection of elements where <mark>insertion and deletion happen at the same end, called the top</mark>.
+The element that went in last comes out first: <b>LIFO</b> (Last In First Out).</p>
+<p>Examples from life: a pile of plates, a stack of books, cars parked in a narrow lane with one gate.
+Inside the computer, every recursive call is placed on the <b>call stack</b>; that is why any recursive function can be
+rewritten as a loop with your own stack.</p>
+
+<table>
+  <tr><th>ADT part</th><th>What it is</th></tr>
+  <tr><td>Data</td><td>Space for storing elements + a <code>top</code> pointer/index</td></tr>
+  <tr><td><code>push(x)</code></td><td>Insert x at the top</td></tr>
+  <tr><td><code>pop()</code></td><td>Delete and return the top element</td></tr>
+  <tr><td><code>peek(pos)</code></td><td>Look at the element at a position (1 = top)</td></tr>
+  <tr><td><code>stackTop()</code></td><td>Return the top element without deleting</td></tr>
+  <tr><td><code>isEmpty()</code>, <code>isFull()</code></td><td>Check the state before pop / push</td></tr>
+</table>
+<p>Two ways to make it: an <b>array</b> (fixed size, can be full) or a <b>linked list</b> (grows until the heap is full).</p>
+
+<!-- ============================================================ -->
+<h2 id="array">2. Stack using array</h2>
+<p>We need three things: the <code>size</code> of the array, the index <code>top</code> of the top element, and the array
+<code>S</code> itself (created in the heap so the size can be chosen at run time). Bari groups them in a structure:</p>
+
+<pre data-file="decl.c" class="code">
+struct Stack {
+    int size;   // capacity of the array
+    int top;    // index of the top element, -1 when empty
+    int *S;     // array created in heap
+};
+</pre>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Stack in array with size 5, top 2">
+    <text x="20" y="30" class="svg-ink mono">struct Stack st</text>
+    <rect x="20" y="45" width="70" height="36" rx="4" class="svg-box"/><text x="30" y="68" class="svg-ink mono">size 5</text>
+    <rect x="20" y="85" width="70" height="36" rx="4" class="svg-mark"/><text x="32" y="108" class="svg-ink mono">top 2</text>
+    <rect x="20" y="125" width="70" height="36" rx="4" class="svg-box"/><text x="40" y="148" class="svg-ink mono">S ●</text>
+    <path d="M78 143 H200" class="svg-line"/><path d="M192 138 L200 143 L192 148" class="svg-line"/>
+    <text x="230" y="30" class="svg-muted mono">heap: array S</text>
+    <rect x="210" y="185" width="80" height="32" class="svg-box"/><text x="240" y="206" class="svg-ink mono">10</text>
+    <rect x="210" y="153" width="80" height="32" class="svg-box"/><text x="240" y="174" class="svg-ink mono">20</text>
+    <rect x="210" y="121" width="80" height="32" class="svg-mark"/><text x="240" y="142" class="svg-ink mono">30</text>
+    <rect x="210" y="89" width="80" height="32" class="svg-box"/>
+    <rect x="210" y="57" width="80" height="32" class="svg-box"/>
+    <text x="300" y="206" class="svg-muted mono">0</text><text x="300" y="174" class="svg-muted mono">1</text>
+    <text x="300" y="142" class="svg-muted mono">2 ← top</text><text x="300" y="110" class="svg-muted mono">3</text>
+    <text x="300" y="78" class="svg-muted mono">4</text>
+    <text x="400" y="80" class="svg-ink mono">empty: top == -1</text>
+    <text x="400" y="110" class="svg-ink mono">full : top == size-1</text>
+    <text x="400" y="140" class="svg-ink mono">count = top + 1</text>
+    <text x="400" y="170" class="svg-muted mono">peek(pos) = S[top-pos+1]</text>
+  </svg>
+  <figcaption>Draw the array upright so it looks like a pile. Index 0 is the bottom; <code>top</code> moves up on push.</figcaption>
+</figure>
+
+<h3>Operations</h3>
+<ul>
+  <li><b>push(x)</b>: if <code>top == size-1</code> → <i>Stack Overflow</i>; else <code>top++</code>, <code>S[top] = x</code>. <span class="cx good">O(1)</span></li>
+  <li><b>pop()</b>: if <code>top == -1</code> → <i>Stack Underflow</i>; else <code>x = S[top]</code>, <code>top--</code>. <span class="cx good">O(1)</span></li>
+  <li><b>peek(pos)</b>: position 1 is the top, so index is <code>top - pos + 1</code>; valid if that index ≥ 0. <span class="cx good">O(1)</span></li>
+  <li><b>stackTop()</b>: <code>S[top]</code> if not empty. <span class="cx good">O(1)</span></li>
+  <li><b>isEmpty / isFull</b>: compare <code>top</code> with -1 and <code>size-1</code>. <span class="cx good">O(1)</span></li>
+</ul>
+<p>Every operation is constant time. Pop does not erase the value; it only moves <code>top</code> down, and the
+next push overwrites it.</p>
+
+<h3>Let's code: stack using array (C)</h3>
+<pre class="code" data-file="stack_array.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Stack {
+    int size;
+    int top;
+    int *S;
+};
+
+void create(struct Stack *st, int size) {
+    st-&gt;size = size;
+    st-&gt;top = -1;
+    st-&gt;S = (int *)malloc(st-&gt;size * sizeof(int));
+}
+
+void display(struct Stack st) {
+    for (int i = st.top; i &gt;= 0; i--)   // from top to bottom
+        printf("%d ", st.S[i]);
+    printf("\n");
+}
+
+void push(struct Stack *st, int x) {
+    if (st-&gt;top == st-&gt;size - 1)
+        printf("Stack overflow\n");
+    else {
+        st-&gt;top++;
+        st-&gt;S[st-&gt;top] = x;
+    }
+}
+
+int pop(struct Stack *st) {
+    int x = -1;
+    if (st-&gt;top == -1)
+        printf("Stack underflow\n");
+    else
+        x = st-&gt;S[st-&gt;top--];
+    return x;
+}
+
+int peek(struct Stack st, int pos) {
+    int x = -1;
+    if (st.top - pos + 1 &lt; 0)
+        printf("Invalid position\n");
+    else
+        x = st.S[st.top - pos + 1];
+    return x;
+}
+
+int isEmpty(struct Stack st) { return st.top == -1; }
+int isFull(struct Stack st)  { return st.top == st.size - 1; }
+int stackTop(struct Stack st) { return st.top == -1 ? -1 : st.S[st.top]; }
+
+int main(void) {
+    struct Stack st;
+    create(&amp;st, 5);
+
+    push(&amp;st, 10); push(&amp;st, 20); push(&amp;st, 30);
+    push(&amp;st, 40); push(&amp;st, 50);
+    push(&amp;st, 60);                       // 6th push: no space
+
+    display(st);
+    printf("peek(2) = %d\n", peek(st, 2));
+    printf("popped %d\n", pop(&amp;st));
+    printf("top now %d, full? %d\n", stackTop(st), isFull(st));
+    display(st);
+
+    free(st.S);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>Stack overflow
+50 40 30 20 10
+peek(2) = 40
+popped 50
+top now 40, full? 0
+40 30 20 10</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Passing the struct <b>by value</b> to <code>push</code>/<code>pop</code>: the change to <code>top</code> is lost. Functions that modify use <code>struct Stack *</code> (call by address); <code>display</code>/<code>peek</code> can take a copy.</li>
+    <li><code>st-&gt;S[st-&gt;top--]</code> reads first and then decrements. <code>st-&gt;S[--st-&gt;top]</code> would skip the top element.</li>
+    <li>Starting <code>top</code> at 0 instead of -1 makes "empty" and "one element" look the same.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="linked">3. Stack using linked list</h2>
+<p>In a linked list, inserting and deleting at the <b>head</b> is <span class="cx good">O(1)</span>, so the head becomes the
+top. We keep a pointer <code>top</code> to the first node. No size limit: the stack is full only when <code>malloc</code>
+fails (heap is exhausted). Empty when <code>top == NULL</code>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 120" role="img" aria-label="Linked list stack with top pointing to 30, then 20, then 10">
+    <rect x="20" y="40" width="60" height="36" rx="4" class="svg-mark"/><text x="35" y="63" class="svg-ink mono">top</text>
+    <path d="M80 58 H130" class="svg-line"/><path d="M122 53 L130 58 L122 63" class="svg-line"/>
+    <rect x="130" y="40" width="50" height="36" class="svg-box"/><text x="145" y="63" class="svg-ink mono">30</text>
+    <rect x="180" y="40" width="40" height="36" class="svg-box"/><text x="194" y="63" class="svg-ink mono">●</text>
+    <path d="M210 58 H270" class="svg-line"/><path d="M262 53 L270 58 L262 63" class="svg-line"/>
+    <rect x="270" y="40" width="50" height="36" class="svg-box"/><text x="285" y="63" class="svg-ink mono">20</text>
+    <rect x="320" y="40" width="40" height="36" class="svg-box"/><text x="334" y="63" class="svg-ink mono">●</text>
+    <path d="M350 58 H410" class="svg-line"/><path d="M402 53 L410 58 L402 63" class="svg-line"/>
+    <rect x="410" y="40" width="50" height="36" class="svg-box"/><text x="425" y="63" class="svg-ink mono">10</text>
+    <rect x="460" y="40" width="40" height="36" class="svg-box"/><text x="466" y="63" class="svg-ink mono">NULL</text>
+    <text x="130" y="100" class="svg-muted mono">last pushed (top)        first pushed (bottom)</text>
+  </svg>
+  <figcaption>Push = insert before the first node. Pop = delete the first node. Both O(1).</figcaption>
+</figure>
+
+<h3>Operations</h3>
+<pre data-lang="shell" class="code">
+push(x):  t = new Node;  if t == NULL → "stack overflow" (heap full)
+          t-&gt;data = x;  t-&gt;next = top;  top = t;
+pop():    if top == NULL → "stack underflow"
+          p = top;  top = top-&gt;next;  x = p-&gt;data;  free(p);
+peek(pos): walk pos-1 steps from top        → O(n)
+stackTop: top-&gt;data                          → O(1)
+</pre>
+
+<h3>Let's code: stack using linked list (C)</h3>
+<pre class="code" data-file="stack_ll.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    int data;
+    struct Node *next;
+} *top = NULL;
+
+void push(int x) {
+    struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+    if (t == NULL)
+        printf("Stack is full\n");
+    else {
+        t-&gt;data = x;
+        t-&gt;next = top;
+        top = t;
+    }
+}
+
+int pop(void) {
+    int x = -1;
+    if (top == NULL)
+        printf("Stack is empty\n");
+    else {
+        struct Node *t = top;
+        top = top-&gt;next;
+        x = t-&gt;data;
+        free(t);
+    }
+    return x;
+}
+
+int peek(int pos) {
+    struct Node *p = top;
+    for (int i = 0; p != NULL &amp;&amp; i &lt; pos - 1; i++)
+        p = p-&gt;next;
+    return p != NULL ? p-&gt;data : -1;
+}
+
+void display(void) {
+    for (struct Node *p = top; p != NULL; p = p-&gt;next)
+        printf("%d ", p-&gt;data);
+    printf("\n");
+}
+
+int main(void) {
+    push(10); push(20); push(30);
+    display();
+    printf("peek(3) = %d\n", peek(3));
+    printf("popped %d\n", pop());
+    display();
+    pop(); pop();
+    pop();                       // one too many
+    return 0;
+}
+</pre>
+<pre class="output" data-open>30 20 10
+peek(3) = 10
+popped 30
+20 10
+Stack is empty</pre>
+
+<h3>Let's code: C++ class for stack using linked list</h3>
+<p>In C++ the same thing becomes a class. The constructor sets <code>top = nullptr</code> and the destructor frees the
+remaining nodes, so there is no leak.</p>
+<pre class="code" data-file="stack_ll.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+class Node {
+public:
+    int data;
+    Node *next;
+};
+
+class Stack {
+    Node *top;
+public:
+    Stack() { top = nullptr; }
+    ~Stack() { while (top) pop(); }
+    void push(int x);
+    int pop();
+    int peek(int pos) const;
+    bool isEmpty() const { return top == nullptr; }
+    int stackTop() const { return top ? top-&gt;data : -1; }
+    void display() const;
+};
+
+void Stack::push(int x) {
+    Node *t = new Node;
+    t-&gt;data = x;
+    t-&gt;next = top;
+    top = t;
+}
+
+int Stack::pop() {
+    if (top == nullptr) {
+        cout &lt;&lt; "Stack Underflow" &lt;&lt; endl;
+        return -1;
+    }
+    Node *p = top;
+    int x = p-&gt;data;
+    top = top-&gt;next;
+    delete p;
+    return x;
+}
+
+int Stack::peek(int pos) const {
+    Node *p = top;
+    for (int i = 0; p &amp;&amp; i &lt; pos - 1; i++) p = p-&gt;next;
+    return p ? p-&gt;data : -1;
+}
+
+void Stack::display() const {
+    for (Node *p = top; p; p = p-&gt;next) cout &lt;&lt; p-&gt;data &lt;&lt; " ";
+    cout &lt;&lt; endl;
+}
+
+int main() {
+    Stack stk;
+    int A[] = {1, 3, 5, 7, 9};
+    for (int x : A) stk.push(x);
+    stk.display();
+    cout &lt;&lt; "Top: " &lt;&lt; stk.stackTop() &lt;&lt; ", peek(2): " &lt;&lt; stk.peek(2) &lt;&lt; endl;
+    cout &lt;&lt; "Popped: " &lt;&lt; stk.pop() &lt;&lt; " " &lt;&lt; stk.pop() &lt;&lt; endl;
+    stk.display();
+    return 0;
+}
+</pre>
+<pre class="output" data-open>9 7 5 3 1
+Top: 9, peek(2): 7
+Popped: 9 7
+5 3 1</pre>
+
+<table>
+  <tr><th>Operation</th><th>Array stack</th><th>Linked-list stack</th></tr>
+  <tr><td>push / pop / stackTop</td><td><span class="cx good">O(1)</span></td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td>peek(pos)</td><td><span class="cx good">O(1)</span></td><td><span class="cx">O(pos)</span></td></tr>
+  <tr><td>Full when</td><td><code>top == size-1</code></td><td><code>new</code>/<code>malloc</code> fails</td></tr>
+  <tr><td>Extra memory</td><td>unused slots</td><td>one pointer per element</td></tr>
+</table>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: <code>std::stack</code></span>
+  <p>In real C++ code use <code>#include &lt;stack&gt;</code>: <code>stack&lt;int&gt; s; s.push(x); s.top(); s.pop(); s.empty(); s.size();</code>.
+  Note <code>pop()</code> returns <b>void</b>: read <code>top()</code> first, then <code>pop()</code>. Calling <code>top()</code> on an empty
+  stack is undefined behaviour, so always check <code>empty()</code>. By default it sits on a <code>deque</code>; <code>stack&lt;int, vector&lt;int&gt;&gt;</code> is also fine.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="paren">4. Parenthesis matching</h2>
+<p>Is <code>((a+b)*(c-d))</code> balanced? Every <code>(</code> needs a later <code>)</code>, and they must close in reverse
+order of opening. "Reverse order" is exactly what a stack gives.</p>
+<p><b>Algorithm</b> (scan left to right):</p>
+<ol>
+  <li><code>(</code> → push it.</li>
+  <li><code>)</code> → if the stack is empty, there is nothing to match → <b>not balanced</b>. Else pop.</li>
+  <li>Other characters → ignore.</li>
+  <li>At the end: stack empty → <b>balanced</b>; something left → extra <code>(</code> → not balanced.</li>
+</ol>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 150" role="img" aria-label="Trace of parenthesis matching for ((a+b)*(c-d))">
+    <text x="20" y="25" class="svg-muted mono">scan: ( ( a + b ) * ( c - d ) )</text>
+    <g class="mono">
+      <rect x="20"  y="95" width="36" height="28" class="svg-box"/><text x="33" y="114" class="svg-ink">(</text>
+      <text x="20" y="140" class="svg-muted">(</text>
+      <rect x="90"  y="95" width="36" height="28" class="svg-box"/><text x="103" y="114" class="svg-ink">(</text>
+      <rect x="90"  y="67" width="36" height="28" class="svg-mark"/><text x="103" y="86" class="svg-ink">(</text>
+      <text x="90" y="140" class="svg-muted">(</text>
+      <rect x="160" y="95" width="36" height="28" class="svg-box"/><text x="173" y="114" class="svg-ink">(</text>
+      <text x="160" y="140" class="svg-muted">) pop</text>
+      <rect x="240" y="95" width="36" height="28" class="svg-box"/><text x="253" y="114" class="svg-ink">(</text>
+      <rect x="240" y="67" width="36" height="28" class="svg-mark"/><text x="253" y="86" class="svg-ink">(</text>
+      <text x="240" y="140" class="svg-muted">(</text>
+      <rect x="310" y="95" width="36" height="28" class="svg-box"/><text x="323" y="114" class="svg-ink">(</text>
+      <text x="310" y="140" class="svg-muted">) pop</text>
+      <text x="390" y="114" class="svg-ink">empty</text>
+      <text x="390" y="140" class="svg-muted">) pop</text>
+      <text x="470" y="114" class="svg-ink">end + empty</text>
+      <text x="470" y="140" class="svg-ink">→ balanced ✓</text>
+    </g>
+  </svg>
+  <figcaption>Stack after each bracket. Letters and operators are skipped.</figcaption>
+</figure>
+<p>Two ways to fail: <code>(a+b))</code> (a <code>)</code> finds the stack empty) and <code>((a+b)</code> (stack not empty at the end).
+Time <span class="cx good">O(n)</span>, space <span class="cx">O(n)</span> in the worst case (all <code>(</code>).</p>
+
+<h3>Program for parenthesis matching (C, linked-list stack of char)</h3>
+<pre class="code" data-file="paren.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    char data;
+    struct Node *next;
+} *top = NULL;
+
+void push(char x) {
+    struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = top;
+    top = t;
+}
+
+char pop(void) {
+    char x = -1;
+    if (top != NULL) {
+        struct Node *t = top;
+        top = top-&gt;next;
+        x = t-&gt;data;
+        free(t);
+    }
+    return x;
+}
+
+int isBalanced(const char *exp) {
+    while (top) pop();                 // start with an empty stack
+    for (int i = 0; exp[i] != '\0'; i++) {
+        if (exp[i] == '(')
+            push(exp[i]);
+        else if (exp[i] == ')') {
+            if (top == NULL) return 0; // nothing to match
+            pop();
+        }
+    }
+    return top == NULL;                // empty at the end?
+}
+
+int main(void) {
+    const char *tests[] = {"((a+b)*(c-d))", "((a+b)*(c-d)", "(a+b))", "a+b"};
+    for (int i = 0; i &lt; 4; i++)
+        printf("%-15s %s\n", tests[i], isBalanced(tests[i]) ? "balanced" : "NOT balanced");
+    return 0;
+}
+</pre>
+<pre class="output" data-open>((a+b)*(c-d))   balanced
+((a+b)*(c-d)    NOT balanced
+(a+b))          NOT balanced
+a+b             balanced</pre>
+
+<h3>More on parenthesis matching: <code>( ) [ ] { }</code></h3>
+<p>With three bracket types, counting is not enough: <code>{[}]</code> has equal counts but is wrong. Push every opening
+bracket. On a closing bracket, pop and check that the popped one is its <b>partner</b>. Bari's trick: in ASCII,
+<code>')' - '(' == 1</code>, <code>']' - '[' == 2</code>, <code>'}' - '{' == 2</code>, so a matching pair differs by 1 or 2.
+The clean way (used in the course's STL version) is a <code>map</code> from closing to opening bracket.</p>
+
+<pre class="code" data-file="brackets.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+using namespace std;
+
+bool isBalanced(const string &amp;exp) {
+    map&lt;char, char&gt; partner = {{')', '('}, {']', '['}, {'}', '{'}};
+    stack&lt;char&gt; stk;
+    for (char c : exp) {
+        if (c == '(' || c == '[' || c == '{')
+            stk.push(c);
+        else if (c == ')' || c == ']' || c == '}') {
+            if (stk.empty() || stk.top() != partner[c])
+                return false;
+            stk.pop();
+        }
+    }
+    return stk.empty();
+}
+
+int main() {
+    for (string s : {"{([a+b]*[c-d])/e}", "{([a+b]*[c-d)]/e}", "{[}]", "[(a)"})
+        cout &lt;&lt; s &lt;&lt; " -&gt; " &lt;&lt; (isBalanced(s) ? "balanced" : "NOT balanced") &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output" data-open>{([a+b]*[c-d])/e} -&gt; balanced
+{([a+b]*[c-d)]/e} -&gt; NOT balanced
+{[}] -&gt; NOT balanced
+[(a) -&gt; NOT balanced</pre>
+
+<!-- ============================================================ -->
+<h2 id="notation">5. Infix, prefix, postfix</h2>
+<p>We humans write <b>infix</b>: operator <i>between</i> the operands, <code>a + b</code>. To evaluate
+<code>8 + 3 * 2</code> you must look ahead to see <code>*</code> is stronger, and brackets add more scanning.
+A compiler prefers a form that can be evaluated in <b>one left-to-right scan</b>:</p>
+<table>
+  <tr><th>Form</th><th>Rule</th><th><code>a + b</code></th><th><code>a + b * c</code></th></tr>
+  <tr><td>Infix</td><td>operand operator operand</td><td><code>a+b</code></td><td><code>a+b*c</code></td></tr>
+  <tr><td>Prefix (Polish)</td><td>operator operand operand</td><td><code>+ab</code></td><td><code>+a*bc</code></td></tr>
+  <tr><td>Postfix (Reverse Polish)</td><td>operand operand operator</td><td><code>ab+</code></td><td><code>abc*+</code></td></tr>
+</table>
+<p>Postfix needs no brackets and no precedence rules while evaluating: that is why compilers convert to it.</p>
+
+<h3>Precedence (Bari's table)</h3>
+<table>
+  <tr><th>Symbol</th><th>Precedence</th><th>Associativity</th></tr>
+  <tr><td><code>+ -</code></td><td>1</td><td>left → right</td></tr>
+  <tr><td><code>* /</code></td><td>2</td><td>left → right</td></tr>
+  <tr><td><code>^</code> (power)</td><td>3</td><td>right → left</td></tr>
+  <tr><td>unary <code>-</code>, <code>!</code>, <code>log</code></td><td>higher</td><td>right → left</td></tr>
+  <tr><td><code>( )</code></td><td>highest</td><td>left → right</td></tr>
+</table>
+
+<h3>Manual conversion: bracket the expression by precedence</h3>
+<p>Put brackets around the strongest operation first, convert it, treat the result as one operand, repeat.</p>
+<pre data-lang="shell" class="code">
+a + b * c                    (infix)
+= a + [bc*]                  * first
+= abc*+                      postfix
+prefix: a + [*bc]  =  +a*bc
+
+(a + b) * (c - d)
+= [ab+] * [cd-]   =  ab+cd-*        postfix
+= [+ab] * [-cd]   =  *+ab-cd        prefix
+</pre>
+
+<!-- ============================================================ -->
+<h2 id="assoc">6. Associativity and unary operators</h2>
+<p>When two operators have the <b>same</b> precedence, associativity decides the order.</p>
+<pre data-lang="shell" class="code">
+a + b - c + d       left to right:  ((a+b)-c)+d   →  ab+c-d+
+a ^ b ^ c           right to left:  a^(b^c)       →  abc^^      (not ab^c^)
+a = b = c = 5       assignment is right to left: c=5, then b=c, then a=b
+</pre>
+<p><b>Unary operators</b> work on a single operand: unary minus <code>-a</code>, factorial <code>n!</code>, <code>log x</code>,
+pointer <code>*p</code>, <code>++</code>. They have the highest precedence (after brackets) and are right-to-left. In postfix
+the operator comes after its one operand:</p>
+<pre data-lang="shell" class="code">
+-a          →  a-          (unary minus)
+log x       →  x log
+n!          →  n!
+-a + b * log n!
+= [a-] + b * log [n!]
+= [a-] + b * [n! log]
+= [a-] + [b n! log *]
+= a- b n! log * +
+</pre>
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Treating <code>^</code> as left-associative. <code>2^3^2</code> = <code>2^9</code> = 512, not <code>8^2</code> = 64. In postfix it is
+  <code>2 3 2 ^ ^</code>. In C, <code>^</code> is XOR, not power: use <code>pow()</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="method1">7. Infix → postfix using a stack: method 1</h2>
+<p>Assume only <code>+ - * /</code>, no brackets. Scan left to right with an <b>operator stack</b>:</p>
+<ol>
+  <li><b>Operand</b> → send straight to the postfix output.</li>
+  <li><b>Operator</b> → if the stack is empty or its precedence is <b>greater</b> than the operator on top → push.</li>
+  <li>Otherwise (≤ top) → pop the top to the output and compare again with the new top.</li>
+  <li>End of input → pop everything to the output.</li>
+</ol>
+<p>Why "≤ pops": an equal-precedence operator on the stack came first, so with left associativity it must be done first.</p>
+
+<p>Trace for <code>a + b * c - d / e</code>:</p>
+<table>
+  <tr><th>Symbol</th><th>Stack (bottom → top)</th><th>Postfix</th><th>Why</th></tr>
+  <tr><td>a</td><td></td><td>a</td><td>operand</td></tr>
+  <tr><td>+</td><td>+</td><td>a</td><td>stack empty → push</td></tr>
+  <tr><td>b</td><td>+</td><td>ab</td><td>operand</td></tr>
+  <tr><td>*</td><td>+ *</td><td>ab</td><td>* (2) &gt; + (1) → push</td></tr>
+  <tr><td>c</td><td>+ *</td><td>abc</td><td>operand</td></tr>
+  <tr><td>-</td><td>-</td><td>abc*+</td><td>- ≤ * pop; - ≤ + pop; empty → push</td></tr>
+  <tr><td>d</td><td>-</td><td>abc*+d</td><td>operand</td></tr>
+  <tr><td>/</td><td>- /</td><td>abc*+d</td><td>/ (2) &gt; - (1) → push</td></tr>
+  <tr><td>e</td><td>- /</td><td>abc*+de</td><td>operand</td></tr>
+  <tr><td>end</td><td></td><td><b>abc*+de/-</b></td><td>pop all</td></tr>
+</table>
+
+<h2 id="method2">8. Infix → postfix: method 2 (table form, operands on the stack too)</h2>
+<p>In the second method Bari shows the same idea as a table, and gives <b>operands</b> the highest precedence (3) so that
+they are also "pushed" and then immediately popped by the next operator. The output is the same; the table just makes the
+rule uniform: <mark>a symbol is pushed only if its precedence is higher than the top; otherwise the top is popped to the
+output</mark>. For exams and code, method 1 (operands go straight out) is simpler, so the program uses it.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Stack states while converting a+b*c-d/e">
+    <g class="mono">
+      <text x="20" y="20" class="svg-muted">stack after each operator (top on top)</text>
+      <rect x="30" y="120" width="40" height="28" class="svg-box"/><text x="45" y="139" class="svg-ink">+</text>
+      <text x="30" y="165" class="svg-muted">after +</text>
+      <rect x="140" y="120" width="40" height="28" class="svg-box"/><text x="155" y="139" class="svg-ink">+</text>
+      <rect x="140" y="92" width="40" height="28" class="svg-mark"/><text x="155" y="111" class="svg-ink">*</text>
+      <text x="140" y="165" class="svg-muted">after *</text>
+      <rect x="250" y="120" width="40" height="28" class="svg-mark"/><text x="265" y="139" class="svg-ink">-</text>
+      <text x="250" y="165" class="svg-muted">after -</text>
+      <text x="300" y="80" class="svg-ink">popped * + → abc*+</text>
+      <rect x="470" y="120" width="40" height="28" class="svg-box"/><text x="485" y="139" class="svg-ink">-</text>
+      <rect x="470" y="92" width="40" height="28" class="svg-mark"/><text x="485" y="111" class="svg-ink">/</text>
+      <text x="470" y="165" class="svg-muted">after /</text>
+      <text x="530" y="139" class="svg-ink">→ abc*+de/-</text>
+    </g>
+  </svg>
+  <figcaption>Higher precedence sits above lower; a weaker operator arriving "flushes" the stronger ones out first.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="program">9. Program for infix to postfix conversion</h2>
+<p>The course's program: <code>isOperand</code>, <code>pre</code> (precedence), and <code>convert</code> which allocates
+the postfix string of <code>strlen(infix)+1</code> characters (the postfix has the same length when there are no brackets).
+Single-letter operands, no spaces.</p>
+<pre class="code" data-file="intopost.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct Node {
+    char data;
+    struct Node *next;
+} *top = NULL;
+
+void push(char x) {
+    struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = top;
+    top = t;
+}
+
+char pop(void) {
+    char x = -1;
+    if (top) {
+        struct Node *t = top;
+        top = top-&gt;next;
+        x = t-&gt;data;
+        free(t);
+    }
+    return x;
+}
+
+int pre(char x) {
+    if (x == '+' || x == '-') return 1;
+    if (x == '*' || x == '/') return 2;
+    return 0;
+}
+
+int isOperand(char x) {
+    return !(x == '+' || x == '-' || x == '*' || x == '/');
+}
+
+char *convert(const char *infix) {
+    int len = strlen(infix);
+    char *postfix = (char *)malloc((len + 1) * sizeof(char));
+    int i = 0, j = 0;
+    while (infix[i] != '\0') {
+        if (isOperand(infix[i]))
+            postfix[j++] = infix[i++];
+        else {
+            if (top == NULL || pre(infix[i]) &gt; pre(top-&gt;data))
+                push(infix[i++]);
+            else
+                postfix[j++] = pop();   // i does not move: compare again
+        }
+    }
+    while (top != NULL)
+        postfix[j++] = pop();
+    postfix[j] = '\0';
+    return postfix;
+}
+
+int main(void) {
+    const char *infix = "a+b*c-d/e";
+    char *postfix = convert(infix);
+    printf("%s  -&gt;  %s\n", infix, postfix);
+    free(postfix);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>a+b*c-d/e  -&gt;  abc*+de/-</pre>
+<p>Time <span class="cx good">O(n)</span>: each symbol is pushed once and popped once. Space <span class="cx">O(n)</span> for the stack.</p>
+
+<!-- ============================================================ -->
+<h2 id="challenge">10. Student challenge: associativity and parentheses</h2>
+<p>To handle <code>^</code> (right-assoc) and brackets, give every operator <b>two</b> precedences: one when it is
+<b>outside</b> the stack (incoming) and one when it is <b>inside</b> (on the stack).</p>
+<table>
+  <tr><th>Symbol</th><th>Out-stack</th><th>In-stack</th><th>Effect</th></tr>
+  <tr><td><code>+ -</code></td><td>1</td><td>2</td><td>in &gt; out → equal ops pop each other (left assoc)</td></tr>
+  <tr><td><code>* /</code></td><td>3</td><td>4</td><td>same: left assoc</td></tr>
+  <tr><td><code>^</code></td><td>6</td><td>5</td><td>out &gt; in → a new <code>^</code> sits on an old one (right assoc)</td></tr>
+  <tr><td><code>(</code></td><td>7</td><td>0</td><td>always pushed; once inside, everything sits on it</td></tr>
+  <tr><td><code>)</code></td><td>0</td><td>–</td><td>pops everything until <code>(</code></td></tr>
+</table>
+<p>Rule: if <code>out(c) &gt; in(top)</code> push; if <code>out(c) == in(top)</code> (only <code>)</code> meeting <code>(</code>) pop
+and discard both; else pop the top to output and compare again.</p>
+<p>Trace for <code>((a+b)*c)-d^e^f</code>:</p>
+<table>
+  <tr><th>Symbol</th><th>Stack</th><th>Postfix</th></tr>
+  <tr><td>( (</td><td>( (</td><td></td></tr>
+  <tr><td>a + b</td><td>( ( +</td><td>ab</td></tr>
+  <tr><td>)</td><td>(</td><td>ab+</td></tr>
+  <tr><td>* c</td><td>( *</td><td>ab+c</td></tr>
+  <tr><td>)</td><td></td><td>ab+c*</td></tr>
+  <tr><td>- d</td><td>-</td><td>ab+c*d</td></tr>
+  <tr><td>^ e</td><td>- ^</td><td>ab+c*de</td></tr>
+  <tr><td>^ f</td><td>- ^ ^</td><td>ab+c*def</td></tr>
+  <tr><td>end</td><td></td><td><b>ab+c*def^^-</b></td></tr>
+</table>
+
+<pre class="code" data-file="intopost2.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;string&gt;
+using namespace std;
+
+int outPre(char x) {
+    switch (x) {
+        case '+': case '-': return 1;
+        case '*': case '/': return 3;
+        case '^': return 6;
+        case '(': return 7;
+        case ')': return 0;
+    }
+    return -1;
+}
+
+int inPre(char x) {
+    switch (x) {
+        case '+': case '-': return 2;
+        case '*': case '/': return 4;
+        case '^': return 5;
+        case '(': return 0;
+    }
+    return -1;
+}
+
+bool isOperand(char x) { return outPre(x) == -1; }
+
+string convert(const string &amp;infix) {
+    stack&lt;char&gt; stk;
+    string postfix;
+    size_t i = 0;
+    while (i &lt; infix.size()) {
+        char c = infix[i];
+        if (isOperand(c)) { postfix += c; i++; }
+        else if (stk.empty() || outPre(c) &gt; inPre(stk.top())) { stk.push(c); i++; }
+        else if (outPre(c) == inPre(stk.top())) { stk.pop(); i++; }   // ')' meets '('
+        else { postfix += stk.top(); stk.pop(); }
+    }
+    while (!stk.empty()) { postfix += stk.top(); stk.pop(); }
+    return postfix;
+}
+
+int main() {
+    for (string s : {"((a+b)*c)-d^e^f", "a+b*(c^d-e)^(f+g*h)-i", "a^b^c"})
+        cout &lt;&lt; s &lt;&lt; "  -&gt;  " &lt;&lt; convert(s) &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output" data-open>((a+b)*c)-d^e^f  -&gt;  ab+c*def^^-
+a+b*(c^d-e)^(f+g*h)-i  -&gt;  abcd^e-fgh*+^*+i-
+a^b^c  -&gt;  abc^^</pre>
+
+<div class="viz" id="viz-post">
+  <p class="viz-title">Infix → postfix, then evaluate</p>
+  <p>Type an infix expression with single-letter or single-digit operands, <code>+ - * / ^</code> and brackets. Step through
+  the conversion (in/out precedence rules). If all operands are digits, the evaluation runs next on the result.</p>
+  <div class="viz-controls">
+    <input id="pv-in" value="(3+4)*2-8/2^2" aria-label="Infix expression" style="width:14rem">
+    <button id="pv-load">Load</button><button id="pv-step">Step</button><button id="pv-play">Play</button>
+  </div>
+  <div class="viz-controls"><span class="mono">Input:</span><div id="pv-input" class="viz-controls" style="margin:0"></div></div>
+  <div class="viz-controls"><span class="mono">Stack:</span></div>
+  <div class="viz-stage" id="pv-stack"></div>
+  <div class="viz-controls"><span class="mono">Output:</span><b class="mono" id="pv-out"></b></div>
+  <div class="viz-log" id="pv-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="eval">11. Evaluation of postfix expression</h2>
+<p>Now use an <b>operand stack</b>. Scan the postfix left to right:</p>
+<ol>
+  <li>Operand → push it.</li>
+  <li>Operator → pop twice: first pop is <b>x2</b> (right operand), second pop is <b>x1</b> (left operand). Push <code>x1 op x2</code>.</li>
+  <li>End → the single value left on the stack is the answer.</li>
+</ol>
+<p>Example: infix <code>3*5+6/2-4</code> → postfix <code>35*62/+4-</code>:</p>
+<table>
+  <tr><th>Symbol</th><th>Stack (bottom → top)</th><th>Action</th></tr>
+  <tr><td>3, 5</td><td>3 5</td><td>push</td></tr>
+  <tr><td>*</td><td>15</td><td>x2=5, x1=3 → 3*5</td></tr>
+  <tr><td>6, 2</td><td>15 6 2</td><td>push</td></tr>
+  <tr><td>/</td><td>15 3</td><td>x2=2, x1=6 → 6/2</td></tr>
+  <tr><td>+</td><td>18</td><td>15+3</td></tr>
+  <tr><td>4</td><td>18 4</td><td>push</td></tr>
+  <tr><td>-</td><td>14</td><td>18-4</td></tr>
+</table>
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Pop order in postfix evaluation">
+    <g class="mono">
+      <rect x="40" y="80" width="50" height="30" class="svg-box"/><text x="58" y="100" class="svg-ink">6</text>
+      <rect x="40" y="50" width="50" height="30" class="svg-mark"/><text x="58" y="70" class="svg-ink">2</text>
+      <text x="100" y="70" class="svg-ink">← 1st pop = x2</text>
+      <text x="100" y="100" class="svg-ink">← 2nd pop = x1</text>
+      <path d="M260 85 H320" class="svg-line"/><path d="M312 80 L320 85 L312 90" class="svg-line"/>
+      <text x="335" y="80" class="svg-ink">x1 / x2 = 6 / 2 = 3</text>
+      <text x="335" y="105" class="svg-muted">(not 2 / 6!)</text>
+    </g>
+  </svg>
+  <figcaption>The order matters for <code>-</code>, <code>/</code> and <code>^</code>. The top of the stack is the RIGHT operand.</figcaption>
+</figure>
+
+<h3>Program for evaluation of postfix</h3>
+<pre class="code" data-file="evalpost.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+struct Node {
+    int data;
+    struct Node *next;
+} *top = NULL;
+
+void push(int x) {
+    struct Node *t = (struct Node *)malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = top;
+    top = t;
+}
+
+int pop(void) {
+    int x = -1;
+    if (top) {
+        struct Node *t = top;
+        top = top-&gt;next;
+        x = t-&gt;data;
+        free(t);
+    }
+    return x;
+}
+
+int isOperand(char x) {
+    return !(x == '+' || x == '-' || x == '*' || x == '/');
+}
+
+int eval(const char *postfix) {
+    for (int i = 0; postfix[i] != '\0'; i++) {
+        if (isOperand(postfix[i]))
+            push(postfix[i] - '0');          // char digit → int
+        else {
+            int x2 = pop(), x1 = pop(), r = 0;
+            switch (postfix[i]) {
+                case '+': r = x1 + x2; break;
+                case '-': r = x1 - x2; break;
+                case '*': r = x1 * x2; break;
+                case '/': r = x1 / x2; break;
+            }
+            push(r);
+        }
+    }
+    return pop();
+}
+
+int main(void) {
+    printf("35*62/+4- = %d\n", eval("35*62/+4-"));
+    printf("234*+82/- = %d\n", eval("234*+82/-"));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>35*62/+4- = 14
+234*+82/- = 10</pre>
+<p>Time <span class="cx good">O(n)</span>, space <span class="cx">O(n)</span>.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <ul>
+    <li><b>Multi-digit numbers</b>: tokens need separators (LeetCode 150 gives a vector of strings like <code>"13"</code>).
+      Parse with <code>stoi</code> and check if a token is an operator by its whole string, because <code>"-11"</code> is a number.</li>
+    <li><b>Prefix evaluation</b>: scan right to left; the first pop is now the LEFT operand.</li>
+    <li><b>Two stacks in one array</b> (quiz Q6): stack 1 grows from the left, stack 2 from the right; full when <code>top1 == top2 - 1</code>.</li>
+    <li><b>Min stack</b>: keep a second stack of minimums so <code>getMin()</code> is O(1) (LeetCode 155).</li>
+    <li><b>Monotonic stack</b>: keep the stack increasing/decreasing to answer "next greater element" in O(n) (LeetCode 496, 739, 84).</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Reverse a string with a stack</h3>
+  <p>Push every character of <code>"STACK"</code>, then pop all of them into a new string.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;string&gt;
+using namespace std;
+
+int main() {
+    string s = "STACK", r;
+    stack&lt;char&gt; st;
+    for (char c : s) st.push(c);
+    while (!st.empty()) { r += st.top(); st.pop(); }
+    cout &lt;&lt; r &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">KCATS</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Convert by hand</h3>
+  <p>Convert <code>a*(b+c)/d-e^f^g</code> to postfix and prefix.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Postfix: <code>(b+c)</code> → <code>bc+</code>; <code>a*[bc+]</code> → <code>abc+*</code>; <code>/d</code> → <code>abc+*d/</code>;
+  <code>e^(f^g)</code> → <code>efg^^</code>; whole: <b><code>abc+*d/efg^^-</code></b>.</p>
+  <p>Prefix: <code>+bc</code>; <code>*a+bc</code>; <code>/*a+bcd</code>; <code>^e^fg</code>; whole: <b><code>-/*a+bcd^e^fg</code></b>.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Next greater element</h3>
+  <p>For <code>{4, 5, 2, 25, 7}</code> print, for each element, the first bigger element on its right (or -1). Use a stack, O(n).</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {4, 5, 2, 25, 7};
+    vector&lt;int&gt; ans(a.size(), -1);
+    stack&lt;int&gt; st;                       // indexes still waiting for a bigger value
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        while (!st.empty() &amp;&amp; a[st.top()] &lt; a[i]) {
+            ans[st.top()] = a[i];
+            st.pop();
+        }
+        st.push(i);
+    }
+    for (size_t i = 0; i &lt; a.size(); i++) cout &lt;&lt; a[i] &lt;&lt; " -&gt; " &lt;&lt; ans[i] &lt;&lt; endl;
+    return 0;
+}
+</pre>
+<pre class="output">4 -&gt; 5
+5 -&gt; 25
+2 -&gt; 25
+25 -&gt; -1
+7 -&gt; -1</pre>
+  </details>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/valid-parentheses/">LeetCode 20 · Valid Parentheses</a></td><td class="diff-e">Easy</td><td>Section 4, map closing → opening</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/min-stack/">LeetCode 155 · Min Stack</a></td><td class="diff-m">Medium</td><td>Second stack of current minimums</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/evaluate-reverse-polish-notation/">LeetCode 150 · Evaluate Reverse Polish Notation</a></td><td class="diff-m">Medium</td><td>Section 11 with string tokens</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/daily-temperatures/">LeetCode 739 · Daily Temperatures</a></td><td class="diff-m">Medium</td><td>Monotonic stack of indexes (practice 3)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/basic-calculator-ii/">LeetCode 227 · Basic Calculator II</a></td><td class="diff-m">Medium</td><td>Precedence with a stack, no brackets</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/longest-valid-parentheses/">LeetCode 32 · Longest Valid Parentheses</a></td><td class="diff-h">Hard</td><td>Stack of indexes, base index -1</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">LeetCode 84 · Largest Rectangle in Histogram</a></td><td class="diff-h">Hard</td><td>Increasing stack, pop gives width</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/basic-calculator/">LeetCode 224 · Basic Calculator</a></td><td class="diff-h">Hard</td><td>Brackets + unary minus with a sign stack</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">PUSH(10), PUSH(20), POP, PUSH(10), PUSH(20), POP, POP, POP, PUSH(20), POP. The values popped, in order, are:</p>
+  <ol class="opts">
+    <li>20, 10, 20, 10, 20</li>
+    <li data-correct>20, 20, 10, 10, 20</li>
+    <li>10, 20, 20, 10, 20</li>
+    <li>20, 20, 10, 20, 10</li>
+  </ol>
+  <p class="why">Stack: [10,20] pop 20 → [10] push 10,20 → [10,10,20] pop 20, pop 10, pop 10 → [] push 20, pop 20.</p>
+</div>
+<div class="quiz">
+  <p class="q">Input 1, 2, 3, 4, 5 arrives in order. Which output order is possible using one stack?</p>
+  <ol class="opts">
+    <li>3, 4, 5, 1, 2</li>
+    <li data-correct>3, 4, 5, 2, 1</li>
+    <li>1, 5, 2, 3, 4</li>
+    <li>5, 4, 3, 1, 2</li>
+  </ol>
+  <p class="why">Push 1,2,3 pop 3; push 4 pop 4; push 5 pop 5; then pop 2, pop 1. In the others, 1 would have to leave before 2 while 2 is above it.</p>
+</div>
+<div class="quiz">
+  <p class="q">The postfix of <code>A + B * (C + D) / F + D * E</code> is:</p>
+  <ol class="opts">
+    <li>AB + CD + *F/D+ E*</li>
+    <li data-correct>ABCD+*F/+DE*+</li>
+    <li>A * B + CD/F * DE++</li>
+    <li>A + *BCD/F*DE++</li>
+  </ol>
+  <p class="why"><code>B*(CD+)</code> → <code>BCD+*</code>, then <code>/F</code> → <code>BCD+*F/</code>, <code>A+</code> that → <code>ABCD+*F/+</code>, then <code>+ DE*</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">What is essential for converting infix to postfix efficiently?</p>
+  <ol class="opts">
+    <li data-correct>An operator stack</li>
+    <li>An operand stack</li>
+    <li>A parse tree</li>
+    <li>An operand stack and an operator stack</li>
+  </ol>
+  <p class="why">Operands go straight to the output; only operators wait on the stack. The operand stack is for evaluation.</p>
+</div>
+<div class="quiz">
+  <p class="q">Push 1..n, then pop n times. Push/pop take X seconds each, Y seconds pass between operations. Stack-life of m = time from end of push(m) to start of the pop that removes m. The average stack-life is:</p>
+  <ol class="opts">
+    <li data-correct>n(X + Y) − X</li>
+    <li>3Y + 2X</li>
+    <li>Y + 2X</li>
+    <li>Y + 3X</li>
+  </ol>
+  <p class="why">For element m, 2(n−m) operations happen in between, plus gaps: life = 2(n−m)(X+Y) + Y. Averaging over m = 1..n gives (n−1)(X+Y) + Y = n(X+Y) − X.</p>
+</div>
+<div class="quiz">
+  <p class="q">One array A[1..MAXSIZE] holds two stacks growing from opposite ends (top1 &lt; top2). The "stack full" condition for best use of space is:</p>
+  <ol class="opts">
+    <li>top1 = MAXSIZE/2 and top2 = MAXSIZE/2+1</li>
+    <li>top1 + top2 = MAXSIZE</li>
+    <li>top1 = MAXSIZE/2 or top2 = MAXSIZE</li>
+    <li data-correct>top1 = top2 − 1</li>
+  </ol>
+  <p class="why">Full only when the two tops are neighbours: no free cell is left between them.</p>
+</div>
+<div class="quiz">
+  <p class="q"><code>+ - ×</code> are left associative, <code>^</code> right associative; precedence ^ &gt; × &gt; + &gt; −. Postfix of <code>a + b × c − d ^ e ^ f</code>?</p>
+  <ol class="opts">
+    <li data-correct>abc × + def ^ ^ −</li>
+    <li>abc × + de ^ f ^</li>
+    <li>ab + c × d − e ^ f ^</li>
+    <li>+ a × bc ^ ^ def</li>
+  </ol>
+  <p class="why"><code>a+(b×c)</code> → <code>abc×+</code>; <code>d^(e^f)</code> → <code>def^^</code>; + is above −, so <code>(a+b×c) − (d^e^f)</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Evaluate postfix <code>8 2 3 ^ / 2 3 * + 5 1 * −</code>. The top two stack elements after the first <code>*</code> is evaluated are:</p>
+  <ol class="opts">
+    <li data-correct>6, 1</li>
+    <li>5, 7</li>
+    <li>3, 2</li>
+    <li>1, 5</li>
+  </ol>
+  <p class="why">2^3 = 8; 8/8 = 1 → stack [1]; push 2, 3; <code>*</code> → 6 → stack [1, 6]. Top is 6, below it 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">In the in/out precedence table, why is <code>^</code> given out-stack 6 but in-stack 5?</p>
+  <ol class="opts">
+    <li>To make it left associative</li>
+    <li data-correct>So a new <code>^</code> is pushed on top of an old <code>^</code>: right associativity</li>
+    <li>Because <code>^</code> is unary</li>
+    <li>It is a typo; both should be equal</li>
+  </ol>
+  <p class="why">out(6) &gt; in(5) means the incoming <code>^</code> does not pop the older one, so the later <code>^</code> is applied first.</p>
+</div>
+
+<!-- ============================================================ -->
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning</th></tr>
+    <tr><td>Stack</td><td>LIFO; insert and delete at <code>top</code></td></tr>
+    <tr><td>Array stack</td><td><code>{size, top=-1, *S}</code>; empty <code>top==-1</code>, full <code>top==size-1</code>; peek index <code>top-pos+1</code></td></tr>
+    <tr><td>LL stack</td><td>push/pop at head; empty <code>top==NULL</code>; full when <code>malloc</code> fails</td></tr>
+    <tr><td>push, pop, stackTop, isEmpty, isFull</td><td><span class="cx good">O(1)</span> both ways</td></tr>
+    <tr><td>peek(pos)</td><td>array <span class="cx good">O(1)</span>, linked list <span class="cx">O(n)</span></td></tr>
+    <tr><td>Parenthesis matching</td><td>push opening; closing pops its partner; empty at end → balanced. <span class="cx good">O(n)</span></td></tr>
+    <tr><td>Precedence</td><td><code>+ -</code> 1, <code>* /</code> 2, <code>^</code> 3 (R→L), unary higher (R→L), <code>()</code> highest</td></tr>
+    <tr><td>Infix → postfix</td><td>operand → output; operator pushed if stronger than top else pop; end → pop all. <span class="cx good">O(n)</span></td></tr>
+    <tr><td>In/out precedence</td><td><code>+-</code> 1/2, <code>*/</code> 3/4, <code>^</code> 6/5, <code>(</code> 7/0, <code>)</code> 0/–</td></tr>
+    <tr><td>Postfix evaluation</td><td>operand push; operator: x2=pop, x1=pop, push x1 op x2. <span class="cx good">O(n)</span></td></tr>
+    <tr><td>C++ STL</td><td><code>stack&lt;T&gt;</code>: <code>push top pop empty size</code>; <code>pop()</code> returns void</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const OUT = { '+': 1, '-': 1, '*': 3, '/': 3, '^': 6, '(': 7, ')': 0 };
+  const IN = { '+': 2, '-': 2, '*': 4, '/': 4, '^': 5, '(': 0 };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let steps = [], k = 0, timer = null;
+
+  function buildConvert(src) {
+    const s = src.replace(/\s+/g, '');
+    const st = [], out = [], list = [];
+    let i = 0, guard = 0;
+    const snap = (msg) => list.push({ i, st: st.slice(), out: out.join(''), msg, phase: 'conv' });
+    snap('Start: empty stack, empty output.');
+    while (i < s.length && guard++ < 500) {
+      const c = s[i];
+      if (!(c in OUT)) { out.push(c); i++; snap(`'${c}' is an operand → output.`); continue; }
+      const t = st[st.length - 1];
+      if (c === ')' && !st.length) { i++; snap("')' with empty stack: not balanced, skipped."); continue; }
+      if (!st.length || OUT[c] > IN[t]) {
+        st.push(c); i++;
+        snap(st.length === 1 ? `'${c}': stack empty → push.` : `'${c}': out(${OUT[c]}) > in('${t}')=${IN[t]} → push.`);
+      } else if (OUT[c] === IN[t]) {
+        st.pop(); i++; snap(`')' meets '(' → pop '(' and discard both.`);
+      } else {
+        st.pop(); out.push(t); snap(`'${c}': out(${OUT[c]}) ≤ in('${t}')=${IN[t]} → pop '${t}' to output.`);
+      }
+    }
+    while (st.length) {
+      const t = st.pop();
+      if (t === '(') { snap('Unmatched "(" left on stack: expression not balanced.'); continue; }
+      out.push(t); i = s.length; snap(`End of input → pop '${t}' to output.`);
+    }
+    list.push({ i: s.length, st: [], out: out.join(''), msg: `Postfix = ${out.join('')}`, phase: 'conv' });
+    return { s, list, post: out.join('') };
+  }
+
+  function buildEval(post, list) {
+    if (!/^[0-9+\-*/^]+$/.test(post)) return;
+    const st = [];
+    list.push({ ev: true, st: [], j: -1, post, msg: 'Now evaluate the postfix with an operand stack.' });
+    for (let j = 0; j < post.length; j++) {
+      const c = post[j];
+      if (/[0-9]/.test(c)) { st.push(Number(c)); list.push({ ev: true, st: st.slice(), j, post, msg: `'${c}' operand → push.` }); continue; }
+      if (st.length < 2) { list.push({ ev: true, st: st.slice(), j, post, msg: 'Not enough operands: invalid expression.' }); return; }
+      const x2 = st.pop(), x1 = st.pop();
+      let r = c === '+' ? x1 + x2 : c === '-' ? x1 - x2 : c === '*' ? x1 * x2 : c === '/' ? Math.trunc(x1 / x2) : Math.pow(x1, x2);
+      st.push(r);
+      list.push({ ev: true, st: st.slice(), j, post, msg: `'${c}': x2=${x2}, x1=${x1} → push ${x1} ${c} ${x2} = ${r}.` });
+    }
+    list.push({ ev: true, st: st.slice(), j: post.length, post, msg: `Result = ${st[st.length - 1]}` });
+  }
+
+  let src = '';
+  function draw() {
+    const p = steps[k]; if (!p) return;
+    if (p.ev) {
+      $('pv-input').innerHTML = p.post.split('').map((c, j) => `<div class="cell${j === p.j ? ' hl' : j < p.j ? ' dim' : ''}">${esc(c)}</div>`).join('');
+      $('pv-out').textContent = '(evaluating)';
+    } else {
+      $('pv-input').innerHTML = src.split('').map((c, j) => `<div class="cell${j === p.i ? ' hl' : j < p.i ? ' dim' : ''}">${esc(c)}</div>`).join('');
+      $('pv-out').textContent = p.out || '—';
+    }
+    $('pv-stack').innerHTML = p.st.length ? p.st.map((c, j) => `<div class="cell${j === p.st.length - 1 ? ' ok' : ''}">${esc(c)}</div>`).join('') + '<span class="mono">← top</span>'
+      : '<span class="mono">(empty)</span>';
+    $('pv-log').textContent = `Step ${k + 1}/${steps.length}: ${p.msg}`;
+  }
+  function load() {
+    clearInterval(timer); timer = null; $('pv-play').textContent = 'Play';
+    const r = buildConvert($('pv-in').value);
+    src = r.s; steps = r.list; buildEval(r.post, steps); k = 0; draw();
+  }
+  $('pv-load').onclick = load;
+  $('pv-step').onclick = () => { if (k < steps.length - 1) { k++; draw(); } };
+  $('pv-play').onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; $('pv-play').textContent = 'Play'; return; }
+    if (k >= steps.length - 1) { k = 0; draw(); }
+    $('pv-play').textContent = 'Pause';
+    timer = setInterval(() => {
+      if (k >= steps.length - 1) { clearInterval(timer); timer = null; $('pv-play').textContent = 'Play'; return; }
+      k++; draw();
+    }, 900);
+  };
+  load();
+})();
+</script>
+</body>
+</html>
