@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21. Graphs · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="21" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 21 · Algorithms · Course folder "22 - Graphs"</p>
+<h1>Graphs</h1>
+<p class="lead">A graph is a set of vertices joined by edges: roads between cities, friends in a network, links between
+web pages. This section covers the vocabulary, three ways to store a graph, the two traversals (BFS and DFS), and two
+greedy algorithms that build a minimum cost spanning tree (Prim and Kruskal, with disjoint sets).</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Terminology: directed / undirected, degree, self loop, parallel edges, connected, articulation point, strongly connected, DAG</li>
+    <li>Representations: adjacency matrix, adjacency list, compact list (undirected and directed)</li>
+    <li>Breadth First Search (queue) and Depth First Search (stack / recursion), with C programs and traces</li>
+    <li>Spanning trees and how many a graph has</li>
+    <li>Prim's minimum cost spanning tree, with the <code>near[]</code> program</li>
+    <li>Kruskal's algorithm with disjoint subsets: weighted union and collapsing find</li>
+    <li>🔍 STL adjacency lists, priority-queue Prim, interview problems</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor codes in CodeBlocks / Xcode and uses the STL <code>queue</code> / <code>stack</code> in a few programs.
+  In VS Code: save as <code>main.c</code> or <code>main.cpp</code> and run <code>gcc -Wall main.c -o main &amp;&amp; ./main</code>
+  (or <code>g++</code>). The matrices are big: put a breakpoint in the loop and watch <code>visited</code> in gdb (<kbd>F5</kbd>).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Introduction and terminology</h2>
+<p>A <b>graph</b> G = (V, E) is a collection of <b>vertices</b> (nodes) V and <b>edges</b> E. Each edge connects a pair of
+vertices.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 210" role="img" aria-label="A directed graph with a self loop and parallel edges, and an undirected graph">
+    <text x="20" y="20" class="svg-muted">Directed graph (digraph)</text>
+    <g class="mono">
+      <circle cx="60" cy="70" r="18" class="svg-box"/><text x="55" y="75" class="svg-ink">1</text>
+      <circle cx="200" cy="70" r="18" class="svg-box"/><text x="195" y="75" class="svg-ink">2</text>
+      <circle cx="60" cy="170" r="18" class="svg-box"/><text x="55" y="175" class="svg-ink">4</text>
+      <circle cx="200" cy="170" r="18" class="svg-mark"/><text x="195" y="175" class="svg-ink">3</text>
+      <path d="M78 70 H176" class="svg-line"/><path d="M176 64 L182 70 L176 76" class="svg-line"/>
+      <path d="M60 88 V146" class="svg-line"/><path d="M54 146 L60 152 L66 146" class="svg-line"/>
+      <path d="M78 164 Q130 145 182 164" class="svg-line"/><path d="M174 158 L182 164 L173 168" class="svg-line"/>
+      <path d="M182 178 Q130 197 78 178" class="svg-line"/><path d="M86 172 L78 178 L87 183" class="svg-line"/>
+      <path d="M215 160 C260 130 260 210 216 180" class="svg-line"/>
+      <text x="255" y="175" class="svg-muted">self loop</text>
+      <text x="90" y="135" class="svg-muted">parallel edges</text>
+      <path d="M200 88 V150" class="svg-line"/><path d="M194 144 L200 150 L206 144" class="svg-line"/>
+    </g>
+    <text x="360" y="20" class="svg-muted">Undirected (non-directed) graph</text>
+    <g class="mono">
+      <circle cx="400" cy="70" r="18" class="svg-box"/><text x="395" y="75" class="svg-ink">1</text>
+      <circle cx="520" cy="70" r="18" class="svg-box"/><text x="515" y="75" class="svg-ink">2</text>
+      <circle cx="400" cy="170" r="18" class="svg-box"/><text x="395" y="175" class="svg-ink">4</text>
+      <circle cx="520" cy="170" r="18" class="svg-box"/><text x="515" y="175" class="svg-ink">3</text>
+      <circle cx="610" cy="120" r="18" class="svg-box"/><text x="605" y="125" class="svg-ink">5</text>
+      <path d="M418 70 H502 M400 88 V152 M418 170 H502 M520 88 V152 M533 157 L597 133" class="svg-line"/>
+    </g>
+  </svg>
+  <figcaption>Left: 3 has in-degree 3 (from 2, from 4, and its self loop) and out-degree 2 (to 4, and the self loop). 4 → 3 and 3 → 4 are parallel edges. Right: degree(3) = 3.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Term</th><th>Meaning</th></tr>
+  <tr><td>Directed graph</td><td>edges have a direction (u → v). Edge is <i>incident from</i> u and <i>incident on</i> v.</td></tr>
+  <tr><td>Undirected graph</td><td>edges have no direction; u – v works both ways</td></tr>
+  <tr><td>Self loop</td><td>an edge from a vertex to itself</td></tr>
+  <tr><td>Parallel edges</td><td>two or more edges between the same pair of vertices</td></tr>
+  <tr><td>In-degree / out-degree</td><td>number of edges coming in / going out of a vertex (digraph)</td></tr>
+  <tr><td>Degree</td><td>number of edges touching a vertex (undirected)</td></tr>
+  <tr><td>Adjacent vertices</td><td>two vertices joined by an edge</td></tr>
+  <tr><td>Simple graph</td><td>no self loops and no parallel edges (the course works with these)</td></tr>
+  <tr><td>Path</td><td>sequence of vertices where each pair is joined by an edge</td></tr>
+  <tr><td>Cycle (circuit)</td><td>a path that starts and ends at the same vertex</td></tr>
+  <tr><td>Connected graph</td><td>there is a path between every pair of vertices</td></tr>
+  <tr><td>Articulation point</td><td>a vertex whose removal splits the graph into parts</td></tr>
+  <tr><td>Biconnected graph</td><td>connected graph with no articulation point</td></tr>
+  <tr><td>Strongly connected</td><td>digraph where every vertex can reach every other vertex along the directions</td></tr>
+  <tr><td>DAG</td><td>Directed Acyclic Graph: directed, no cycles. Its vertices can be put in a <b>topological order</b> (every edge goes left → right)</td></tr>
+  <tr><td>Non-connected graph</td><td>made of separate pieces called <b>components</b></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="undirected-rep">2. Representation of an undirected graph</h2>
+<p>All examples in this section use the course graph G with 7 vertices and 9 edges:</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 230" role="img" aria-label="Course graph: vertices 1 to 7, edges 1-2, 1-3, 1-4, 2-3, 3-4, 3-5, 4-5, 5-6, 5-7">
+    <g class="mono">
+      <path d="M120 40 L60 110 M120 40 L180 110 M120 40 L300 40 M60 110 L180 110 M180 110 L300 40 M180 110 L240 190 M300 40 L240 190 M240 190 L150 200 M240 190 L340 200" class="svg-line"/>
+      <circle cx="120" cy="40" r="18" class="svg-box"/><text x="115" y="45" class="svg-ink">1</text>
+      <circle cx="60" cy="110" r="18" class="svg-box"/><text x="55" y="115" class="svg-ink">2</text>
+      <circle cx="180" cy="110" r="18" class="svg-box"/><text x="175" y="115" class="svg-ink">3</text>
+      <circle cx="300" cy="40" r="18" class="svg-box"/><text x="295" y="45" class="svg-ink">4</text>
+      <circle cx="240" cy="190" r="18" class="svg-box"/><text x="235" y="195" class="svg-ink">5</text>
+      <circle cx="150" cy="200" r="18" class="svg-box"/><text x="145" y="205" class="svg-ink">6</text>
+      <circle cx="340" cy="200" r="18" class="svg-box"/><text x="335" y="205" class="svg-ink">7</text>
+    </g>
+    <g class="mono">
+      <text x="400" y="30" class="svg-muted">Adjacency list</text>
+      <text x="400" y="55" class="svg-ink">1 → 2 → 3 → 4</text>
+      <text x="400" y="78" class="svg-ink">2 → 1 → 3</text>
+      <text x="400" y="101" class="svg-ink">3 → 1 → 2 → 4 → 5</text>
+      <text x="400" y="124" class="svg-ink">4 → 1 → 3 → 5</text>
+      <text x="400" y="147" class="svg-ink">5 → 3 → 4 → 6 → 7</text>
+      <text x="400" y="170" class="svg-ink">6 → 5</text>
+      <text x="400" y="193" class="svg-ink">7 → 5</text>
+      <text x="400" y="220" class="svg-muted">2e = 18 nodes in total</text>
+    </g>
+  </svg>
+  <figcaption>The course graph G (n = 7, e = 9) and its adjacency list.</figcaption>
+</figure>
+
+<h3>a) Adjacency matrix</h3>
+<p>A 2-D array <code>A[n+1][n+1]</code> (Bari starts from index 1). <code>A[u][v] = 1</code> if there is an edge u – v, else 0.
+For an undirected graph the matrix is <b>symmetric</b>. For a weighted graph store the cost instead of 1 (this is the
+<b>cost adjacency matrix</b>, used by Prim). Space <span class="cx bad">Θ(n²)</span>; checking an edge is
+<span class="cx good">O(1)</span>; finding all neighbours of u costs O(n).</p>
+
+<h3>b) Adjacency list</h3>
+<p>An array of n linked lists. List u holds all neighbours of u. Each undirected edge appears twice, so the lists hold
+2e nodes. Space <span class="cx good">Θ(n + 2e)</span> = Θ(n + e). For a weighted graph each node also stores the cost.</p>
+
+<h3>c) Compact list</h3>
+<p>Store the lists one after another in <b>one array</b>. Cells 1..n hold the <em>starting index</em> of each vertex's
+neighbours; cell n+1 marks the end; neighbours follow. Size n + 1 + 2e. Neighbours of u are in
+<code>[A[u], A[u+1])</code>.</p>
+
+<pre class="code" data-file="represent.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#define N 7
+#define E 9
+
+struct Node { int v; struct Node *next; };
+
+int main(void) {
+    int edges[E][2] = {{1,2},{1,3},{1,4},{2,3},{3,4},{3,5},{4,5},{5,6},{5,7}};
+
+    // a) adjacency matrix
+    int A[N + 1][N + 1] = {{0}};
+    for (int i = 0; i &lt; E; i++) {
+        A[edges[i][0]][edges[i][1]] = 1;
+        A[edges[i][1]][edges[i][0]] = 1;      // undirected: both ways
+    }
+    printf("matrix:\n");
+    for (int u = 1; u &lt;= N; u++) {
+        for (int v = 1; v &lt;= N; v++) printf("%d ", A[u][v]);
+        printf("\n");
+    }
+
+    // b) adjacency list (built from the matrix so neighbours are in order)
+    struct Node *adj[N + 1] = {NULL};
+    for (int u = 1; u &lt;= N; u++)
+        for (int v = N; v &gt;= 1; v--)          // insert at head, so go backwards
+            if (A[u][v]) {
+                struct Node *t = malloc(sizeof *t);
+                t-&gt;v = v; t-&gt;next = adj[u]; adj[u] = t;
+            }
+
+    // c) compact list: C[1..N] = start, C[N+1] = end, neighbours after
+    int C[N + 2 + 2 * E], k = N + 2;
+    for (int u = 1; u &lt;= N; u++) {
+        C[u] = k;
+        for (struct Node *p = adj[u]; p; p = p-&gt;next) C[k++] = p-&gt;v;
+    }
+    C[N + 1] = k;
+    printf("compact:");
+    for (int i = 1; i &lt; k; i++) printf(" %d", C[i]);
+    printf("\nneighbours of 5:");
+    for (int i = C[5]; i &lt; C[6]; i++) printf(" %d", C[i]);
+    printf("\n");
+
+    for (int u = 1; u &lt;= N; u++)
+        while (adj[u]) { struct Node *t = adj[u]; adj[u] = t-&gt;next; free(t); }
+    return 0;
+}
+</pre>
+<pre class="output">matrix:
+0 1 1 1 0 0 0
+1 0 1 0 0 0 0
+1 1 0 1 1 0 0
+1 0 1 0 1 0 0
+0 0 1 1 0 1 1
+0 0 0 0 1 0 0
+0 0 0 0 1 0 0
+compact: 9 12 14 18 21 25 26 27 2 3 4 1 3 1 2 4 5 1 3 5 3 4 6 7 5 5
+neighbours of 5: 3 4 6 7</pre>
+
+<!-- ============================================================ -->
+<h2 id="directed-rep">3. Representation of a directed graph</h2>
+<ul>
+  <li><b>Adjacency matrix:</b> <code>A[u][v] = 1</code> only for u → v. Not symmetric. Row sum = out-degree, column sum = in-degree.</li>
+  <li><b>Adjacency list:</b> list u holds only the vertices u points to. e nodes in total (not 2e). Out-degree is easy;
+  in-degree needs a scan of all lists.</li>
+  <li><b>Inverse adjacency list:</b> list v holds the vertices pointing <em>to</em> v. Use it when you need in-degrees often.</li>
+  <li><b>Compact list:</b> size n + 1 + e.</li>
+</ul>
+<table>
+  <tr><th>Representation</th><th>Undirected space</th><th>Directed space</th><th>Edge check</th><th>All neighbours of u</th></tr>
+  <tr><td>Adjacency matrix</td><td>n²</td><td>n²</td><td>O(1)</td><td>O(n)</td></tr>
+  <tr><td>Adjacency list</td><td>n + 2e</td><td>n + e</td><td>O(deg u)</td><td>O(deg u)</td></tr>
+  <tr><td>Compact list</td><td>n + 1 + 2e</td><td>n + 1 + e</td><td>O(deg u)</td><td>O(deg u)</td></tr>
+</table>
+<div class="box tip"><span class="box-title">💡 Which one?</span>
+  <p>Dense graph (e close to n²): matrix. Sparse graph (e much smaller than n², like most real graphs): list. Fixed graph
+  that never changes: compact list (no pointers, cache friendly).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="bfs">4. Breadth First Search (BFS)</h2>
+<p>BFS is like <b>level order</b> traversal of a tree. Start at a vertex, visit it, then <b>explore</b> it: visit
+<em>all</em> its unvisited neighbours and add them to a <b>queue</b>. Then take the next vertex from the queue and explore
+it. Bari's two words: <mark>visiting</mark> a vertex (printing it, marking it) and <mark>exploring</mark> a vertex (visiting all
+its adjacent vertices).</p>
+
+<h3>Trace on G from vertex 1</h3>
+<table>
+  <tr><th>Explore</th><th>Visit (new)</th><th>Queue after</th><th>Order so far</th></tr>
+  <tr><td>start</td><td>1</td><td>1</td><td>1</td></tr>
+  <tr><td>1</td><td>2, 3, 4</td><td>2 3 4</td><td>1 2 3 4</td></tr>
+  <tr><td>2</td><td>— (1, 3 seen)</td><td>3 4</td><td>1 2 3 4</td></tr>
+  <tr><td>3</td><td>5</td><td>4 5</td><td>1 2 3 4 5</td></tr>
+  <tr><td>4</td><td>—</td><td>5</td><td>1 2 3 4 5</td></tr>
+  <tr><td>5</td><td>6, 7</td><td>6 7</td><td>1 2 3 4 5 6 7</td></tr>
+  <tr><td>6, 7</td><td>—</td><td>empty</td><td>done</td></tr>
+</table>
+<p>The edges used to discover new vertices form the <b>BFS spanning tree</b>; the other edges are <b>cross edges</b>
+(drawn dotted in the video). Any start vertex works, and neighbours may be taken in any order, so a graph has many valid
+BFS orders. One rule: <b>once you start exploring a vertex, visit all of its neighbours before moving on</b>.</p>
+
+<pre class="code" data-file="bfs.c">
+#include &lt;stdio.h&gt;
+#define N 7
+
+int A[N + 1][N + 1] = {
+    {0,0,0,0,0,0,0,0},
+    {0,0,1,1,1,0,0,0},
+    {0,1,0,1,0,0,0,0},
+    {0,1,1,0,1,1,0,0},
+    {0,1,0,1,0,1,0,0},
+    {0,0,0,1,1,0,1,1},
+    {0,0,0,0,0,1,0,0},
+    {0,0,0,0,0,1,0,0}};
+
+// simple array queue (each vertex enters once, so N slots are enough)
+int Q[N + 1], front = 0, rear = 0;
+void enqueue(int x) { Q[rear++] = x; }
+int dequeue(void) { return Q[front++]; }
+int isEmpty(void) { return front == rear; }
+
+void BFS(int start) {
+    int visited[N + 1] = {0};
+    front = rear = 0;
+    printf("%d ", start);                  // visit
+    visited[start] = 1;
+    enqueue(start);
+    while (!isEmpty()) {
+        int u = dequeue();                 // explore u
+        for (int v = 1; v &lt;= N; v++)
+            if (A[u][v] == 1 &amp;&amp; !visited[v]) {
+                printf("%d ", v);          // visit v
+                visited[v] = 1;
+                enqueue(v);
+            }
+    }
+    printf("\n");
+}
+
+int main(void) {
+    printf("BFS from 1: "); BFS(1);
+    printf("BFS from 4: "); BFS(4);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>BFS from 1: 1 2 3 4 5 6 7
+BFS from 4: 4 1 3 5 2 6 7</pre>
+<p>Time: every vertex enters the queue once and we scan its row: <span class="cx bad">O(n²)</span> with a matrix,
+<span class="cx good">O(n + e)</span> with an adjacency list. Space O(n) for queue and visited.</p>
+
+<!-- ============================================================ -->
+<h2 id="dfs">5. Depth First Search (DFS)</h2>
+<p>DFS is like <b>preorder</b> traversal. Visit a vertex, then go to <em>one</em> unvisited neighbour immediately and keep going
+deeper. When a vertex has no unvisited neighbour, <b>backtrack</b> to the previous vertex (this is why we need a
+<b>stack</b>, or recursion which uses the call stack). When you go to a new vertex, suspend the current one (push it).</p>
+
+<h3>Trace on G from vertex 1 (smallest neighbour first)</h3>
+<table>
+  <tr><th>At</th><th>Action</th><th>Stack (bottom → top)</th><th>Order</th></tr>
+  <tr><td>1</td><td>visit 1, go to 2</td><td>1</td><td>1</td></tr>
+  <tr><td>2</td><td>visit 2, go to 3</td><td>1 2</td><td>1 2</td></tr>
+  <tr><td>3</td><td>visit 3, go to 4</td><td>1 2 3</td><td>1 2 3</td></tr>
+  <tr><td>4</td><td>visit 4, go to 5</td><td>1 2 3 4</td><td>1 2 3 4</td></tr>
+  <tr><td>5</td><td>visit 5, go to 6</td><td>1 2 3 4 5</td><td>1 2 3 4 5</td></tr>
+  <tr><td>6</td><td>visit 6, dead end, back to 5</td><td>1 2 3 4 5</td><td>… 6</td></tr>
+  <tr><td>5</td><td>go to 7, visit 7, dead end</td><td>1 2 3 4 5</td><td>… 6 7</td></tr>
+  <tr><td>—</td><td>pop 5, 4, 3, 2, 1: nothing new</td><td>empty</td><td>1 2 3 4 5 6 7</td></tr>
+</table>
+<p>The edges taken form the <b>DFS spanning tree</b>; the other edges are <b>back edges</b> (dotted in the video).
+Time is the same as BFS: <span class="cx bad">O(n²)</span> matrix, <span class="cx good">O(n + e)</span> list.</p>
+
+<h3 id="dfs-code">Programs for DFS: recursion and stack</h3>
+<pre class="code" data-file="dfs.c">
+#include &lt;stdio.h&gt;
+#define N 7
+
+int A[N + 1][N + 1] = {
+    {0,0,0,0,0,0,0,0},
+    {0,0,1,1,1,0,0,0},
+    {0,1,0,1,0,0,0,0},
+    {0,1,1,0,1,1,0,0},
+    {0,1,0,1,0,1,0,0},
+    {0,0,0,1,1,0,1,1},
+    {0,0,0,0,0,1,0,0},
+    {0,0,0,0,0,1,0,0}};
+
+int visited[N + 1];
+
+void DFS(int u) {                         // recursive (course version)
+    if (visited[u]) return;
+    printf("%d ", u);
+    visited[u] = 1;
+    for (int v = 1; v &lt;= N; v++)
+        if (A[u][v] == 1 &amp;&amp; !visited[v])
+            DFS(v);
+}
+
+void DFSStack(int start) {                // explicit stack, same order
+    int seen[N + 1] = {0}, S[N * N + 1], top = -1;
+    S[++top] = start;
+    while (top &gt;= 0) {
+        int u = S[top--];
+        if (seen[u]) continue;
+        printf("%d ", u);
+        seen[u] = 1;
+        for (int v = N; v &gt;= 1; v--)      // push big first so small pops first
+            if (A[u][v] == 1 &amp;&amp; !seen[v])
+                S[++top] = v;
+    }
+    printf("\n");
+}
+
+int main(void) {
+    printf("DFS from 1: "); DFS(1); printf("\n");
+    for (int i = 0; i &lt;= N; i++) visited[i] = 0;
+    printf("DFS from 4: "); DFS(4); printf("\n");
+    printf("Stack DFS from 4: "); DFSStack(4);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>DFS from 1: 1 2 3 4 5 6 7
+DFS from 4: 4 1 2 3 5 6 7
+Stack DFS from 4: 4 1 2 3 5 6 7</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistakes</span>
+  <ul>
+    <li>Forgetting to reset <code>visited</code> between two traversals (the global array above must be cleared).</li>
+    <li>In BFS, marking a vertex visited when it is <em>dequeued</em> instead of when it is <em>enqueued</em>: the same
+    vertex then enters the queue many times.</li>
+    <li>On a non-connected graph one BFS/DFS reaches only one component. Loop over all vertices and start a new traversal
+    from every unvisited one (this also counts components).</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="viz">6. Try it: BFS / DFS visualiser</h2>
+<p>Graph G from above. Choose BFS or DFS and a start vertex, then press Step (or Run). Yellow = visited, thick edges = tree
+edges, the box shows the queue (BFS) or the stack (DFS).</p>
+<div class="viz" id="viz-graph">
+  <p class="viz-title">Traversal on G</p>
+  <div class="viz-controls">
+    <select id="vg-algo" aria-label="Algorithm"><option value="bfs">BFS (queue)</option><option value="dfs">DFS (stack)</option></select>
+    <select id="vg-start" aria-label="Start vertex"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+    <button id="vg-reset">Reset</button><button id="vg-step">Step</button><button id="vg-run">Run</button>
+  </div>
+  <div class="viz-stage">
+    <svg id="vg-svg" viewBox="0 0 400 240" role="img" aria-label="Graph G for traversal" style="max-width:420px;width:100%"></svg>
+    <div id="vg-ds" class="mono"></div>
+    <div id="vg-order" class="mono"></div>
+  </div>
+  <div class="viz-log" id="vg-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="spanning">7. Spanning trees</h2>
+<p>A <b>spanning tree</b> of a connected graph with n vertices is a sub-graph that contains <b>all n vertices</b> and
+exactly <b>n − 1 edges</b>, and has <b>no cycle</b>. It is still connected. If we remove one more edge it falls apart; if
+we add one more edge we make a cycle.</p>
+<ul>
+  <li>A graph usually has many spanning trees. If the graph has e edges, choose n − 1 of them: at most
+  <b><sup>e</sup>C<sub>n−1</sub></b> ways, minus the choices that form cycles.</li>
+  <li>Example: a 4-cycle 1-2-3-4-1 (n = 4, e = 4): <sup>4</sup>C<sub>3</sub> = 4 spanning trees (drop any one edge).</li>
+  <li>For a weighted graph, the spanning tree with the smallest total cost is the <b>Minimum Cost Spanning Tree (MST)</b>.
+  Use: connect cities with the cheapest cable / road network.</li>
+  <li>Trying all spanning trees is too slow, so we use two greedy methods: <b>Prim</b> and <b>Kruskal</b>.</li>
+</ul>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 140" role="img" aria-label="A 4-cycle and its four spanning trees">
+    <g class="mono">
+      <g transform="translate(10,20)">
+        <path d="M20 10 H90 V90 H20 Z" class="svg-line"/>
+        <circle cx="20" cy="10" r="10" class="svg-mark"/><circle cx="90" cy="10" r="10" class="svg-mark"/>
+        <circle cx="90" cy="90" r="10" class="svg-mark"/><circle cx="20" cy="90" r="10" class="svg-mark"/>
+        <text x="25" y="118" class="svg-muted">graph</text>
+      </g>
+      <g transform="translate(150,20)"><path d="M20 10 H90 V90 H20" class="svg-line"/><circle cx="20" cy="10" r="10" class="svg-box"/><circle cx="90" cy="10" r="10" class="svg-box"/><circle cx="90" cy="90" r="10" class="svg-box"/><circle cx="20" cy="90" r="10" class="svg-box"/></g>
+      <g transform="translate(270,20)"><path d="M90 10 V90 H20 V10" class="svg-line"/><circle cx="20" cy="10" r="10" class="svg-box"/><circle cx="90" cy="10" r="10" class="svg-box"/><circle cx="90" cy="90" r="10" class="svg-box"/><circle cx="20" cy="90" r="10" class="svg-box"/></g>
+      <g transform="translate(390,20)"><path d="M90 90 H20 V10 H90" class="svg-line"/><circle cx="20" cy="10" r="10" class="svg-box"/><circle cx="90" cy="10" r="10" class="svg-box"/><circle cx="90" cy="90" r="10" class="svg-box"/><circle cx="20" cy="90" r="10" class="svg-box"/></g>
+      <g transform="translate(510,20)"><path d="M20 90 V10 H90 V90" class="svg-line"/><circle cx="20" cy="10" r="10" class="svg-box"/><circle cx="90" cy="10" r="10" class="svg-box"/><circle cx="90" cy="90" r="10" class="svg-box"/><circle cx="20" cy="90" r="10" class="svg-box"/></g>
+    </g>
+  </svg>
+  <figcaption>n = 4, e = 4: 4 spanning trees, each with 3 edges.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="prim">8. Prim's minimum cost spanning tree</h2>
+<p>Weighted graph W (the course example, 7 vertices):</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 250" role="img" aria-label="Weighted graph: 1-2 25, 1-6 5, 2-3 12, 2-7 10, 3-4 8, 4-5 16, 4-7 14, 5-6 20, 5-7 18">
+    <g class="mono">
+      <path d="M100 40 L260 40 M100 40 L60 150 M260 40 L360 110 M260 40 L250 140 M360 110 L330 210 M330 210 L180 220 M330 210 L250 140 M180 220 L60 150 M180 220 L250 140" class="svg-line"/>
+      <circle cx="100" cy="40" r="18" class="svg-box"/><text x="95" y="45" class="svg-ink">1</text>
+      <circle cx="260" cy="40" r="18" class="svg-box"/><text x="255" y="45" class="svg-ink">2</text>
+      <circle cx="360" cy="110" r="18" class="svg-box"/><text x="355" y="115" class="svg-ink">3</text>
+      <circle cx="330" cy="210" r="18" class="svg-box"/><text x="325" y="215" class="svg-ink">4</text>
+      <circle cx="180" cy="220" r="18" class="svg-box"/><text x="175" y="225" class="svg-ink">5</text>
+      <circle cx="60" cy="150" r="18" class="svg-box"/><text x="55" y="155" class="svg-ink">6</text>
+      <circle cx="250" cy="140" r="18" class="svg-box"/><text x="245" y="145" class="svg-ink">7</text>
+      <text x="172" y="33" class="svg-muted">25</text><text x="62" y="95" class="svg-muted">5</text>
+      <text x="318" y="68" class="svg-muted">12</text><text x="262" y="95" class="svg-muted">10</text>
+      <text x="352" y="165" class="svg-muted">8</text><text x="248" y="232" class="svg-muted">16</text>
+      <text x="296" y="168" class="svg-muted">14</text><text x="105" y="200" class="svg-muted">20</text>
+      <text x="200" y="175" class="svg-muted">18</text>
+    </g>
+    <g class="mono">
+      <text x="420" y="40" class="svg-ink">MST edges (Prim):</text>
+      <text x="420" y="65" class="svg-muted">1–6 (5)  first: min edge</text>
+      <text x="420" y="88" class="svg-muted">6–5 (20)</text>
+      <text x="420" y="111" class="svg-muted">5–4 (16)</text>
+      <text x="420" y="134" class="svg-muted">4–3 (8)</text>
+      <text x="420" y="157" class="svg-muted">3–2 (12)</text>
+      <text x="420" y="180" class="svg-muted">2–7 (10)</text>
+      <text x="420" y="210" class="svg-ink">total = 71</text>
+    </g>
+  </svg>
+  <figcaption>Prim grows ONE tree: always add the cheapest edge that joins the tree to a new vertex.</figcaption>
+</figure>
+
+<h3>Prim's method</h3>
+<ol>
+  <li>Select the minimum cost edge of the whole graph (1–6, cost 5).</li>
+  <li>Repeat n − 2 times: among all edges with one end in the tree and the other end outside, pick the cheapest. Add it.</li>
+</ol>
+<p>Prim always keeps a single connected tree. If the graph is <b>not connected</b>, Prim cannot find a spanning tree (none exists).</p>
+
+<h3 id="prim-code">Prim's program</h3>
+<p>Data structures from the video:</p>
+<ul>
+  <li><code>cost[8][8]</code>: cost adjacency matrix, <code>I</code> (a big number = infinity) where no edge.</li>
+  <li><code>near[8]</code>: for every vertex not yet in the tree, the tree vertex <em>nearest</em> to it. 0 means "already in the tree".</li>
+  <li><code>t[2][6]</code>: the n − 1 selected edges.</li>
+</ul>
+<pre class="code" data-file="prim.c">
+#include &lt;stdio.h&gt;
+#define I 32767                            // infinity
+#define N 7
+
+int cost[N + 1][N + 1] = {
+    {I, I, I, I, I, I, I, I},
+    {I, I, 25, I, I, I, 5, I},
+    {I, 25, I, 12, I, I, I, 10},
+    {I, I, 12, I, 8, I, I, I},
+    {I, I, I, 8, I, 16, I, 14},
+    {I, I, I, I, 16, I, 20, 18},
+    {I, 5, I, I, I, 20, I, I},
+    {I, I, 10, I, 14, 18, I, I}};
+
+int near[N + 1], t[2][N - 1];
+
+int main(void) {
+    int u = 0, v = 0, min = I, total;
+
+    // 1. minimum cost edge in the upper triangle
+    for (int i = 1; i &lt;= N; i++) {
+        near[i] = I;
+        for (int j = i; j &lt;= N; j++)
+            if (cost[i][j] &lt; min) { min = cost[i][j]; u = i; v = j; }
+    }
+    t[0][0] = u; t[1][0] = v;
+    near[u] = near[v] = 0;                 // u and v are in the tree
+    total = min;
+
+    // 2. initialise near[]: closer of u, v
+    for (int i = 1; i &lt;= N; i++)
+        if (near[i] != 0)
+            near[i] = cost[i][u] &lt; cost[i][v] ? u : v;
+
+    // 3. repeat for the remaining n-2 edges
+    for (int i = 1; i &lt; N - 1; i++) {
+        int k = 0;
+        min = I;
+        for (int j = 1; j &lt;= N; j++)
+            if (near[j] != 0 &amp;&amp; cost[j][near[j]] &lt; min) { k = j; min = cost[j][near[j]]; }
+        t[0][i] = k; t[1][i] = near[k];
+        total += min;
+        near[k] = 0;
+        for (int j = 1; j &lt;= N; j++)       // update near[] using new vertex k
+            if (near[j] != 0 &amp;&amp; cost[j][k] &lt; cost[j][near[j]])
+                near[j] = k;
+    }
+
+    for (int i = 0; i &lt; N - 1; i++)
+        printf("(%d, %d) cost %d\n", t[0][i], t[1][i], cost[t[0][i]][t[1][i]]);
+    printf("total = %d\n", total);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>(1, 6) cost 5
+(5, 6) cost 20
+(4, 5) cost 16
+(3, 4) cost 8
+(2, 3) cost 12
+(7, 2) cost 10
+total = 71</pre>
+<p>Time: the outer loop runs n times and each pass scans n vertices: <span class="cx bad">Θ(n²)</span>. Good for dense graphs.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: Prim with a min-heap</span>
+  <p>With an adjacency list and <code>priority_queue</code> of (cost, vertex), Prim runs in O(e log n). This is the version
+  asked in interviews (LeetCode 1584). Push all edges of each new tree vertex; pop the cheapest; skip if its vertex is
+  already in the tree.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="kruskal">9. Kruskal's minimum cost spanning tree</h2>
+<p>Kruskal does not grow one tree. It looks at <b>all edges in increasing order of cost</b> and takes an edge if it does
+<b>not form a cycle</b> with the edges already taken. Stop when n − 1 edges are taken.</p>
+<table>
+  <tr><th>Edge (sorted)</th><th>Cost</th><th>Decision</th></tr>
+  <tr><td>1–6</td><td>5</td><td>take</td></tr>
+  <tr><td>3–4</td><td>8</td><td>take</td></tr>
+  <tr><td>2–7</td><td>10</td><td>take</td></tr>
+  <tr><td>2–3</td><td>12</td><td>take</td></tr>
+  <tr><td>4–7</td><td>14</td><td>skip: 4–3–2–7 already connected (cycle)</td></tr>
+  <tr><td>4–5</td><td>16</td><td>take</td></tr>
+  <tr><td>5–7</td><td>18</td><td>skip: cycle</td></tr>
+  <tr><td>5–6</td><td>20</td><td>take (6th edge, done)</td></tr>
+</table>
+<p>Total = 5 + 8 + 10 + 12 + 16 + 20 = 71, same as Prim (the MST cost is unique even if the tree is not).
+Picking the minimum each time by scanning all edges costs Θ(n·e); with a min-heap it is O(e log e).
+Kruskal also works on a <b>non-connected</b> graph: it then gives a minimum spanning <b>forest</b> (one tree per component).</p>
+
+<h3 id="disjoint">Disjoint subsets: how to detect a cycle quickly</h3>
+<p>Keep each group of connected vertices as a <b>set</b>. Two operations:</p>
+<ul>
+  <li><b>Find(u)</b>: which set is u in? (return the root / representative)</li>
+  <li><b>Union(a, b)</b>: join two sets into one.</li>
+</ul>
+<p>Edge u–v makes a cycle exactly when <code>Find(u) == Find(v)</code> (both ends already in the same set).
+Otherwise take the edge and <code>Union</code> the two sets.</p>
+
+<p>Bari stores all sets in one array <code>s[]</code>: a root holds the <b>negative of its set size</b>, every other
+vertex holds its <b>parent</b>. Initially every vertex is its own set: all −1.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Disjoint set array after unions, and collapsing find">
+    <g class="mono">
+      <text x="10" y="20" class="svg-muted">after taking 1–6, 3–4, 2–7, 2–3 (weighted union):</text>
+      <text x="10" y="48" class="svg-muted">i   :  1  2  3  4  5  6  7</text>
+      <text x="10" y="70" class="svg-ink">s[i]: -2 -4  4  2 -1  1  2</text>
+      <circle cx="420" cy="40" r="15" class="svg-mark"/><text x="415" y="45" class="svg-ink">2</text>
+      <circle cx="380" cy="100" r="15" class="svg-box"/><text x="375" y="105" class="svg-ink">7</text>
+      <circle cx="460" cy="100" r="15" class="svg-box"/><text x="455" y="105" class="svg-ink">4</text>
+      <circle cx="460" cy="155" r="13" class="svg-box"/><text x="455" y="160" class="svg-ink">3</text>
+      <path d="M410 52 L388 87 M430 52 L452 87 M460 115 V142" class="svg-line"/>
+      <circle cx="560" cy="40" r="15" class="svg-mark"/><text x="555" y="45" class="svg-ink">1</text>
+      <circle cx="560" cy="100" r="15" class="svg-box"/><text x="555" y="105" class="svg-ink">6</text>
+      <path d="M560 55 V85" class="svg-line"/>
+      <text x="10" y="110" class="svg-muted">roots 2 (size 4) and 1 (size 2); 5 alone.</text>
+      <text x="10" y="135" class="svg-muted">Find(3): 3 → 4 → 2. Collapsing find then sets s[3] = 2,</text>
+      <text x="10" y="155" class="svg-muted">so next time 3 reaches the root in one step.</text>
+    </g>
+  </svg>
+  <figcaption>Negative value = root (and set size). Positive value = parent.</figcaption>
+</figure>
+
+<ul>
+  <li><b>Weighted union:</b> attach the root of the <em>smaller</em> set under the root of the <em>larger</em> set, and add
+  the sizes. This keeps trees short (height ≤ log n).</li>
+  <li><b>Collapsing find:</b> after finding the root, make every vertex on the path point <em>directly</em> to the root.
+  Later finds become almost O(1).</li>
+</ul>
+
+<h3 id="kruskal-code">Kruskal's program</h3>
+<p>Edges are stored as a 3 × 9 array (u, v, cost) like the course. <code>included[]</code> marks edges already looked at.</p>
+<pre class="code" data-file="kruskal.c">
+#include &lt;stdio.h&gt;
+#define I 32767
+#define N 7                                  // vertices
+#define E 9                                  // edges
+
+int edges[3][E] = {{ 1, 1,  2,  2, 3,  4,  4,  5,  5},
+                   { 2, 6,  3,  7, 4,  5,  7,  6,  7},
+                   {25, 5, 12, 10, 8, 16, 14, 20, 18}};
+int set[N + 1] = {-1, -1, -1, -1, -1, -1, -1, -1};
+int included[E] = {0};
+int t[2][N - 1];
+
+void Union(int u, int v) {                   // u, v are roots
+    if (set[u] &lt; set[v]) {                   // u's set is bigger (more negative)
+        set[u] += set[v];
+        set[v] = u;
+    } else {
+        set[v] += set[u];
+        set[u] = v;
+    }
+}
+
+int Find(int u) {                            // with collapsing
+    int x = u;
+    while (set[x] &gt; 0) x = set[x];           // go up to the root
+    while (u != x) {                         // point every node on the path to root
+        int next = set[u];
+        set[u] = x;
+        u = next;
+    }
+    return x;
+}
+
+int main(void) {
+    int i = 0, total = 0;
+    while (i &lt; N - 1) {
+        int min = I, u = 0, v = 0, k = 0;
+        for (int j = 0; j &lt; E; j++)          // cheapest unused edge
+            if (!included[j] &amp;&amp; edges[2][j] &lt; min) {
+                min = edges[2][j]; u = edges[0][j]; v = edges[1][j]; k = j;
+            }
+        included[k] = 1;
+        int ru = Find(u), rv = Find(v);
+        if (ru != rv) {                      // different sets: no cycle
+            t[0][i] = u; t[1][i] = v; i++;
+            total += min;
+            Union(ru, rv);
+            printf("take (%d, %d) cost %d\n", u, v, min);
+        } else {
+            printf("skip (%d, %d) cost %d: cycle\n", u, v, min);
+        }
+    }
+    printf("total = %d\n", total);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>take (1, 6) cost 5
+take (3, 4) cost 8
+take (2, 7) cost 10
+take (2, 3) cost 12
+skip (4, 7) cost 14: cycle
+take (4, 5) cost 16
+skip (5, 7) cost 18: cycle
+take (5, 6) cost 20
+total = 71</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: Union-Find in C++ for interviews</span>
+  <p>The usual interview version stores <code>parent[]</code> and <code>size[]</code> (or rank), with path compression:
+  <code>int find(int x){ return parent[x]==x ? x : parent[x]=find(parent[x]); }</code>. Both optimisations together give
+  nearly O(1) per operation (inverse Ackermann α(n)). Union-Find solves "number of components", "redundant connection",
+  "accounts merge" and Kruskal.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Count connected components</h3>
+  <p>Graph with 8 vertices and edges 1–2, 2–3, 4–5, 6–7. Use DFS from every unvisited vertex and print each component.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+#define N 8
+
+int A[N + 1][N + 1], visited[N + 1];
+
+void DFS(int u) {
+    visited[u] = 1;
+    printf(" %d", u);
+    for (int v = 1; v &lt;= N; v++)
+        if (A[u][v] &amp;&amp; !visited[v]) DFS(v);
+}
+
+int main(void) {
+    int e[][2] = {{1,2},{2,3},{4,5},{6,7}};
+    for (int i = 0; i &lt; 4; i++) A[e[i][0]][e[i][1]] = A[e[i][1]][e[i][0]] = 1;
+    int count = 0;
+    for (int u = 1; u &lt;= N; u++)
+        if (!visited[u]) {
+            printf("component %d:", ++count);
+            DFS(u);
+            printf("\n");
+        }
+    printf("components = %d\n", count);
+    return 0;
+}
+</pre>
+<pre class="output">component 1: 1 2 3
+component 2: 4 5
+component 3: 6 7
+component 4: 8
+components = 4</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Shortest path length with BFS</h3>
+  <p>In an unweighted graph BFS reaches vertices in order of distance. Print the distance (number of edges) from vertex 1
+  to every vertex of G using <code>vector&lt;vector&lt;int&gt;&gt;</code> and <code>queue</code>.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    int n = 7;
+    vector&lt;pair&lt;int,int&gt;&gt; e = {{1,2},{1,3},{1,4},{2,3},{3,4},{3,5},{4,5},{5,6},{5,7}};
+    vector&lt;vector&lt;int&gt;&gt; adj(n + 1);
+    for (auto [u, v] : e) { adj[u].push_back(v); adj[v].push_back(u); }
+
+    vector&lt;int&gt; dist(n + 1, -1);
+    queue&lt;int&gt; q;
+    dist[1] = 0; q.push(1);
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        for (int v : adj[u])
+            if (dist[v] == -1) { dist[v] = dist[u] + 1; q.push(v); }
+    }
+    for (int v = 1; v &lt;= n; v++) cout &lt;&lt; v &lt;&lt; ":" &lt;&lt; dist[v] &lt;&lt; " ";
+    cout &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">1:0 2:1 3:1 4:1 5:2 6:3 7:3</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Detect a cycle with union-find</h3>
+  <p>For edges 1–2, 2–3, 3–4, 4–2, report the first edge that closes a cycle.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.c">
+#include &lt;stdio.h&gt;
+
+int s[5] = {-1, -1, -1, -1, -1};
+
+int Find(int u) {
+    int x = u;
+    while (s[x] &gt; 0) x = s[x];
+    while (u != x) { int nx = s[u]; s[u] = x; u = nx; }
+    return x;
+}
+
+void Union(int a, int b) {                    // a, b roots
+    if (s[a] &lt;= s[b]) { s[a] += s[b]; s[b] = a; }
+    else              { s[b] += s[a]; s[a] = b; }
+}
+
+int main(void) {
+    int e[4][2] = {{1,2},{2,3},{3,4},{4,2}};
+    for (int i = 0; i &lt; 4; i++) {
+        int a = Find(e[i][0]), b = Find(e[i][1]);
+        if (a == b) { printf("cycle at edge %d-%d\n", e[i][0], e[i][1]); return 0; }
+        Union(a, b);
+    }
+    printf("no cycle\n");
+    return 0;
+}
+</pre>
+<pre class="output">cycle at edge 4-2</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/find-if-path-exists-in-graph/">LeetCode 1971 · Find if Path Exists in Graph</a></td><td class="diff-e">Easy</td><td>BFS/DFS or union-find</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/number-of-islands/">LeetCode 200 · Number of Islands</a></td><td class="diff-m">Medium</td><td>DFS on a grid, count starts</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/clone-graph/">LeetCode 133 · Clone Graph</a></td><td class="diff-m">Medium</td><td>BFS/DFS + map old → new</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/course-schedule/">LeetCode 207 · Course Schedule</a></td><td class="diff-m">Medium</td><td>Cycle in a directed graph / topological order</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/number-of-provinces/">LeetCode 547 · Number of Provinces</a></td><td class="diff-m">Medium</td><td>Adjacency matrix + components</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/redundant-connection/">LeetCode 684 · Redundant Connection</a></td><td class="diff-m">Medium</td><td>Union-find: first edge inside one set</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/rotting-oranges/">LeetCode 994 · Rotting Oranges</a></td><td class="diff-m">Medium</td><td>Multi-source BFS by levels</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/min-cost-to-connect-all-points/">LeetCode 1584 · Min Cost to Connect All Points</a></td><td class="diff-m">Medium</td><td>Prim or Kruskal (MST)</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">A DFS of a graph G with n vertices marks k edges as tree edges. How many connected components does G have?</p>
+  <ol class="opts"><li>k</li><li>k + 1</li><li>n − k − 1</li><li data-correct>n − k</li></ol>
+  <p class="why">A forest with c trees and n vertices has n − c edges. So k = n − c, giving c = n − k.</p>
+</div>
+<div class="quiz">
+  <p class="q">Directed graph on vertices 1..100 with edges i → i+1 and i → 3i. Minimum number of edges on a path from 1 to 100?</p>
+  <ol class="opts"><li>4</li><li data-correct>7</li><li>23</li><li>99</li></ol>
+  <p class="why">Work backwards from 100: 100 ← 99 ← 33 ← 11 ← 10 ← 9 ← 3 ← 1. That is 7 edges (BFS gives the same).</p>
+</div>
+<div class="quiz">
+  <p class="q">T is a DFS tree of undirected G. Leaves u and v of T have degree at least 2 in G. Which must be true?</p>
+  <ol class="opts"><li>Some vertex w is adjacent to both u and v</li><li>Some vertex w's removal disconnects u and v</li><li>There is a cycle containing u and v</li><li data-correct>There is a cycle containing u and all its neighbours</li></ol>
+  <p class="why">A DFS leaf has every neighbour on its root path (only back edges), so u plus its ancestors up to the
+  highest neighbour form a cycle through all of u's neighbours.</p>
+</div>
+<div class="quiz">
+  <p class="q">Largest m such that every simple connected graph with n vertices and n edges has at least m spanning trees?</p>
+  <ol class="opts"><li>1</li><li>2</li><li data-correct>3</li><li>n</li></ol>
+  <p class="why">n edges = a tree plus one extra edge, so exactly one cycle. Its length is at least 3 (simple graph), and
+  removing any one cycle edge gives a spanning tree: at least 3.</p>
+</div>
+<div class="quiz">
+  <p class="q">Tightest bound for DFS on a graph with n vertices and m edges stored as an adjacency matrix?</p>
+  <ol class="opts"><li>Θ(n)</li><li>Θ(n + m)</li><li data-correct>Θ(n²)</li><li>Θ(m²)</li></ol>
+  <p class="why">For each of the n vertices we scan a full row of n entries to find neighbours.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which data structure does BFS use?</p>
+  <ol class="opts"><li data-correct>Queue</li><li>Stack</li><li>Heap</li><li>Hash table</li></ol>
+  <p class="why">BFS explores in the order vertices were visited: first in, first out. DFS uses a stack (or recursion).</p>
+</div>
+<div class="quiz">
+  <p class="q">In Bari's disjoint-set array, <code>s[4] = -3</code> means…</p>
+  <ol class="opts"><li>4's parent is 3</li><li data-correct>4 is a root and its set has 3 vertices</li><li>4 is in set number 3</li><li>4 has been deleted</li></ol>
+  <p class="why">A negative entry marks a root; its absolute value is the size used by weighted union.</p>
+</div>
+<div class="quiz">
+  <p class="q">A spanning tree of a connected graph with 10 vertices has how many edges?</p>
+  <ol class="opts"><li>10</li><li data-correct>9</li><li>45</li><li>Depends on the graph</li></ol>
+  <p class="why">Every spanning tree has exactly n − 1 edges.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Key facts</th></tr>
+    <tr><td>Adjacency matrix</td><td>Θ(n²) space, edge check O(1); symmetric if undirected</td></tr>
+    <tr><td>Adjacency list</td><td>Θ(n + e) space (2e nodes undirected, e directed)</td></tr>
+    <tr><td>Compact list</td><td>one array, n + 1 + 2e (undirected) / n + 1 + e (directed)</td></tr>
+    <tr><td>BFS</td><td>queue; visit all neighbours then move on; level order; shortest path in unweighted graph</td></tr>
+    <tr><td>DFS</td><td>stack / recursion; go deep, backtrack; preorder</td></tr>
+    <tr><td>BFS/DFS time</td><td><span class="cx bad">O(n²)</span> matrix, <span class="cx good">O(n + e)</span> list</td></tr>
+    <tr><td>Spanning tree</td><td>all n vertices, n − 1 edges, no cycle; at most <sup>e</sup>C<sub>n−1</sub> of them</td></tr>
+    <tr><td>Prim</td><td>grow one tree from the min edge, <code>near[]</code>; Θ(n²) or O(e log n) with heap; needs connected graph</td></tr>
+    <tr><td>Kruskal</td><td>edges by cost, skip cycles with union-find; Θ(n·e) or O(e log e); gives forest if not connected</td></tr>
+    <tr><td>Union-find</td><td>negative = root size; weighted union + collapsing find ≈ O(1)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const P = { 1: [90, 30], 2: [30, 110], 3: [150, 110], 4: [270, 30], 5: [210, 200], 6: [110, 210], 7: [330, 210] };
+  const EDGES = [[1, 2], [1, 3], [1, 4], [2, 3], [3, 4], [3, 5], [4, 5], [5, 6], [5, 7]];
+  const adj = {}; for (let v = 1; v <= 7; v++) adj[v] = [];
+  EDGES.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+  for (const v in adj) adj[v].sort((x, y) => x - y);
+  const svg = document.getElementById('vg-svg'), ds = document.getElementById('vg-ds');
+  const ord = document.getElementById('vg-order'), log = document.getElementById('vg-log');
+  const algo = document.getElementById('vg-algo'), startSel = document.getElementById('vg-start');
+  let st, timer = null;
+  const key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+  function reset() {
+    clearInterval(timer); timer = null;
+    const s = Number(startSel.value);
+    st = { visited: new Set([s]), order: [s], tree: new Set(), cur: s, done: false };
+    if (algo.value === 'bfs') st.Q = [s];
+    else st.S = [{ v: s, i: 0 }];
+    log.textContent = `Visit ${s}. ${algo.value === 'bfs' ? 'Enqueue it.' : 'Push it on the stack.'} Press Step.`;
+    draw();
+  }
+  function step() {
+    if (st.done) return;
+    if (algo.value === 'bfs') {
+      if (!st.Q.length) { st.done = true; log.textContent = 'Queue empty: BFS finished.'; return draw(); }
+      const u = st.Q.shift(); st.cur = u;
+      const fresh = adj[u].filter((v) => !st.visited.has(v));
+      fresh.forEach((v) => { st.visited.add(v); st.order.push(v); st.Q.push(v); st.tree.add(key(u, v)); });
+      log.textContent = `Dequeue ${u} and explore it: neighbours ${adj[u].join(', ')}. ` +
+        (fresh.length ? `New: ${fresh.join(', ')} → visit and enqueue.` : 'All already visited.');
+    } else {
+      if (!st.S.length) { st.done = true; log.textContent = 'Stack empty: DFS finished.'; return draw(); }
+      const top = st.S[st.S.length - 1], u = top.v; st.cur = u;
+      while (top.i < adj[u].length && st.visited.has(adj[u][top.i])) top.i++;
+      if (top.i < adj[u].length) {
+        const v = adj[u][top.i++];
+        st.visited.add(v); st.order.push(v); st.tree.add(key(u, v)); st.S.push({ v, i: 0 }); st.cur = v;
+        log.textContent = `At ${u}: first unvisited neighbour is ${v}. Suspend ${u}, visit ${v}, push it.`;
+      } else {
+        st.S.pop();
+        log.textContent = `At ${u}: no unvisited neighbour. Pop ${u} and backtrack` +
+          (st.S.length ? ` to ${st.S[st.S.length - 1].v}.` : '. Stack is empty.');
+        if (!st.S.length) st.done = true;
+      }
+    }
+    draw();
+  }
+  function draw() {
+    let h = '';
+    EDGES.forEach(([a, b]) => {
+      const t = st.tree.has(key(a, b));
+      h += `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" class="svg-line" style="stroke-width:${t ? 5 : 1.5};${t ? '' : 'stroke-dasharray:4 4'}"/>`;
+    });
+    for (let v = 1; v <= 7; v++) {
+      const vis = st.visited.has(v), cur = st.cur === v && !st.done;
+      h += `<circle cx="${P[v][0]}" cy="${P[v][1]}" r="${cur ? 21 : 17}" class="${vis ? 'svg-mark' : 'svg-box'}" style="stroke-width:${cur ? 4 : 1.5}"/>` +
+        `<text x="${P[v][0] - 5}" y="${P[v][1] + 5}" class="svg-ink mono">${v}</text>`;
+    }
+    svg.innerHTML = h;
+    const items = algo.value === 'bfs' ? st.Q : st.S.map((x) => x.v);
+    ds.innerHTML = `<b>${algo.value === 'bfs' ? 'Queue (front → rear)' : 'Stack (bottom → top)'}:</b> ` +
+      (items.length ? items.map((x) => `<span class="cell hl">${x}</span>`).join(' ') : '<i>empty</i>');
+    ord.innerHTML = '<b>Visit order:</b> ' + st.order.map((x) => `<span class="cell ok">${x}</span>`).join(' ');
+  }
+  document.getElementById('vg-step').onclick = () => { clearInterval(timer); timer = null; step(); };
+  document.getElementById('vg-run').onclick = () => {
+    if (timer) return;
+    if (st.done) reset();
+    timer = setInterval(() => { step(); if (st.done) { clearInterval(timer); timer = null; } }, 700);
+  };
+  document.getElementById('vg-reset').onclick = reset;
+  algo.onchange = reset; startSel.onchange = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22. Asymptotic notations · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="22" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 22 · Algorithms · Course folder "23 - Asymptotic Notations"</p>
+<h1>Asymptotic notations</h1>
+<p class="lead">Through the whole course we wrote times like O(1), O(log n), O(n²). This last lesson explains what those
+symbols really mean: Big O is an <b>upper bound</b>, Omega is a <b>lower bound</b>, Theta is a <b>tight bound</b>. It also
+fixes the growth-rate order you must know by heart.</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>The classes of time complexity and their order: 1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; … &lt; 2ⁿ &lt; 3ⁿ &lt; … &lt; nⁿ</li>
+    <li>Why we need bounds: when the time function cannot be written exactly</li>
+    <li>Big O (upper bound), Ω Omega (lower bound), Θ Theta (tight bound) with definitions and examples</li>
+    <li>Why textbooks (and this course) say "O" even when they mean Θ</li>
+    <li>Properties of the notations and how to compare two functions</li>
+    <li>🔍 Counting steps in code, best / worst / average case, and how interviewers use Big O</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>This lesson is pure theory on a whiteboard. The small programs below count loop steps so you can <em>see</em> the growth:
+  run them with <code>gcc -Wall main.c -o main -lm &amp;&amp; ./main</code> (<code>-lm</code> links the maths library for
+  <code>log2</code>, <code>sqrt</code>, <code>pow</code>).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="classes">1. Classes of time complexity</h2>
+<p>Abdul Bari first recalls where each time came from in the course:</p>
+<table>
+  <tr><th>Class</th><th>Name</th><th>Seen in the course</th></tr>
+  <tr><td><span class="cx good">O(1)</span></td><td>constant</td><td>stack push/pop, queue enqueue/dequeue, array access, hashing (average)</td></tr>
+  <tr><td><span class="cx good">O(log n)</span></td><td>logarithmic</td><td>binary search, BST/AVL search, heap insert/delete</td></tr>
+  <tr><td><span class="cx">O(n)</span></td><td>linear</td><td>linear search, max of an array or linked list, list traversal</td></tr>
+  <tr><td><span class="cx">O(n log n)</span></td><td>n log n</td><td>merge sort, quick sort (best/average), heap sort</td></tr>
+  <tr><td><span class="cx bad">O(n²)</span></td><td>quadratic</td><td>bubble/insertion/selection sort, matrix-based graph algorithms</td></tr>
+  <tr><td><span class="cx bad">O(n³)</span></td><td>cubic</td><td>matrix multiplication</td></tr>
+  <tr><td><span class="cx bad">O(2ⁿ)</span></td><td>exponential</td><td>tree recursion (Fibonacci without memo, Tower of Hanoi)</td></tr>
+  <tr><td><span class="cx bad">O(nⁿ)</span></td><td>exponential</td><td>the worst we write</td></tr>
+</table>
+<p>1 … n³ (any nᵏ) are <b>polynomial</b> times. 2ⁿ, 3ⁿ, nⁿ are <b>exponential</b> times.</p>
+
+<h3>The order (increasing)</h3>
+<p style="text-align:center;font-size:1.15em"><code>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; … &lt; 2ⁿ &lt; 3ⁿ &lt; … &lt; nⁿ</code></p>
+
+<div class="box warn"><span class="box-title">⚠️ Compare for large n only</span>
+  <p>Bari's warning: do not test with n = 0, 1 or 2. At n = 2, n³ = 8 is bigger than 2ⁿ = 4. At n = 10, 10³ = 1000 and
+  2¹⁰ = 1024: 2ⁿ just wins. At n = 11, 1331 vs 2048, and after that 2ⁿ runs away. "f is greater than g" means
+  <mark>from some value of n onwards, for all bigger n</mark>.</p>
+</div>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 260" role="img" aria-label="Growth curves of log n, n, n log n, n squared and 2 to the n">
+    <path d="M50 230 H620 M50 230 V20" class="svg-line"/>
+    <text x="600" y="250" class="svg-muted">n</text><text x="20" y="30" class="svg-muted">time</text>
+    <path d="M50 225 C200 205 400 195 610 188" class="svg-line"/><text x="560" y="182" class="svg-muted">log n</text>
+    <path d="M50 230 L610 150" class="svg-line"/><text x="575" y="145" class="svg-muted">n</text>
+    <path d="M50 230 C250 200 450 140 610 100" class="svg-line"/><text x="545" y="98" class="svg-muted">n log n</text>
+    <path d="M50 230 C300 220 450 150 560 30" class="svg-mark" style="fill:none;stroke-width:2"/><text x="500" y="40" class="svg-ink">n²</text>
+    <path d="M50 229 C200 228 250 210 300 25" class="svg-mark" style="fill:none;stroke-width:3"/><text x="305" y="35" class="svg-ink">2ⁿ</text>
+    <path d="M50 220 H610" class="svg-line" style="stroke-dasharray:4 4"/><text x="575" y="215" class="svg-muted">1</text>
+  </svg>
+  <figcaption>For small n the curves cross; for large n the order is fixed. Exponential leaves everything behind.</figcaption>
+</figure>
+
+<pre class="code" data-file="growth.c">
+#include &lt;stdio.h&gt;
+#include &lt;math.h&gt;
+
+int main(void) {
+    printf("%6s %8s %8s %8s %10s %10s %12s\n", "n", "log n", "sqrt n", "n", "n log n", "n^2", "2^n");
+    int ns[] = {2, 10, 20, 30};
+    for (int i = 0; i &lt; 4; i++) {
+        double n = ns[i];
+        printf("%6.0f %8.1f %8.1f %8.0f %10.0f %10.0f %12.0f\n",
+               n, log2(n), sqrt(n), n, n * log2(n), n * n, pow(2, n));
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>     n    log n   sqrt n        n    n log n        n^2          2^n
+     2      1.0      1.4        2          2          4            4
+    10      3.3      3.2       10         33        100         1024
+    20      4.3      4.5       20         86        400      1048576
+    30      4.9      5.5       30        147        900   1073741824</pre>
+<p>Notice log n &lt; √n only for n &gt; 16 (at n = 10 log n is still bigger). The order is about large n.</p>
+
+<!-- ============================================================ -->
+<h2 id="why">2. Why do we need notations?</h2>
+<p>Analysing an algorithm gives a <b>time function</b> f(n). Often it simplifies to an exact polynomial:</p>
+<ul>
+  <li>f(n) = Σ<sub>i=1..n</sub> 1 = n → order n.</li>
+  <li>f(n) = Σ<sub>i=1..n</sub> i = 1 + 2 + … + n = n(n+1)/2 → order n².</li>
+</ul>
+<p>But sometimes you cannot get an exact formula easily, e.g. f(n) = Σ<sub>i=1..n</sub> i·2ⁱ. Then you give an
+<b>approximate</b> answer, and you must say which side the approximation is on:</p>
+<ul>
+  <li>There are n terms and each is at most n·2ⁿ, so f(n) ≤ n²·2ⁿ: f(n) = <b>O(n²·2ⁿ)</b> is a quick (loose) upper bound. A little more care (Σ 2ⁱ ≤ 2ⁿ⁺¹) gives f(n) ≤ n·2ⁿ⁺¹ = <b>O(n·2ⁿ)</b>.</li>
+  <li>The last term alone is n·2ⁿ ≥ 2ⁿ, so f(n) = <b>Ω(2ⁿ)</b> (lower bound).</li>
+  <li>If you solve it exactly (it equals (n−1)·2ⁿ⁺¹ + 2) you can say <b>Θ(n·2ⁿ)</b> (tight bound).</li>
+</ul>
+
+<pre class="code" data-file="sums.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    for (long n = 5; n &lt;= 20; n += 5) {
+        long s1 = 0, s2 = 0;
+        for (long i = 1; i &lt;= n; i++) {
+            s1 += i;                          // sum of i
+            s2 += i * (1L &lt;&lt; i);              // sum of i * 2^i
+        }
+        printf("n=%2ld  sum i=%3ld  n(n+1)/2=%3ld  sum i*2^i=%9ld  (n-1)2^(n+1)+2=%9ld\n",
+               n, s1, n * (n + 1) / 2, s2, (n - 1) * (1L &lt;&lt; (n + 1)) + 2);
+    }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>n= 5  sum i= 15  n(n+1)/2= 15  sum i*2^i=      258  (n-1)2^(n+1)+2=      258
+n=10  sum i= 55  n(n+1)/2= 55  sum i*2^i=    18434  (n-1)2^(n+1)+2=    18434
+n=15  sum i=120  n(n+1)/2=120  sum i*2^i=   917506  (n-1)2^(n+1)+2=   917506
+n=20  sum i=210  n(n+1)/2=210  sum i*2^i= 39845890  (n-1)2^(n+1)+2= 39845890</pre>
+
+<!-- ============================================================ -->
+<h2 id="big-o">3. Big O: upper bound</h2>
+<div class="box info"><span class="box-title">Definition</span>
+  <p>f(n) = O(g(n)) if there exist positive constants <b>c</b> and <b>n₀</b> such that
+  <b>f(n) ≤ c·g(n) for all n ≥ n₀</b>.</p>
+</div>
+<p>Example: f(n) = 2n + 3. Is it O(n)?<br>
+2n + 3 ≤ 2n + 3n = 5n for all n ≥ 1. So c = 5, n₀ = 1, g(n) = n: <b>2n + 3 = O(n)</b>.</p>
+<p>Also 2n + 3 ≤ 5n² for n ≥ 1, so 2n + 3 = O(n²) and O(2ⁿ) are also <em>true</em>. Every function to the right of n in the
+order list is an upper bound. But we always write the <mark>closest (tightest) upper bound</mark>: O(n). Saying O(n²) is
+true but not useful.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 220" role="img" aria-label="f(n) stays below c times g(n) after n0">
+    <path d="M50 200 H620 M50 200 V20" class="svg-line"/>
+    <path d="M50 150 C200 120 400 90 610 70" class="svg-line"/><text x="560" y="62" class="svg-ink">f(n)</text>
+    <path d="M50 190 L610 30" class="svg-mark" style="fill:none;stroke-width:2"/><text x="520" y="40" class="svg-ink">c·g(n)</text>
+    <path d="M190 200 V20" class="svg-line" style="stroke-dasharray:4 4"/><text x="180" y="215" class="svg-muted">n₀</text>
+    <text x="260" y="180" class="svg-muted">for n ≥ n₀: f(n) ≤ c·g(n)</text>
+  </svg>
+  <figcaption>Before n₀ anything can happen; after n₀ the curve c·g(n) stays on top.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="omega">4. Ω Omega: lower bound</h2>
+<div class="box info"><span class="box-title">Definition</span>
+  <p>f(n) = Ω(g(n)) if there exist positive constants c and n₀ such that <b>f(n) ≥ c·g(n) for all n ≥ n₀</b>.</p>
+</div>
+<p>Example: 2n + 3 ≥ 1·n for all n ≥ 1, so <b>2n + 3 = Ω(n)</b>. Also 2n + 3 ≥ 1·log n, so Ω(log n) and Ω(1) are true.
+Every function to the <em>left</em> of n in the order list is a lower bound. Again write the closest: Ω(n).</p>
+
+<!-- ============================================================ -->
+<h2 id="theta">5. Θ Theta: tight bound</h2>
+<div class="box info"><span class="box-title">Definition</span>
+  <p>f(n) = Θ(g(n)) if there exist positive constants c₁, c₂ and n₀ such that
+  <b>c₁·g(n) ≤ f(n) ≤ c₂·g(n) for all n ≥ n₀</b>.</p>
+</div>
+<p>Example: 1·n ≤ 2n + 3 ≤ 5·n for n ≥ 1, so <b>2n + 3 = Θ(n)</b>. Θ is only true for <em>one</em> class: Θ(n²) is false.</p>
+<p><mark>f(n) = O(g) and f(n) = Ω(g) together mean f(n) = Θ(g).</mark></p>
+
+<h3>More examples</h3>
+<table>
+  <tr><th>f(n)</th><th>O</th><th>Ω</th><th>Θ</th><th>Why</th></tr>
+  <tr><td>2n² + 3n + 4</td><td>n²</td><td>n²</td><td>n²</td><td>1·n² ≤ f ≤ 9n² for n ≥ 1</td></tr>
+  <tr><td>n² log n + n</td><td>n² log n</td><td>n² log n</td><td>n² log n</td><td>n² log n ≤ f ≤ 10 n² log n (n ≥ 2)</td></tr>
+  <tr><td>n! = n(n−1)…1</td><td>nⁿ</td><td>1</td><td>none simple</td><td>1 ≤ n! ≤ nⁿ; no tight polynomial-style bound</td></tr>
+  <tr><td>log n!</td><td>n log n</td><td>1</td><td>(really Θ(n log n))</td><td>log n! ≤ log nⁿ = n log n</td></tr>
+  <tr><td>Σ i·2ⁱ</td><td>n·2ⁿ</td><td>2ⁿ</td><td>n·2ⁿ</td><td>exact form above</td></tr>
+</table>
+<div class="box tip"><span class="box-title">💡 The n! case</span>
+  <p>Bari's point: for n! you can only give an upper bound O(nⁿ) and a lower bound Ω(1) easily, and they are far apart.
+  This is exactly the situation where O and Ω are needed, because Θ cannot be written with our simple classes.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="why-o">6. Why everybody writes "O"</h2>
+<ul>
+  <li>Bari never used the notations in earlier sections because every analysis gave an <b>exact</b> formula, i.e. a tight
+  bound. So "order of n" in the course really meant Θ(n).</li>
+  <li>Big O means "at most", i.e. <b>equal or upper</b>. Any Θ result is also an O result. So writing O is always safe.</li>
+  <li>His example: buying a mobile phone. The cheapest costs ₹2,000 (lower bound), the most expensive ₹1,00,000 (upper bound).
+  When planning, you want to know the <b>at most</b> cost. Same for time: we care about the upper bound.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="properties">7. Properties of asymptotic notations</h2>
+<table>
+  <tr><th>Property</th><th>Statement</th><th>Holds for</th></tr>
+  <tr><td>General</td><td>f = O(g) ⇒ a·f = O(g) for any constant a &gt; 0 (constants are ignored)</td><td>O, Ω, Θ</td></tr>
+  <tr><td>Reflexive</td><td>f = O(f)</td><td>O, Ω, Θ</td></tr>
+  <tr><td>Transitive</td><td>f = O(g) and g = O(h) ⇒ f = O(h)</td><td>O, Ω, Θ</td></tr>
+  <tr><td>Symmetric</td><td>f = Θ(g) ⇔ g = Θ(f)</td><td>Θ only</td></tr>
+  <tr><td>Transpose symmetric</td><td>f = O(g) ⇔ g = Ω(f)</td><td>O and Ω</td></tr>
+  <tr><td>Sum</td><td>f₁ = O(g₁), f₂ = O(g₂) ⇒ f₁ + f₂ = O(max(g₁, g₂))</td><td>O</td></tr>
+  <tr><td>Product</td><td>f₁ = O(g₁), f₂ = O(g₂) ⇒ f₁·f₂ = O(g₁·g₂)</td><td>O</td></tr>
+</table>
+<p>Practical rules that follow: <b>drop constants</b> (5n → n), <b>drop lower terms</b> (n² + 100n → n²), <b>log base does
+not matter</b> (log₂ n and log₁₀ n differ by a constant factor).</p>
+
+<h3>Comparing two functions</h3>
+<p>Trick: take log of both sides. Compare n² and n³: log gives 2 log n &lt; 3 log n, so n² &lt; n³. Compare
+n<sup>log n</sup> and 2ⁿ: log gives (log n)² vs n; n grows faster than (log n)², so 2ⁿ is bigger.
+Or simply put a big n (like 2¹⁰ or 2²⁰) into both.</p>
+
+<!-- ============================================================ -->
+<h2 id="counting">8. 🔍 Counting steps in code</h2>
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>How to read the complexity off a loop without a formula. Count how many times the innermost statement runs.</p>
+</div>
+<pre class="code" data-file="steps.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    int n = 64;
+    long a = 0, b = 0, c = 0, d = 0, e = 0;
+
+    for (int i = 0; i &lt; n; i++) a++;                       // n
+    for (int i = 0; i &lt; n; i++)
+        for (int j = 0; j &lt; n; j++) b++;                   // n * n
+    for (int i = 0; i &lt; n; i++)
+        for (int j = 0; j &lt; i; j++) c++;                   // 0+1+..+(n-1) = n(n-1)/2
+    for (int i = 1; i &lt; n; i = i * 2) d++;                 // log2 n
+    for (int i = 0; i &lt; n; i++)
+        for (int j = 1; j &lt; n; j = j * 2) e++;             // n log n
+
+    printf("n = %d\n", n);
+    printf("single loop      : %ld  -&gt; O(n)\n", a);
+    printf("nested loops     : %ld  -&gt; O(n^2)\n", b);
+    printf("triangle loops   : %ld  -&gt; O(n^2)\n", c);
+    printf("doubling loop    : %ld  -&gt; O(log n)\n", d);
+    printf("n times doubling : %ld  -&gt; O(n log n)\n", e);
+    return 0;
+}
+</pre>
+<pre class="output" data-open>n = 64
+single loop      : 64  -&gt; O(n)
+nested loops     : 4096  -&gt; O(n^2)
+triangle loops   : 2016  -&gt; O(n^2)
+doubling loop    : 6  -&gt; O(log n)
+n times doubling : 384  -&gt; O(n log n)</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: notations vs cases</span>
+  <p>Big O / Ω / Θ are <b>bounds on a function</b>. Best / worst / average case are <b>different functions</b> of the same
+  algorithm. They are independent ideas. Quick sort: worst case is Θ(n²), best case is Θ(n log n). So "quick sort is
+  O(n²)" is a true statement about all cases, while "quick sort is Θ(n log n)" is only true for the average/best case.
+  In interviews, "what is the complexity?" means the <b>worst case, tight bound</b> unless they say otherwise, and they
+  also want <b>space</b> complexity (extra memory, including the recursion stack).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="viz">9. Try it: growth-rate visualiser</h2>
+<p>Choose n. The bars use a <b>log scale</b> (otherwise 2ⁿ would hide everything). Watch how the order fixes itself as n grows.</p>
+<div class="viz" id="viz-growth">
+  <p class="viz-title">f(n) for each class</p>
+  <div class="viz-controls">
+    <label>n = <input id="vgr-n" type="range" min="1" max="64" value="10" aria-label="n"></label>
+    <span id="vgr-val" class="mono">10</span>
+    <button id="vgr-2">n = 2</button><button id="vgr-10">n = 10</button><button id="vgr-30">n = 30</button>
+  </div>
+  <div class="viz-stage" id="vgr-stage"></div>
+  <div class="viz-log" id="vgr-log"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Prove a bound</h3>
+  <p>Show that f(n) = 3n² + 5n + 2 is Θ(n²). Give c₁, c₂, n₀.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Lower: 3n² + 5n + 2 ≥ 3n² for n ≥ 1, so c₁ = 3. Upper: 3n² + 5n + 2 ≤ 3n² + 5n² + 2n² = 10n² for n ≥ 1, so c₂ = 10.
+  With n₀ = 1: 3n² ≤ f(n) ≤ 10n², hence Θ(n²).</p>
+  </details>
+</div>
+<div class="task">
+  <h3>2. Read the complexity</h3>
+  <p>What is the time of: <code>for (i = n; i &gt; 0; i /= 2) for (j = 0; j &lt; i; j++) k++;</code>? Check by counting.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>Inner loop runs n + n/2 + n/4 + … ≈ 2n times in total, so <b>O(n)</b>, not O(n log n).</p>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+
+int main(void) {
+    for (int n = 16; n &lt;= 1024; n *= 4) {
+        long k = 0;
+        for (int i = n; i &gt; 0; i /= 2)
+            for (int j = 0; j &lt; i; j++) k++;
+        printf("n = %4d  steps = %4ld  (2n - 1 = %4d)\n", n, k, 2 * n - 1);
+    }
+    return 0;
+}
+</pre>
+<pre class="output">n =   16  steps =   31  (2n - 1 =   31)
+n =   64  steps =  127  (2n - 1 =  127)
+n =  256  steps =  511  (2n - 1 =  511)
+n = 1024  steps = 2047  (2n - 1 = 2047)</pre>
+  </details>
+</div>
+<div class="task">
+  <h3>3. Order these</h3>
+  <p>Arrange in increasing order: n log n, 2ⁿ, log n, n², √n, n!, 1, n³.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>1 &lt; log n &lt; √n &lt; n log n &lt; n² &lt; n³ &lt; 2ⁿ &lt; n! (and n! &lt; nⁿ).</p>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<p>These practise <em>reasoning about</em> complexity: each has a slow obvious answer and a faster one.</p>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/two-sum/">LeetCode 1 · Two Sum</a></td><td class="diff-e">Easy</td><td>O(n²) pairs → O(n) hash map</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/powx-n/">LeetCode 50 · Pow(x, n)</a></td><td class="diff-m">Medium</td><td>O(n) loop → O(log n) fast power</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/maximum-subarray/">LeetCode 53 · Maximum Subarray</a></td><td class="diff-m">Medium</td><td>O(n²) → O(n) Kadane</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/count-primes/">LeetCode 204 · Count Primes</a></td><td class="diff-m">Medium</td><td>O(n√n) → O(n log log n) sieve</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sqrtx/">LeetCode 69 · Sqrt(x)</a></td><td class="diff-e">Easy</td><td>O(√x) scan → O(log x) binary search</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">f(n) = 2n + 3. Which statement is the most useful (tightest) upper bound?</p>
+  <ol class="opts"><li>O(n²)</li><li data-correct>O(n)</li><li>O(2ⁿ)</li><li>O(log n)</li></ol>
+  <p class="why">O(n²) and O(2ⁿ) are true but loose; O(log n) is false. 2n + 3 ≤ 5n for n ≥ 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which of these is an exponential time?</p>
+  <ol class="opts"><li>n³</li><li>n log n</li><li data-correct>2ⁿ</li><li>n¹⁰⁰</li></ol>
+  <p class="why">nᵏ for any fixed k is polynomial. Exponential has n in the exponent.</p>
+</div>
+<div class="quiz">
+  <p class="q">If f(n) = O(g(n)) and f(n) = Ω(g(n)), then…</p>
+  <ol class="opts"><li>f(n) = o(g(n))</li><li data-correct>f(n) = Θ(g(n))</li><li>f(n) = g(n) exactly</li><li>nothing can be said</li></ol>
+  <p class="why">Upper and lower bound by the same function give a tight bound.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which is a correct pair of bounds for n! that the video gives?</p>
+  <ol class="opts"><li>Θ(n²)</li><li data-correct>O(nⁿ) and Ω(1)</li><li>O(2ⁿ) and Ω(n)</li><li>Θ(nⁿ)</li></ol>
+  <p class="why">1 ≤ n! ≤ nⁿ. There is no simple tight class, so only bounds are given.</p>
+</div>
+<div class="quiz">
+  <p class="q">At which n does 2ⁿ first exceed n³ for good?</p>
+  <ol class="opts"><li>n = 2</li><li>n = 5</li><li data-correct>n = 10</li><li>never</li></ol>
+  <p class="why">2¹⁰ = 1024 &gt; 1000 = 10³, and from 10 onwards 2ⁿ stays ahead. (At n = 2, 4 &lt; 8.)</p>
+</div>
+<div class="quiz">
+  <p class="q">Which property holds for Θ but NOT for O?</p>
+  <ol class="opts"><li>Reflexive</li><li>Transitive</li><li data-correct>Symmetric</li><li>Ignoring constants</li></ol>
+  <p class="why">n = O(n²) but n² ≠ O(n). For Θ, f = Θ(g) implies g = Θ(f).</p>
+</div>
+<div class="quiz">
+  <p class="q">Why does the course write "O(n)" where it means an exact (tight) answer?</p>
+  <ol class="opts"><li>Because O is a lower bound</li><li data-correct>Because O means "equal or upper", so a tight bound is also an O bound</li><li>Because Θ does not exist for algorithms</li><li>Because O is faster</li></ol>
+  <p class="why">Θ(g) implies O(g), and the upper bound is what matters in practice.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning</th></tr>
+    <tr><td>Order</td><td>1 &lt; log n &lt; √n &lt; n &lt; n log n &lt; n² &lt; n³ &lt; … &lt; 2ⁿ &lt; 3ⁿ &lt; … &lt; nⁿ</td></tr>
+    <tr><td>O(g)</td><td>upper bound: f ≤ c·g for n ≥ n₀ ("at most")</td></tr>
+    <tr><td>Ω(g)</td><td>lower bound: f ≥ c·g for n ≥ n₀ ("at least")</td></tr>
+    <tr><td>Θ(g)</td><td>tight: c₁·g ≤ f ≤ c₂·g ("exactly, up to constants")</td></tr>
+    <tr><td>O + Ω</td><td>⇒ Θ</td></tr>
+    <tr><td>Rules</td><td>drop constants, drop lower terms, log base irrelevant</td></tr>
+    <tr><td>Σ i</td><td>n(n+1)/2 = Θ(n²)</td></tr>
+    <tr><td>Halving / doubling loop</td><td>Θ(log n)</td></tr>
+    <tr><td>n + n/2 + n/4 + …</td><td>≈ 2n = Θ(n)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const F = [
+    ['1', () => 1], ['log n', (n) => Math.log2(n)], ['√n', (n) => Math.sqrt(n)], ['n', (n) => n],
+    ['n log n', (n) => n * Math.log2(n)], ['n²', (n) => n * n], ['n³', (n) => n ** 3],
+    ['2ⁿ', (n) => 2 ** n], ['nⁿ', (n) => n ** n]];
+  const inp = document.getElementById('vgr-n'), val = document.getElementById('vgr-val');
+  const stage = document.getElementById('vgr-stage'), log = document.getElementById('vgr-log');
+  const fmt = (x) => x < 1e6 ? (Number.isInteger(x) ? String(x) : x.toFixed(2)) : x.toExponential(2);
+  function draw() {
+    const n = Number(inp.value); val.textContent = n;
+    const vals = F.map(([, f]) => f(n));
+    const top = Math.log10(Math.max(...vals.filter(Number.isFinite), 10)) + 1;
+    stage.innerHTML = F.map(([name], i) => {
+      const v = vals[i], w = Number.isFinite(v) ? Math.max(1, (Math.log10(Math.max(v, 1)) + 1) / top * 100) : 100;
+      return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0">
+        <span class="mono" style="width:5em">${name}</span>
+        <div class="cell ${i >= 7 ? 'hl' : i >= 5 ? 'dim' : 'ok'}" style="width:${w}%;max-width:70%;min-width:4px;padding:0;height:1.2em"></div>
+        <span class="mono">${Number.isFinite(v) ? fmt(v) : '∞ (too big)'}</span></div>`;
+    }).join('');
+    const sorted = F.map(([name], i) => [name, vals[i]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+    const expected = F.map((x) => x[0]);
+    const same = sorted.join() === expected.join();
+    log.textContent = `At n = ${n} the actual order is: ${sorted.join(' ≤ ')}\n` +
+      (same ? 'This matches the textbook order 1 < log n < √n < n < n log n < n² < n³ < 2ⁿ < nⁿ.'
+            : 'Not the textbook order yet: small n can fool you. Increase n.');
+  }
+  inp.oninput = draw;
+  [2, 10, 30].forEach((k) => { document.getElementById('vgr-' + k).onclick = () => { inp.value = k; draw(); }; });
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20. Hashing · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="20" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 20 · Algorithms · Course folder "21 - Hashing Technique"</p>
+<h1>Hashing</h1>
+<p class="lead">Every search we have seen so far costs at least <span class="cx">O(log n)</span>. Hashing aims for
+<span class="cx good">O(1)</span>: compute <em>where</em> a key must live, and go straight there. This section covers the
+hash function, collisions, and the two families of fixes: open hashing (chaining) and closed hashing (linear, quadratic
+and double probing).</p>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>Why searching needs hashing: linear search O(n), binary search O(log n), hashing O(1)</li>
+    <li>Ideal hashing (key = index) and why it wastes space</li>
+    <li>The modulus hash function <code>h(x) = x % size</code> and collisions</li>
+    <li>Chaining (open hashing) with sorted linked lists, with full C code</li>
+    <li>Linear probing, quadratic probing and double hashing (closed hashing / open addressing), with C code</li>
+    <li>Hash function ideas: modulus, mid-square, folding</li>
+    <li>Loading factor λ and the average number of probes for each method</li>
+    <li>🔍 C++ <code>unordered_map</code> / <code>unordered_set</code> and the interview uses of hashing</li>
+  </ul>
+</div>
+
+<div class="box vscode"><span class="box-title">🖥️ Video vs VS Code</span>
+  <p>The instructor codes in CodeBlocks / Xcode. In VS Code: save as <code>main.c</code> (or <code>main.cpp</code>), then
+  <code>gcc -Wall main.c -o main &amp;&amp; ./main</code> in the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>). To watch the probes
+  happen, set a breakpoint inside the probe loop and press <kbd>F5</kbd> (gdb), then add <code>H</code> to the Watch panel.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Introduction: why hashing?</h2>
+<p>Searching is the most common thing we do with data. Look at what each method costs:</p>
+<table>
+  <tr><th>Method</th><th>Needs</th><th>Time</th></tr>
+  <tr><td>Linear search</td><td>nothing</td><td><span class="cx bad">O(n)</span></td></tr>
+  <tr><td>Binary search</td><td>sorted array</td><td><span class="cx">O(log n)</span></td></tr>
+  <tr><td>BST / AVL search</td><td>tree</td><td><span class="cx">O(log n)</span></td></tr>
+  <tr><td>Hashing</td><td>hash table + hash function</td><td><span class="cx good">O(1)</span> on average</td></tr>
+</table>
+
+<h3>Ideal hashing</h3>
+<p>Keys: 8, 3, 6, 10, 15, 9, 4. Take an array as big as the largest key and store each key <em>at its own index</em>:
+<code>H[8] = 8</code>, <code>H[3] = 3</code> … To search 10, just look at <code>H[10]</code>. One step:
+<span class="cx good">O(1)</span>. The mapping here is <code>h(x) = x</code>. This is called <mark>ideal hashing</mark>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 130" role="img" aria-label="Ideal hashing: each key stored at its own index in an array of size 16">
+    <text x="10" y="20" class="svg-muted">keys 8 3 6 10 15 9 4 → H[x] = x</text>
+    <g class="mono">
+      <rect x="10" y="40" width="36" height="36" class="svg-box"/><rect x="48" y="40" width="36" height="36" class="svg-box"/>
+      <rect x="86" y="40" width="36" height="36" class="svg-box"/><rect x="124" y="40" width="36" height="36" class="svg-mark"/>
+      <rect x="162" y="40" width="36" height="36" class="svg-mark"/><rect x="200" y="40" width="36" height="36" class="svg-box"/>
+      <rect x="238" y="40" width="36" height="36" class="svg-mark"/><rect x="276" y="40" width="36" height="36" class="svg-box"/>
+      <rect x="314" y="40" width="36" height="36" class="svg-mark"/><rect x="352" y="40" width="36" height="36" class="svg-mark"/>
+      <rect x="390" y="40" width="36" height="36" class="svg-mark"/><rect x="428" y="40" width="36" height="36" class="svg-box"/>
+      <rect x="466" y="40" width="36" height="36" class="svg-box"/><rect x="504" y="40" width="36" height="36" class="svg-box"/>
+      <rect x="542" y="40" width="36" height="36" class="svg-box"/><rect x="580" y="40" width="36" height="36" class="svg-mark"/>
+      <text x="136" y="63" class="svg-ink">3</text><text x="174" y="63" class="svg-ink">4</text>
+      <text x="250" y="63" class="svg-ink">6</text><text x="326" y="63" class="svg-ink">8</text>
+      <text x="364" y="63" class="svg-ink">9</text><text x="396" y="63" class="svg-ink">10</text>
+      <text x="586" y="63" class="svg-ink">15</text>
+      <text x="22" y="95" class="svg-muted">0</text><text x="136" y="95" class="svg-muted">3</text>
+      <text x="326" y="95" class="svg-muted">8</text><text x="586" y="95" class="svg-muted">15</text>
+    </g>
+    <text x="10" y="120" class="svg-muted">7 keys, 16 cells: 9 cells wasted. With a key like 50 we would need 51 cells.</text>
+  </svg>
+  <figcaption>Ideal hashing is O(1) but the table size depends on the largest key, not on how many keys we have.</figcaption>
+</figure>
+
+<div class="box warn"><span class="box-title">⚠️ Drawback of ideal hashing</span>
+  <p>If the keys are 8, 3, 6 and 5000, we need an array of 5001 cells to store 4 keys. Space is wasted badly. So we use a
+  smaller table and a <b>hash function</b> that squeezes big keys into small indices.</p>
+</div>
+
+<h3>Modulus hash function and collisions</h3>
+<p>Take a table of size 10 and <code>h(x) = x % 10</code>. Now 8 → 8, 3 → 3, 15 → 5, 5000 → 0. But 25 → 5 also!
+Two keys map to the same index. That is a <mark>collision</mark>. A hash function is a <b>many-to-one</b> mapping (many keys,
+one index), so collisions cannot be avoided; they must be <b>resolved</b>.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 170" role="img" aria-label="Collision resolution methods tree">
+    <rect x="240" y="10" width="160" height="34" rx="6" class="svg-mark"/><text x="252" y="32" class="svg-ink">Collision resolution</text>
+    <path d="M320 44 L160 80 M320 44 L480 80" class="svg-line"/>
+    <rect x="60" y="80" width="200" height="34" rx="6" class="svg-box"/><text x="72" y="102" class="svg-ink">Open hashing: Chaining</text>
+    <rect x="370" y="80" width="230" height="34" rx="6" class="svg-box"/><text x="380" y="102" class="svg-ink">Closed hashing (open addressing)</text>
+    <path d="M485 114 L400 140 M485 114 L485 140 M485 114 L580 140" class="svg-line"/>
+    <text x="350" y="160" class="svg-muted">Linear probing</text><text x="450" y="160" class="svg-muted">Quadratic</text><text x="545" y="160" class="svg-muted">Double hashing</text>
+    <text x="40" y="150" class="svg-muted">extra space (linked lists)</text><text x="40" y="166" class="svg-muted">outside the table</text>
+  </svg>
+  <figcaption>Open hashing: keys may live outside the table (in chains). Closed hashing: every key must live inside the table itself.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="chaining">2. Chaining (open hashing)</h2>
+<p>The hash table is an <b>array of pointers</b>. Each cell is the head of a linked list. To insert a key, compute
+<code>h(x) = x % 10</code> and insert into that list. Abdul Bari keeps each chain <b>sorted</b> (sorted insert), so an
+unsuccessful search can stop early.</p>
+<p>Keys: 16, 12, 25, 39, 6, 122, 5, 68, 75.</p>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 330" role="img" aria-label="Chaining: hash table of 10 pointers, chains of sorted linked lists">
+    <g class="mono">
+      <rect x="20" y="10" width="40" height="30" class="svg-box"/><text x="5" y="30" class="svg-muted">0</text>
+      <rect x="20" y="40" width="40" height="30" class="svg-box"/><text x="5" y="60" class="svg-muted">1</text>
+      <rect x="20" y="70" width="40" height="30" class="svg-mark"/><text x="5" y="90" class="svg-muted">2</text>
+      <rect x="20" y="100" width="40" height="30" class="svg-box"/><text x="5" y="120" class="svg-muted">3</text>
+      <rect x="20" y="130" width="40" height="30" class="svg-box"/><text x="5" y="150" class="svg-muted">4</text>
+      <rect x="20" y="160" width="40" height="30" class="svg-mark"/><text x="5" y="180" class="svg-muted">5</text>
+      <rect x="20" y="190" width="40" height="30" class="svg-mark"/><text x="5" y="210" class="svg-muted">6</text>
+      <rect x="20" y="220" width="40" height="30" class="svg-box"/><text x="5" y="240" class="svg-muted">7</text>
+      <rect x="20" y="250" width="40" height="30" class="svg-mark"/><text x="5" y="270" class="svg-muted">8</text>
+      <rect x="20" y="280" width="40" height="30" class="svg-mark"/><text x="5" y="300" class="svg-muted">9</text>
+      <!-- 2: 12 -> 122 -->
+      <path d="M50 85 H90" class="svg-line"/><rect x="90" y="72" width="60" height="26" rx="4" class="svg-box"/><text x="98" y="90" class="svg-ink">12</text>
+      <path d="M150 85 H180" class="svg-line"/><rect x="180" y="72" width="60" height="26" rx="4" class="svg-box"/><text x="188" y="90" class="svg-ink">122</text>
+      <!-- 5: 5 -> 25 -> 75 -->
+      <path d="M50 175 H90" class="svg-line"/><rect x="90" y="162" width="60" height="26" rx="4" class="svg-box"/><text x="98" y="180" class="svg-ink">5</text>
+      <path d="M150 175 H180" class="svg-line"/><rect x="180" y="162" width="60" height="26" rx="4" class="svg-box"/><text x="188" y="180" class="svg-ink">25</text>
+      <path d="M240 175 H270" class="svg-line"/><rect x="270" y="162" width="60" height="26" rx="4" class="svg-box"/><text x="278" y="180" class="svg-ink">75</text>
+      <!-- 6: 6 -> 16 -->
+      <path d="M50 205 H90" class="svg-line"/><rect x="90" y="192" width="60" height="26" rx="4" class="svg-box"/><text x="98" y="210" class="svg-ink">6</text>
+      <path d="M150 205 H180" class="svg-line"/><rect x="180" y="192" width="60" height="26" rx="4" class="svg-box"/><text x="188" y="210" class="svg-ink">16</text>
+      <path d="M50 265 H90" class="svg-line"/><rect x="90" y="252" width="60" height="26" rx="4" class="svg-box"/><text x="98" y="270" class="svg-ink">68</text>
+      <path d="M50 295 H90" class="svg-line"/><rect x="90" y="282" width="60" height="26" rx="4" class="svg-box"/><text x="98" y="300" class="svg-ink">39</text>
+    </g>
+    <text x="360" y="60" class="svg-muted">empty cells hold NULL</text>
+    <text x="360" y="90" class="svg-muted">each chain is kept sorted</text>
+    <text x="360" y="120" class="svg-muted">search 45: h = 5, walk 5 → 25 → 75</text>
+    <text x="360" y="140" class="svg-muted">75 &gt; 45, stop: not found</text>
+  </svg>
+  <figcaption>Chaining with h(x) = x % 10. Collided keys simply join the list of their cell.</figcaption>
+</figure>
+
+<h3>Analysis of chaining</h3>
+<p>Let n = number of keys, size = number of cells. The <mark>loading factor λ = n / size</mark> is the average chain length.
+Example: 100 keys in 10 cells → λ = 10 (on average 10 keys per chain).</p>
+<ul>
+  <li>Successful search: <b>t = 1 + λ/2</b> (1 for computing the hash, then about half the chain).</li>
+  <li>Unsuccessful search: <b>t = 1 + λ</b> (walk the whole chain).</li>
+</ul>
+<p>So time depends on λ, not on n directly. Keep λ small (bigger table) and search stays near
+<span class="cx good">O(1)</span>. In chaining λ can be more than 1, because chains can grow without limit. Deletion is easy:
+just delete the node from its list.</p>
+
+<div class="box warn"><span class="box-title">⚠️ Bad hash function = bad table</span>
+  <p>If all keys are like 10, 20, 30, 40 … and <code>h(x) = x % 10</code>, every key goes to cell 0. The table becomes one
+  long linked list and search is <span class="cx bad">O(n)</span>. The analysis above assumes keys spread
+  <b>uniformly</b>. Choose the hash function with the data in mind.</p>
+</div>
+
+<h3 id="chaining-code">Let's code chaining</h3>
+<p>The course program uses a sorted-insert function from the linked list section and an array of 10 node pointers.</p>
+
+<pre class="code" data-file="chaining.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#define SIZE 10
+
+struct Node {
+    int data;
+    struct Node *next;
+};
+
+int hash(int key) { return key % SIZE; }
+
+// insert into a chain keeping it sorted (from the linked list section)
+void SortedInsert(struct Node **H, int x) {
+    struct Node *t = malloc(sizeof(struct Node));
+    t-&gt;data = x;
+    t-&gt;next = NULL;
+    if (*H == NULL || x &lt; (*H)-&gt;data) {      // empty chain or new first node
+        t-&gt;next = *H;
+        *H = t;
+        return;
+    }
+    struct Node *p = *H, *q = NULL;
+    while (p &amp;&amp; p-&gt;data &lt; x) { q = p; p = p-&gt;next; }
+    t-&gt;next = q-&gt;next;
+    q-&gt;next = t;
+}
+
+void Insert(struct Node *HT[], int key) {
+    SortedInsert(&amp;HT[hash(key)], key);
+}
+
+struct Node *Search(struct Node *HT[], int key) {
+    struct Node *p = HT[hash(key)];
+    while (p &amp;&amp; p-&gt;data &lt;= key) {            // sorted: stop once data &gt; key
+        if (p-&gt;data == key) return p;
+        p = p-&gt;next;
+    }
+    return NULL;
+}
+
+int main(void) {
+    struct Node *HT[SIZE] = {NULL};          // array of 10 NULL pointers
+    int keys[] = {16, 12, 25, 39, 6, 122, 5, 68, 75};
+    for (int i = 0; i &lt; 9; i++) Insert(HT, keys[i]);
+
+    for (int i = 0; i &lt; SIZE; i++) {
+        printf("%d:", i);
+        for (struct Node *p = HT[i]; p; p = p-&gt;next) printf(" %d", p-&gt;data);
+        printf("\n");
+    }
+    printf("search 25: %s\n", Search(HT, 25) ? "found" : "not found");
+    printf("search 45: %s\n", Search(HT, 45) ? "found" : "not found");
+
+    for (int i = 0; i &lt; SIZE; i++)           // free every chain
+        while (HT[i]) { struct Node *t = HT[i]; HT[i] = t-&gt;next; free(t); }
+    return 0;
+}
+</pre>
+<pre class="output" data-open>0:
+1:
+2: 12 122
+3:
+4:
+5: 5 25 75
+6: 6 16
+7:
+8: 68
+9: 39
+search 25: found
+search 45: not found</pre>
+
+<!-- ============================================================ -->
+<h2 id="linear">3. Linear probing (closed hashing)</h2>
+<p>In closed hashing there is no extra space: keys must stay inside the table. If the home cell is taken, we look at the
+next cells one by one until we find a free one:</p>
+<p style="text-align:center"><code>h'(x) = ( h(x) + f(i) ) % size</code>, where <code>f(i) = i</code>, <code>i = 0, 1, 2, …</code></p>
+<p>The <code>% size</code> makes it wrap around from the last cell back to cell 0 (circular).</p>
+
+<h3>Trace: keys 26, 30, 45, 23, 25, 43, 74, 19, 29 into size 10</h3>
+<table>
+  <tr><th>key</th><th>h(x)</th><th>probes</th><th>stored at</th></tr>
+  <tr><td>26</td><td>6</td><td>6 free</td><td>6</td></tr>
+  <tr><td>30</td><td>0</td><td>0 free</td><td>0</td></tr>
+  <tr><td>45</td><td>5</td><td>5 free</td><td>5</td></tr>
+  <tr><td>23</td><td>3</td><td>3 free</td><td>3</td></tr>
+  <tr><td>25</td><td>5</td><td>5 ✗, 6 ✗, 7 free</td><td>7</td></tr>
+  <tr><td>43</td><td>3</td><td>3 ✗, 4 free</td><td>4</td></tr>
+  <tr><td>74</td><td>4</td><td>4 ✗ 5 ✗ 6 ✗ 7 ✗ 8 free</td><td>8</td></tr>
+  <tr><td>19</td><td>9</td><td>9 free</td><td>9</td></tr>
+  <tr><td>29</td><td>9</td><td>9 ✗, 0 ✗ (wrap), 1 free</td><td>1</td></tr>
+</table>
+
+<figure class="diagram">
+  <svg viewBox="0 0 640 110" role="img" aria-label="Linear probing final table">
+    <g class="mono">
+      <rect x="20" y="20" width="58" height="40" class="svg-box"/><text x="34" y="46" class="svg-ink">30</text>
+      <rect x="80" y="20" width="58" height="40" class="svg-mark"/><text x="94" y="46" class="svg-ink">29</text>
+      <rect x="140" y="20" width="58" height="40" class="svg-box"/><text x="154" y="46" class="svg-ink"> </text>
+      <rect x="200" y="20" width="58" height="40" class="svg-box"/><text x="214" y="46" class="svg-ink">23</text>
+      <rect x="260" y="20" width="58" height="40" class="svg-mark"/><text x="274" y="46" class="svg-ink">43</text>
+      <rect x="320" y="20" width="58" height="40" class="svg-box"/><text x="334" y="46" class="svg-ink">45</text>
+      <rect x="380" y="20" width="58" height="40" class="svg-box"/><text x="394" y="46" class="svg-ink">26</text>
+      <rect x="440" y="20" width="58" height="40" class="svg-mark"/><text x="454" y="46" class="svg-ink">25</text>
+      <rect x="500" y="20" width="58" height="40" class="svg-mark"/><text x="514" y="46" class="svg-ink">74</text>
+      <rect x="560" y="20" width="58" height="40" class="svg-box"/><text x="574" y="46" class="svg-ink">19</text>
+      <text x="44" y="80" class="svg-muted">0</text><text x="104" y="80" class="svg-muted">1</text><text x="164" y="80" class="svg-muted">2</text>
+      <text x="224" y="80" class="svg-muted">3</text><text x="284" y="80" class="svg-muted">4</text><text x="344" y="80" class="svg-muted">5</text>
+      <text x="404" y="80" class="svg-muted">6</text><text x="464" y="80" class="svg-muted">7</text><text x="524" y="80" class="svg-muted">8</text>
+      <text x="584" y="80" class="svg-muted">9</text>
+    </g>
+    <text x="20" y="102" class="svg-muted">highlighted = moved away from home cell. Cells 3–9 form one big cluster.</text>
+  </svg>
+  <figcaption>Keys pile up next to each other: this is <b>primary clustering</b>.</figcaption>
+</figure>
+
+<h3>Searching with linear probing</h3>
+<p>Search 74: h = 4. Check 4 (43), 5 (45), 6 (26), 7 (25), 8 (74) ✓ found. Search 40: h = 0. Check 0 (30), 1 (29),
+2 is <b>empty</b> → stop, not found. <mark>A search stops at the key or at an empty cell.</mark></p>
+
+<h3>Analysis and problems</h3>
+<ul>
+  <li><b>Loading factor must stay ≤ 0.5.</b> λ = n/size can never be more than 1 here (the table is all we have). Bari's
+  rule: keep it at most 0.5, i.e. the table should be at least twice the number of keys.</li>
+  <li>Average probes (λ = n/size), as written in the video: successful <b>(1/λ)·ln(1/(1−λ))</b>,
+  unsuccessful <b>1/(1−λ)</b>. For λ = 0.5 these are about 1.39 and 2.</li>
+  <li><b>Primary clustering:</b> keys bunch up in runs; any key hashing into a run makes the run longer.</li>
+  <li><b>Deletion is a problem.</b> If we delete 25 from cell 7, a later search for 74 stops at the empty cell 7 and
+  wrongly says "not found". Fix: re-insert the keys after the deleted one (rehashing), or mark the cell "deleted"
+  (a tombstone) instead of empty. Bari advises: avoid deletion in linear probing.</li>
+</ul>
+<div class="box info"><span class="box-title">🔍 Not in the video: Knuth's formulas</span>
+  <p>The exact textbook estimates for linear probing (Knuth) are successful ≈ ½(1 + 1/(1−λ)) and unsuccessful
+  ≈ ½(1 + 1/(1−λ)²). At λ = 0.5: 1.5 and 2.5 probes; at λ = 0.9: 5.5 and 50.5 probes. The lesson is the same: probes
+  explode as the table fills, so keep λ low and <b>rehash</b> (double the table, re-insert all keys) when it grows.</p>
+</div>
+
+<h3 id="linear-code">Let's code linear probing</h3>
+<p>The course stores 0 for "empty", so key 0 itself cannot be stored. Same trick here.</p>
+<pre class="code" data-file="linear.c">
+#include &lt;stdio.h&gt;
+#define SIZE 10
+
+int hash(int key) { return key % SIZE; }
+
+int probe(int H[], int key) {               // first free cell after home
+    int index = hash(key), i = 0;
+    while (H[(index + i) % SIZE] != 0)
+        i++;
+    return (index + i) % SIZE;
+}
+
+void Insert(int H[], int key) {
+    int index = hash(key);
+    if (H[index] != 0)                      // collision
+        index = probe(H, key);
+    H[index] = key;
+}
+
+int Search(int H[], int key) {
+    int index = hash(key), i = 0;
+    while (H[(index + i) % SIZE] != key) {
+        i++;
+        if (H[(index + i) % SIZE] == 0 || i == SIZE)   // empty cell: not here
+            return -1;
+    }
+    return (index + i) % SIZE;
+}
+
+int main(void) {
+    int HT[SIZE] = {0};
+    int A[] = {26, 30, 45, 23, 25, 43, 74, 19, 29};
+    for (int i = 0; i &lt; 9; i++) Insert(HT, A[i]);
+
+    printf("HT:");
+    for (int i = 0; i &lt; SIZE; i++) printf(" %d", HT[i]);
+    printf("\n");
+    printf("74 found at %d\n", Search(HT, 74));
+    printf("40 found at %d\n", Search(HT, 40));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>HT: 30 29 0 23 43 45 26 25 74 19
+74 found at 8
+40 found at -1</pre>
+
+<div class="box warn"><span class="box-title">⚠️ Common mistake</span>
+  <p>Inserting into a full table makes <code>probe()</code> loop forever. Real code counts probes and stops (or grows the
+  table) when <code>i == SIZE</code>. Keeping λ ≤ 0.5 also avoids this.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="quadratic">4. Quadratic probing</h2>
+<p>To break the clusters, jump further each time: <code>f(i) = i²</code>.</p>
+<p style="text-align:center"><code>h'(x) = ( h(x) + i² ) % size</code> &nbsp; → probes home, +1, +4, +9, +16, …</p>
+
+<h3>Trace: keys 23, 43, 13, 27 into size 10</h3>
+<table>
+  <tr><th>key</th><th>h(x)</th><th>probes</th><th>stored at</th></tr>
+  <tr><td>23</td><td>3</td><td>3 free</td><td>3</td></tr>
+  <tr><td>43</td><td>3</td><td>3 ✗, 3+1=4 free</td><td>4</td></tr>
+  <tr><td>13</td><td>3</td><td>3 ✗, 4 ✗, 3+4=7 free</td><td>7</td></tr>
+  <tr><td>27</td><td>7</td><td>7 ✗, 8 free</td><td>8</td></tr>
+</table>
+<p>Keys are spread out instead of lying in one run, so <b>primary clustering</b> is avoided. Keys with the same home cell
+still follow the same probe path (3, 4, 7, 12…), which is called <b>secondary clustering</b>, but it is milder.</p>
+<p>Analysis (from the video): successful ≈ <b>−(1/λ)·ln(1−λ)</b>, unsuccessful ≈ <b>1/(1−λ)</b>. Keep λ ≤ 0.5.</p>
+<div class="box info"><span class="box-title">🔍 Not in the video: quadratic probing may miss free cells</span>
+  <p>With i² jumps, not every cell is visited. With a <b>prime</b> table size and λ ≤ 0.5, quadratic probing is
+  guaranteed to find a free cell. With size 10, the jumps i² % 10 only reach offsets {0, 1, 4, 5, 6, 9}, so a key may
+  find no place even though cells are free. The code below therefore stops after SIZE tries.</p>
+</div>
+
+<pre class="code" data-file="quadratic.c">
+#include &lt;stdio.h&gt;
+#define SIZE 10
+
+int hash(int key) { return key % SIZE; }
+
+int Insert(int H[], int key) {              // returns index, -1 if no place
+    int index = hash(key);
+    for (int i = 0; i &lt; SIZE; i++) {
+        int j = (index + i * i) % SIZE;
+        if (H[j] == 0) { H[j] = key; return j; }
+    }
+    return -1;
+}
+
+int Search(int H[], int key) {
+    int index = hash(key);
+    for (int i = 0; i &lt; SIZE; i++) {
+        int j = (index + i * i) % SIZE;
+        if (H[j] == key) return j;
+        if (H[j] == 0) return -1;
+    }
+    return -1;
+}
+
+int main(void) {
+    int HT[SIZE] = {0};
+    int A[] = {23, 43, 13, 27};
+    for (int i = 0; i &lt; 4; i++)
+        printf("insert %d -&gt; cell %d\n", A[i], Insert(HT, A[i]));
+    printf("search 13 -&gt; %d\n", Search(HT, 13));
+    printf("search 33 -&gt; %d\n", Search(HT, 33));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 23 -&gt; cell 3
+insert 43 -&gt; cell 4
+insert 13 -&gt; cell 7
+insert 27 -&gt; cell 8
+search 13 -&gt; 7
+search 33 -&gt; -1</pre>
+
+<!-- ============================================================ -->
+<h2 id="double">5. Double hashing</h2>
+<p>Use a <b>second hash function</b> to decide the step size. Different keys now get different steps, so both primary
+and secondary clustering go away.</p>
+<p style="text-align:center"><code>h1(x) = x % 10</code> &nbsp; <code>h2(x) = R − (x % R)</code> (R = prime smaller than size, here 7)<br>
+<code>h'(x) = ( h1(x) + i · h2(x) ) % 10</code></p>
+<p>Two rules for h2: it must <b>never give 0</b> (else we never move), and it should be able to reach all cells
+(R − x%R is between 1 and R, so it is never 0).</p>
+
+<h3>Trace: keys 5, 25, 15, 35, 95</h3>
+<table>
+  <tr><th>key</th><th>h1</th><th>h2 = 7 − x%7</th><th>probes (h1 + i·h2) % 10</th><th>stored at</th></tr>
+  <tr><td>5</td><td>5</td><td>—</td><td>5 free</td><td>5</td></tr>
+  <tr><td>25</td><td>5</td><td>7 − 4 = 3</td><td>5 ✗, 8 free</td><td>8</td></tr>
+  <tr><td>15</td><td>5</td><td>7 − 1 = 6</td><td>5 ✗, 11%10 = 1 free</td><td>1</td></tr>
+  <tr><td>35</td><td>5</td><td>7 − 0 = 7</td><td>5 ✗, 12%10 = 2 free</td><td>2</td></tr>
+  <tr><td>95</td><td>5</td><td>7 − 4 = 3</td><td>5 ✗, 8 ✗, 1 ✗, 14%10 = 4 free</td><td>4</td></tr>
+</table>
+<p>All five keys had the same home cell, yet they spread to 5, 8, 1, 2, 4. With linear probing they would form one run 5–9.</p>
+
+<pre class="code" data-file="double.c">
+#include &lt;stdio.h&gt;
+#define SIZE 10
+#define R 7                                  // prime smaller than SIZE
+
+int h1(int key) { return key % SIZE; }
+int h2(int key) { return R - (key % R); }   // never 0
+
+int Insert(int H[], int key) {
+    for (int i = 0; i &lt; SIZE; i++) {
+        int j = (h1(key) + i * h2(key)) % SIZE;
+        if (H[j] == 0) { H[j] = key; return j; }
+    }
+    return -1;                               // no free cell found
+}
+
+int Search(int H[], int key) {
+    for (int i = 0; i &lt; SIZE; i++) {
+        int j = (h1(key) + i * h2(key)) % SIZE;
+        if (H[j] == key) return j;
+        if (H[j] == 0) return -1;
+    }
+    return -1;
+}
+
+int main(void) {
+    int HT[SIZE] = {0};
+    int A[] = {5, 25, 15, 35, 95};
+    for (int i = 0; i &lt; 5; i++)
+        printf("insert %d -&gt; cell %d\n", A[i], Insert(HT, A[i]));
+    printf("HT:");
+    for (int i = 0; i &lt; SIZE; i++) printf(" %d", HT[i]);
+    printf("\nsearch 95 -&gt; %d\n", Search(HT, 95));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>insert 5 -&gt; cell 5
+insert 25 -&gt; cell 8
+insert 15 -&gt; cell 1
+insert 35 -&gt; cell 2
+insert 95 -&gt; cell 4
+HT: 0 15 35 0 95 5 0 0 25 0
+search 95 -&gt; 4</pre>
+
+<div class="box tip"><span class="box-title">💡 Which probing to pick?</span>
+  <p>Linear: simplest, best cache behaviour, worst clustering. Quadratic: removes primary clustering. Double hashing:
+  closest to "random" probing, best spread, costs a second hash. In all closed hashing methods keep λ ≤ 0.5 and avoid
+  deletion (or use tombstones).</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="viz">6. Try it: hash table visualiser</h2>
+<p>Table size 10, <code>h(x) = x % 10</code>, double hashing uses <code>h2(x) = 7 − x % 7</code>. Pick a method, type a key,
+and press Insert. Each probe lights up; the log explains it.</p>
+<div class="viz" id="viz-hash">
+  <p class="viz-title">Hash table (size 10)</p>
+  <div class="viz-controls">
+    <select id="vh-method" aria-label="Method">
+      <option value="chain">Chaining</option>
+      <option value="linear" selected>Linear probing</option>
+      <option value="quad">Quadratic probing</option>
+      <option value="double">Double hashing</option>
+    </select>
+    <input id="vh-key" value="25" size="5" aria-label="Key">
+    <button id="vh-ins">Insert</button>
+    <button id="vh-find">Search</button>
+    <button id="vh-demo">Load 26 30 45 23 25 43 74 19 29</button>
+    <button id="vh-clear">Clear</button>
+  </div>
+  <div class="viz-stage" id="vh-stage"></div>
+  <div class="viz-log" id="vh-log">Empty table. λ = 0/10.</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="functions">7. Hash function ideas</h2>
+<p>A good hash function spreads keys <b>uniformly</b> over the table. The video shows three ideas:</p>
+<ol>
+  <li><b>Modulus (division):</b> <code>h(x) = x % size</code>. Choose size as a <b>prime</b> not close to a power of 2, so
+  patterns in the keys do not all land in the same cells.</li>
+  <li><b>Mid-square:</b> square the key and take the <b>middle digits</b>. Key 11 → 121 → middle digit 2. Key 13 → 169 → 6.
+  The middle digits depend on all digits of the key, so the spread is good.</li>
+  <li><b>Folding:</b> cut the key into parts and add them. Key 123347 → 12 + 33 + 47 = 92. If the sum is bigger than
+  the table, fold again (or take % size). Strings can be folded too: add the ASCII codes of the characters.</li>
+</ol>
+
+<pre class="code" data-file="hashfuncs.c">
+#include &lt;stdio.h&gt;
+
+int modHash(int x, int size) { return x % size; }
+
+int midSquare(int x) {                       // middle digit of x*x (3-digit squares)
+    int sq = x * x;
+    return (sq / 10) % 10;
+}
+
+int fold(long x) {                           // 2-digit parts from the right
+    int sum = 0;
+    while (x &gt; 0) { sum += x % 100; x /= 100; }
+    return sum;
+}
+
+int strHash(const char *s, int size) {       // sum of ASCII codes
+    int sum = 0;
+    while (*s) sum += *s++;
+    return sum % size;
+}
+
+int main(void) {
+    printf("mod: 123 %% 11 = %d\n", modHash(123, 11));
+    printf("mid-square: 11 -&gt; %d, 13 -&gt; %d\n", midSquare(11), midSquare(13));
+    printf("folding: 123347 -&gt; %d\n", fold(123347));
+    printf("string \"abc\" %% 10 = %d\n", strHash("abc", 10));
+    return 0;
+}
+</pre>
+<pre class="output" data-open>mod: 123 % 11 = 2
+mid-square: 11 -&gt; 2, 13 -&gt; 6
+folding: 123347 -&gt; 92
+string "abc" % 10 = 4</pre>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: real string hashing</span>
+  <p>Summing ASCII codes is weak ("abc" and "cba" collide). Real code uses a <b>polynomial rolling hash</b>:
+  <code>h = h * 31 + c</code> for each character (Java's <code>String.hashCode</code>), or FNV / MurmurHash. The same idea
+  powers the Rabin–Karp string search.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="analysis">8. Loading factor and summary of analysis</h2>
+<table>
+  <tr><th>Method</th><th>λ allowed</th><th>Successful search</th><th>Unsuccessful search</th><th>Delete</th></tr>
+  <tr><td>Chaining</td><td>any (can be &gt; 1)</td><td>1 + λ/2</td><td>1 + λ</td><td>easy</td></tr>
+  <tr><td>Linear probing</td><td>≤ 0.5</td><td>(1/λ)·ln(1/(1−λ))</td><td>1/(1−λ)</td><td>avoid / tombstone</td></tr>
+  <tr><td>Quadratic probing</td><td>≤ 0.5</td><td>−(1/λ)·ln(1−λ)</td><td>1/(1−λ)</td><td>avoid / tombstone</td></tr>
+  <tr><td>Double hashing</td><td>≤ 0.5</td><td>−(1/λ)·ln(1−λ)</td><td>1/(1−λ)</td><td>avoid / tombstone</td></tr>
+</table>
+<p>Average time is <span class="cx good">O(1)</span> when λ is a constant. Worst case (all keys collide) is
+<span class="cx bad">O(n)</span> for every method.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video: C++ STL hash tables</span>
+  <p><code>unordered_set&lt;int&gt;</code> and <code>unordered_map&lt;K,V&gt;</code> are hash tables with <b>chaining</b>.
+  They rehash automatically when <code>load_factor()</code> passes <code>max_load_factor()</code> (default 1.0).
+  Insert / find / erase: O(1) average, O(n) worst. Use <code>reserve(n)</code> to avoid repeated rehashing.
+  <code>set</code>/<code>map</code> are balanced BSTs (O(log n), sorted order); unordered ones are faster but unordered.</p>
+</div>
+
+<pre class="code" data-file="stl_hash.cpp">
+#include &lt;iostream&gt;
+#include &lt;unordered_map&gt;
+#include &lt;unordered_set&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {4, 1, 4, 2, 1, 4};
+    unordered_map&lt;int, int&gt; freq;            // key -&gt; count
+    for (int x : a) freq[x]++;
+    cout &lt;&lt; "count of 4 = " &lt;&lt; freq[4] &lt;&lt; "\n";
+
+    unordered_set&lt;int&gt; seen;
+    for (int x : a) {
+        if (seen.count(x)) { cout &lt;&lt; "first repeat = " &lt;&lt; x &lt;&lt; "\n"; break; }
+        seen.insert(x);
+    }
+    cout &lt;&lt; "has 7? " &lt;&lt; (seen.find(7) != seen.end() ? "yes" : "no") &lt;&lt; "\n";
+    cout &lt;&lt; "max load factor = " &lt;&lt; freq.max_load_factor() &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output" data-open>count of 4 = 3
+first repeat = 4
+has 7? no
+max load factor = 1</pre>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Delete from a chained hash table</h3>
+  <p>Add <code>Delete(HT, key)</code> to the chaining program. Insert 16, 12, 25, 39, 6, 122, 5, 68, 75, delete 25 and
+  122, then print the chains of cells 2 and 5.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice1.c">
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#define SIZE 10
+
+struct Node { int data; struct Node *next; };
+
+void Insert(struct Node *HT[], int x) {      // sorted insert into chain
+    struct Node **pp = &amp;HT[x % SIZE];
+    while (*pp &amp;&amp; (*pp)-&gt;data &lt; x) pp = &amp;(*pp)-&gt;next;
+    struct Node *t = malloc(sizeof *t);
+    t-&gt;data = x; t-&gt;next = *pp; *pp = t;
+}
+
+int Delete(struct Node *HT[], int x) {
+    struct Node **pp = &amp;HT[x % SIZE];
+    while (*pp &amp;&amp; (*pp)-&gt;data != x) pp = &amp;(*pp)-&gt;next;
+    if (!*pp) return 0;                       // not found
+    struct Node *t = *pp;
+    *pp = t-&gt;next;                            // unlink
+    free(t);
+    return 1;
+}
+
+void Show(struct Node *HT[], int i) {
+    printf("%d:", i);
+    for (struct Node *p = HT[i]; p; p = p-&gt;next) printf(" %d", p-&gt;data);
+    printf("\n");
+}
+
+int main(void) {
+    struct Node *HT[SIZE] = {NULL};
+    int keys[] = {16, 12, 25, 39, 6, 122, 5, 68, 75};
+    for (int i = 0; i &lt; 9; i++) Insert(HT, keys[i]);
+    Delete(HT, 25);
+    Delete(HT, 122);
+    Show(HT, 2);
+    Show(HT, 5);
+    for (int i = 0; i &lt; SIZE; i++)
+        while (HT[i]) { struct Node *t = HT[i]; HT[i] = t-&gt;next; free(t); }
+    return 0;
+}
+</pre>
+<pre class="output">2: 12
+5: 5 75</pre>
+  </details>
+</div>
+
+<div class="task">
+  <h3>2. Count probes</h3>
+  <p>Insert 26, 30, 45, 23, 25, 43, 74, 19, 29 with linear probing (size 10) and print the total number of probes used
+  (a probe = one cell looked at). Then compute λ.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice2.c">
+#include &lt;stdio.h&gt;
+#define SIZE 10
+
+int main(void) {
+    int H[SIZE] = {0}, total = 0, n = 9;
+    int A[] = {26, 30, 45, 23, 25, 43, 74, 19, 29};
+    for (int k = 0; k &lt; n; k++) {
+        int i = 0;
+        while (H[(A[k] % SIZE + i) % SIZE] != 0) i++;
+        H[(A[k] % SIZE + i) % SIZE] = A[k];
+        total += i + 1;                       // i occupied cells + 1 free cell
+        printf("%d: %d probe(s)\n", A[k], i + 1);
+    }
+    printf("total = %d, lambda = %.1f\n", total, (double)n / SIZE);
+    return 0;
+}
+</pre>
+<pre class="output">26: 1 probe(s)
+30: 1 probe(s)
+45: 1 probe(s)
+23: 1 probe(s)
+25: 3 probe(s)
+43: 2 probe(s)
+74: 5 probe(s)
+19: 1 probe(s)
+29: 3 probe(s)
+total = 18, lambda = 0.9</pre>
+  <p>λ = 0.9 is far above 0.5, and you can see probes growing. A table of size 20 would be the right choice.</p>
+  </details>
+</div>
+
+<div class="task">
+  <h3>3. Two Sum with a hash map</h3>
+  <p>Given <code>{2, 7, 11, 15}</code> and target 9, print the indices of the two numbers that add to 9 in one pass.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;unordered_map&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {2, 7, 11, 15};
+    int target = 9;
+    unordered_map&lt;int, int&gt; pos;              // value -&gt; index
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        auto it = pos.find(target - a[i]);
+        if (it != pos.end()) { cout &lt;&lt; it-&gt;second &lt;&lt; " " &lt;&lt; i &lt;&lt; "\n"; break; }
+        pos[a[i]] = i;
+    }
+    return 0;
+}
+</pre>
+<pre class="output">0 1</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Idea</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/two-sum/">LeetCode 1 · Two Sum</a></td><td class="diff-e">Easy</td><td>Map value → index, look up target − x</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/contains-duplicate/">LeetCode 217 · Contains Duplicate</a></td><td class="diff-e">Easy</td><td>Hash set of seen values</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/valid-anagram/">LeetCode 242 · Valid Anagram</a></td><td class="diff-e">Easy</td><td>Count array / map of letters</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/design-hashmap/">LeetCode 706 · Design HashMap</a></td><td class="diff-e">Easy</td><td>Build chaining yourself, exactly this section</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/group-anagrams/">LeetCode 49 · Group Anagrams</a></td><td class="diff-m">Medium</td><td>Key = sorted word</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/subarray-sum-equals-k/">LeetCode 560 · Subarray Sum Equals K</a></td><td class="diff-m">Medium</td><td>Prefix sum + map of counts</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/longest-consecutive-sequence/">LeetCode 128 · Longest Consecutive Sequence</a></td><td class="diff-m">Medium</td><td>Hash set, start only at x with no x−1</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Keys 4322, 1334, 1471, 9679, 1989, 6171, 6173, 4199 with h(x) = x mod 10. Which are true? (1) 9679, 1989, 4199
+  hash to the same value (2) 1471, 6171 hash to the same value (3) all hash to the same value (4) each hashes to a different value</p>
+  <ol class="opts"><li>1 only</li><li>2 only</li><li data-correct>1 and 2 only</li><li>3 and 4 only</li></ol>
+  <p class="why">Last digit decides: 9679, 1989, 4199 all end in 9; 1471 and 6171 both end in 1. Others differ, so (3) and (4) are false.</p>
+</div>
+<div class="quiz">
+  <p class="q">Linear probing, 10 buckets, h = key % 10. Insert 43, 165, 62, 123, 142. Where does 142 go?</p>
+  <ol class="opts"><li>2</li><li>3</li><li>4</li><li data-correct>6</li></ol>
+  <p class="why">43→3, 165→5, 62→2, 123→3 taken → 4. 142→2 taken, 3 taken, 4 taken, 5 taken, 6 free.</p>
+</div>
+<div class="quiz">
+  <p class="q">Table size 20, uniform hashing. After how many keys does the chance that a new key collides exceed 0.5?</p>
+  <ol class="opts"><li>5</li><li data-correct>10</li><li>6</li><li>7</li></ol>
+  <p class="why">With k keys placed in distinct cells, the chance a new key hits a filled cell is k/20. It reaches 0.5 at
+  k = 10 (the course answer; "exceed" happens just after that).</p>
+</div>
+<div class="quiz">
+  <p class="q">Size 7, h(x) = (3x + 4) mod 7, closed hashing (linear probing). Insert 1, 3, 8, 10. Table contents (index 0..6)?</p>
+  <ol class="opts"><li>8, -, -, -, 10, 1, 3</li><li data-correct>1, 8, 10, -, -, -, 3</li><li>1, -, -, -, 3, 8, 10</li><li>1, 10, 8, -, -, 3, -</li></ol>
+  <p class="why">h(1) = 7%7 = 0, h(3) = 13%7 = 6, h(8) = 28%7 = 0 → 1, h(10) = 34%7 = 6 → 0 ✗ → 1 ✗ → 2.</p>
+</div>
+<div class="quiz">
+  <p class="q">9 slots, h(k) = k mod 9, chaining. Insert 5, 28, 19, 15, 20, 33, 12, 17, 10. Max, min, average chain length?</p>
+  <ol class="opts"><li data-correct>3, 0 and 1</li><li>3, 3 and 3</li><li>4, 0 and 1</li><li>3, 0 and 2</li></ol>
+  <p class="why">Slot 1 gets 28, 19, 10 (length 3); several slots are empty (0); 9 keys / 9 slots = average 1.</p>
+</div>
+<div class="quiz">
+  <p class="q">Why is deletion a problem in linear probing?</p>
+  <ol class="opts"><li>The hash function changes</li><li data-correct>An emptied cell stops later searches too early</li><li>The table must be sorted</li><li>It needs O(n²) time</li></ol>
+  <p class="why">Search stops at an empty cell. If a key in the middle of a cluster is removed, keys after it become
+  unreachable. Use a "deleted" marker or rehash.</p>
+</div>
+<div class="quiz">
+  <p class="q">In double hashing with h2(x) = 7 − (x % 7), what is the probe sequence for key 25 in a table of size 10?</p>
+  <ol class="opts"><li>5, 6, 7, 8</li><li>5, 6, 9, 4</li><li data-correct>5, 8, 1, 4</li><li>5, 2, 9, 6</li></ol>
+  <p class="why">h1 = 5, h2 = 7 − 4 = 3: indices 5, 8, 11%10 = 1, 14%10 = 4.</p>
+</div>
+<div class="quiz">
+  <p class="q">Which method allows a loading factor greater than 1?</p>
+  <ol class="opts"><li data-correct>Chaining</li><li>Linear probing</li><li>Quadratic probing</li><li>Double hashing</li></ol>
+  <p class="why">Only chaining stores keys outside the table (in lists). In closed hashing n ≤ size, so λ ≤ 1.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Thing</th><th>Meaning</th></tr>
+    <tr><td>Hash function</td><td>maps key → index; many-to-one, so collisions happen</td></tr>
+    <tr><td>λ = n / size</td><td>loading factor; average chain length in chaining</td></tr>
+    <tr><td>Chaining</td><td>array of linked lists; search 1 + λ/2 (hit), 1 + λ (miss); easy delete</td></tr>
+    <tr><td>Linear probing</td><td><code>(h(x) + i) % size</code>; primary clustering; λ ≤ 0.5</td></tr>
+    <tr><td>Quadratic probing</td><td><code>(h(x) + i²) % size</code>; secondary clustering; use prime size</td></tr>
+    <tr><td>Double hashing</td><td><code>(h1(x) + i·h2(x)) % size</code>, <code>h2 = R − x%R</code>, never 0</td></tr>
+    <tr><td>Search stops</td><td>at the key, or at an empty cell (closed hashing)</td></tr>
+    <tr><td>Hash ideas</td><td>mod (prime size), mid-square, folding</td></tr>
+    <tr><td>Time</td><td><span class="cx good">O(1)</span> average, <span class="cx bad">O(n)</span> worst</td></tr>
+    <tr><td>STL</td><td><code>unordered_map</code>, <code>unordered_set</code> (chaining, auto rehash)</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  const N = 10;
+  const stage = document.getElementById('vh-stage'), log = document.getElementById('vh-log');
+  const sel = document.getElementById('vh-method'), inp = document.getElementById('vh-key');
+  let T = Array(N).fill(null), C = Array.from({ length: N }, () => []), busy = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const count = () => sel.value === 'chain' ? C.reduce((s, c) => s + c.length, 0) : T.filter((v) => v !== null).length;
+  function draw(hi, ok) {
+    if (sel.value === 'chain') {
+      stage.innerHTML = C.map((c, i) => `<div style="display:flex;gap:4px;align-items:center;margin:2px 0">
+        <div class="cell dim" style="min-width:2.2em">${i}</div>→${c.map((v) => `<div class="cell${v === ok ? ' ok' : i === hi ? ' hl' : ''}">${v}</div>`).join('→')}${c.length ? '' : ' /'}</div>`).join('');
+    } else {
+      stage.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:4px">' + T.map((v, i) =>
+        `<div style="text-align:center"><div class="cell${i === ok ? ' ok' : i === hi ? ' hl' : ''}">${v === null ? '&nbsp;' : v}</div><small>${i}</small></div>`).join('') + '</div>';
+    }
+  }
+  function step(key, i) {
+    const h = key % N, m = sel.value;
+    if (m === 'linear') return [(h + i) % N, `(${h} + ${i}) % 10`];
+    if (m === 'quad') return [(h + i * i) % N, `(${h} + ${i}²) % 10`];
+    const h2 = 7 - (key % 7);
+    return [(h + i * h2) % N, `(${h} + ${i}·${h2}) % 10`];
+  }
+  async function insert(key, fast) {
+    const h = key % N;
+    if (sel.value === 'chain') {
+      draw(h); log.textContent = `h(${key}) = ${key} % 10 = ${h}: add ${key} to chain ${h} (kept sorted)`;
+      if (!fast) await wait(500);
+      C[h].push(key); C[h].sort((a, b) => a - b); draw(-1, key);
+      log.textContent += `. λ = ${count()}/10 = ${(count() / N).toFixed(1)}`;
+      return;
+    }
+    if (count() === N) { log.textContent = 'Table is full: no place.'; return; }
+    const lines = [];
+    for (let i = 0; i < N; i++) {
+      const [j, f] = step(key, i);
+      draw(j);
+      if (T[j] === null) {
+        T[j] = key; draw(-1, j);
+        lines.push(`i=${i}: ${f} = ${j} free → store ${key}`);
+        log.textContent = lines.join('\n') + `\nλ = ${count()}/10 = ${(count() / N).toFixed(1)}${count() / N > 0.5 ? ' (above 0.5: too full!)' : ''}`;
+        return;
+      }
+      lines.push(`i=${i}: ${f} = ${j} taken by ${T[j]}`);
+      log.textContent = lines.join('\n');
+      if (!fast) await wait(500);
+    }
+    draw(); log.textContent = lines.join('\n') + `\nNo free cell reached after 10 probes (this probe sequence skips some cells).`;
+  }
+  async function search(key) {
+    const h = key % N;
+    if (sel.value === 'chain') {
+      const c = C[h]; draw(h);
+      log.textContent = `h(${key}) = ${h}; chain: ${c.join(' → ') || 'empty'}. ` + (c.includes(key) ? 'Found ✓' : 'Not found');
+      if (c.includes(key)) draw(-1, key);
+      return;
+    }
+    const lines = [];
+    for (let i = 0; i < N; i++) {
+      const [j, f] = step(key, i);
+      draw(j);
+      if (T[j] === key) { draw(-1, j); lines.push(`i=${i}: ${f} = ${j} → found ✓`); log.textContent = lines.join('\n'); return; }
+      if (T[j] === null) { lines.push(`i=${i}: ${f} = ${j} empty → not found`); log.textContent = lines.join('\n'); return; }
+      lines.push(`i=${i}: ${f} = ${j} has ${T[j]}, keep probing`);
+      log.textContent = lines.join('\n');
+      await wait(450);
+    }
+    log.textContent = lines.join('\n') + '\nNot found';
+  }
+  const run = async (fn) => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } };
+  const key = () => { const k = parseInt(inp.value, 10); return Number.isFinite(k) && k >= 0 ? k : null; };
+  document.getElementById('vh-ins').onclick = () => run(async () => { const k = key(); if (k === null) { log.textContent = 'Type a non-negative whole number.'; return; } await insert(k); });
+  document.getElementById('vh-find').onclick = () => run(async () => { const k = key(); if (k !== null) await search(k); });
+  document.getElementById('vh-clear').onclick = () => { if (busy) return; T = Array(N).fill(null); C = Array.from({ length: N }, () => []); draw(); log.textContent = 'Empty table. λ = 0/10.'; };
+  document.getElementById('vh-demo').onclick = () => run(async () => {
+    T = Array(N).fill(null); C = Array.from({ length: N }, () => []);
+    for (const k of [26, 30, 45, 23, 25, 43, 74, 19, 29]) await insert(k, true);
+    draw(); log.textContent = `Loaded 9 keys with ${sel.options[sel.selectedIndex].text}. λ = 0.9. Try searching 74 or 40.`;
+  });
+  sel.onchange = () => { T = Array(N).fill(null); C = Array.from({ length: N }, () => []); draw(); log.textContent = 'Method changed: table cleared.'; };
+  draw();
+})();
+</script>
+</body>
+</html>

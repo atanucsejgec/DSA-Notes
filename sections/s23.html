@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23. Cheat sheet &amp; interview roadmap · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/styles.css?v=20261201">
+</head>
+<body data-sec="23" data-root="..">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+
+<p class="day-meta">Section 23 · Extras · Not from the course</p>
+<h1>Cheat sheet &amp; interview roadmap</h1>
+<p class="lead">One page to revise the whole course before an interview: every structure and algorithm with its
+complexity, the C++ STL containers that replace the hand-written code, the 10 patterns that solve most interview
+problems, a 12-week plan through this site, and a checklist for the day before.</p>
+
+<div class="box info"><span class="box-title">🔍 Not in the video</span>
+  <p>This whole page is extra material written for this site. It is <b>not</b> part of Abdul Bari's course. It builds on
+  sections 1–22 and links back to them.</p>
+</div>
+
+<div class="learn">
+  <h2>You'll learn</h2>
+  <ul>
+    <li>A single complexity table for every data structure and algorithm in the course</li>
+    <li>STL equivalents: <code>vector</code>, <code>list</code>, <code>stack</code>, <code>queue</code>, <code>deque</code>,
+    <code>priority_queue</code>, <code>set</code>/<code>map</code>, <code>unordered_map</code></li>
+    <li>10 interview patterns, each with a runnable template and LeetCode problems</li>
+    <li>A 12-week study plan mapped to the sections of this site (tick weeks as you finish)</li>
+    <li>A pre-interview checklist</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="complexity">1. Big complexity table</h2>
+<p>n = number of elements, h = tree height, e = edges, k = range of keys. "Avg" = average case.
+Type in the box to filter the table.</p>
+
+<div class="viz" id="viz-cx">
+  <p class="viz-title">Complexity lookup</p>
+  <div class="viz-controls">
+    <input id="cx-q" placeholder="e.g. heap, O(log n), stable (comma = or)" aria-label="Filter" size="30">
+    <button id="cx-clear">Show all</button>
+  </div>
+  <div class="viz-log" id="cx-log"></div>
+</div>
+
+<h3>Data structures</h3>
+<table id="cx-ds" class="cx-table">
+  <tr><th>Structure</th><th>Access</th><th>Search</th><th>Insert</th><th>Delete</th><th>Notes · section</th></tr>
+  <tr><td>Array (unsorted)</td><td>O(1)</td><td>O(n)</td><td>O(1) end · O(n) middle</td><td>O(n)</td><td>contiguous · <a href="s06.html">s06</a></td></tr>
+  <tr><td>Array (sorted)</td><td>O(1)</td><td>O(log n) binary search</td><td>O(n)</td><td>O(n)</td><td><a href="s06.html">s06</a></td></tr>
+  <tr><td>Singly linked list</td><td>O(n)</td><td>O(n)</td><td>O(1) at head / known node</td><td>O(1) after find</td><td><a href="s10.html">s10</a></td></tr>
+  <tr><td>Doubly / circular list</td><td>O(n)</td><td>O(n)</td><td>O(1) with pointer</td><td>O(1) with pointer</td><td><a href="s10.html">s10</a></td></tr>
+  <tr><td>Stack (array or list)</td><td>top O(1)</td><td>O(n)</td><td>push O(1)</td><td>pop O(1)</td><td><a href="s12.html">s12</a></td></tr>
+  <tr><td>Queue / circular queue / deque</td><td>front O(1)</td><td>O(n)</td><td>enqueue O(1)</td><td>dequeue O(1)</td><td><a href="s13.html">s13</a></td></tr>
+  <tr><td>Binary tree traversal</td><td>—</td><td>O(n)</td><td>—</td><td>—</td><td>pre/in/post/level O(n) · <a href="s14.html">s14</a></td></tr>
+  <tr><td>Binary search tree</td><td>—</td><td>O(h): avg O(log n), worst O(n)</td><td>O(h)</td><td>O(h)</td><td><a href="s15.html">s15</a></td></tr>
+  <tr><td>AVL tree</td><td>—</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>height ≤ 1.44 log n · <a href="s16.html">s16</a></td></tr>
+  <tr><td>2-3 / 2-3-4 / red-black</td><td>—</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td><a href="s17.html">s17</a></td></tr>
+  <tr><td>Binary heap</td><td>max/min O(1)</td><td>O(n)</td><td>O(log n)</td><td>delete root O(log n)</td><td>build heap O(n) heapify · <a href="s18.html">s18</a></td></tr>
+  <tr><td>Hash table (chaining / probing)</td><td>—</td><td>avg O(1), worst O(n)</td><td>avg O(1)</td><td>avg O(1)</td><td>keep λ low · <a href="s20.html">s20</a></td></tr>
+  <tr><td>Sparse matrix (3-column / list)</td><td>O(non-zeros)</td><td>O(non-zeros)</td><td>—</td><td>—</td><td>add O(t₁ + t₂) · <a href="s09.html">s09</a></td></tr>
+  <tr><td>Graph: adjacency matrix</td><td>edge O(1)</td><td>neighbours O(n)</td><td>edge O(1)</td><td>edge O(1)</td><td>space n² · <a href="s21.html">s21</a></td></tr>
+  <tr><td>Graph: adjacency list</td><td>edge O(deg)</td><td>neighbours O(deg)</td><td>edge O(1)</td><td>edge O(deg)</td><td>space n + e · <a href="s21.html">s21</a></td></tr>
+  <tr><td>Disjoint set (union-find)</td><td>—</td><td>find ≈ O(1)</td><td>union ≈ O(1)</td><td>—</td><td>weighted + collapsing · <a href="s21.html">s21</a></td></tr>
+</table>
+
+<h3>Algorithms</h3>
+<table id="cx-alg" class="cx-table">
+  <tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra space</th><th>Stable? · section</th></tr>
+  <tr><td>Linear search</td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>O(1)</td><td><a href="s06.html">s06</a></td></tr>
+  <tr><td>Binary search</td><td>O(1)</td><td>O(log n)</td><td>O(log n)</td><td>O(1) iterative</td><td><a href="s06.html">s06</a></td></tr>
+  <tr><td>Bubble sort (with flag)</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>stable · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Insertion sort</td><td>O(n)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>stable, adaptive · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Selection sort</td><td>O(n²)</td><td>O(n²)</td><td>O(n²)</td><td>O(1)</td><td>not stable, n−1 swaps · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Quick sort</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n²) sorted input</td><td>O(log n) stack</td><td>not stable · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Merge sort</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n)</td><td>stable · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Heap sort</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(1)</td><td>not stable · <a href="s18.html">s18</a></td></tr>
+  <tr><td>Count sort</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)</td><td>O(k)</td><td>integer keys · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Bin / bucket sort</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n²)</td><td>O(n + k)</td><td><a href="s19.html">s19</a></td></tr>
+  <tr><td>Radix sort</td><td>O(d·(n + b))</td><td>O(d·(n + b))</td><td>O(d·(n + b))</td><td>O(n + b)</td><td>d digits, base b · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Shell sort</td><td>O(n log n)</td><td>≈ O(n^1.5)</td><td>depends on gaps</td><td>O(1)</td><td>not stable · <a href="s19.html">s19</a></td></tr>
+  <tr><td>Tree traversals</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(h) stack</td><td><a href="s14.html">s14</a></td></tr>
+  <tr><td>BFS / DFS</td><td>O(n + e)</td><td>O(n + e)</td><td>O(n²) with matrix</td><td>O(n)</td><td><a href="s21.html">s21</a></td></tr>
+  <tr><td>Prim's MST</td><td colspan="3">Θ(n²) with near[] · O(e log n) with heap</td><td>O(n)</td><td><a href="s21.html">s21</a></td></tr>
+  <tr><td>Kruskal's MST</td><td colspan="3">Θ(n·e) scanning · O(e log e) sorted + union-find</td><td>O(n)</td><td><a href="s21.html">s21</a></td></tr>
+  <tr><td>Fibonacci: tree recursion / memo</td><td colspan="3">O(2ⁿ) / O(n)</td><td>O(n)</td><td><a href="s04.html">s04</a></td></tr>
+  <tr><td>Tower of Hanoi</td><td colspan="3">O(2ⁿ)</td><td>O(n) stack</td><td><a href="s04.html">s04</a></td></tr>
+  <tr><td>Infix → postfix, postfix evaluation</td><td colspan="3">O(n)</td><td>O(n) stack</td><td><a href="s12.html">s12</a></td></tr>
+  <tr><td>Matrix multiplication</td><td colspan="3">O(n³)</td><td>O(n²)</td><td><a href="s08.html">s08</a></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="stl">2. C++ STL equivalents</h2>
+<p>In an interview you write the STL version, not the hand-made one. Know what each container is underneath.</p>
+<table>
+  <tr><th>Container</th><th>Underneath</th><th>Main operations</th><th>Cost</th><th>Replaces (section)</th></tr>
+  <tr><td><code>vector&lt;T&gt;</code></td><td>dynamic array</td><td><code>push_back</code>, <code>pop_back</code>, <code>[i]</code>, <code>insert</code></td><td>O(1) amortised end, O(1) index, O(n) middle</td><td>Array ADT (<a href="s06.html">s06</a>)</td></tr>
+  <tr><td><code>list&lt;T&gt;</code></td><td>doubly linked list</td><td><code>push_front/back</code>, <code>insert(it)</code>, <code>erase(it)</code></td><td>O(1) at iterator, no index</td><td>Linked list (<a href="s10.html">s10</a>)</td></tr>
+  <tr><td><code>stack&lt;T&gt;</code></td><td>adapter over deque</td><td><code>push</code>, <code>pop</code>, <code>top</code>, <code>empty</code></td><td>O(1)</td><td>Stack (<a href="s12.html">s12</a>)</td></tr>
+  <tr><td><code>queue&lt;T&gt;</code></td><td>adapter over deque</td><td><code>push</code>, <code>pop</code>, <code>front</code>, <code>back</code></td><td>O(1)</td><td>Queue (<a href="s13.html">s13</a>)</td></tr>
+  <tr><td><code>deque&lt;T&gt;</code></td><td>blocks of arrays</td><td><code>push/pop_front/back</code>, <code>[i]</code></td><td>O(1) both ends</td><td>DEQueue (<a href="s13.html">s13</a>)</td></tr>
+  <tr><td><code>priority_queue&lt;T&gt;</code></td><td>binary heap in a vector</td><td><code>push</code>, <code>pop</code>, <code>top</code></td><td>O(log n), top O(1); max-heap by default</td><td>Heap (<a href="s18.html">s18</a>)</td></tr>
+  <tr><td><code>set&lt;T&gt;</code> / <code>map&lt;K,V&gt;</code></td><td>red-black tree</td><td><code>insert</code>, <code>erase</code>, <code>find</code>, <code>lower_bound</code></td><td>O(log n), sorted order</td><td>BST/AVL/RB (<a href="s15.html">s15</a>–<a href="s17.html">s17</a>)</td></tr>
+  <tr><td><code>unordered_set</code> / <code>unordered_map</code></td><td>hash table (chaining)</td><td><code>insert</code>, <code>erase</code>, <code>find</code>, <code>count</code>, <code>[k]</code></td><td>avg O(1), worst O(n), no order</td><td>Hashing (<a href="s20.html">s20</a>)</td></tr>
+  <tr><td><code>sort(b, e)</code></td><td>introsort (quick + heap + insertion)</td><td><code>sort</code>, <code>stable_sort</code> (merge)</td><td>O(n log n)</td><td>Sorting (<a href="s19.html">s19</a>)</td></tr>
+  <tr><td><code>binary_search</code>, <code>lower_bound</code></td><td>binary search</td><td>on sorted ranges</td><td>O(log n)</td><td>Binary search (<a href="s06.html">s06</a>)</td></tr>
+</table>
+
+<pre class="code" data-file="stl_tour.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;list&gt;
+#include &lt;stack&gt;
+#include &lt;queue&gt;
+#include &lt;deque&gt;
+#include &lt;set&gt;
+#include &lt;map&gt;
+#include &lt;unordered_map&gt;
+#include &lt;algorithm&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; v = {5, 2, 8, 1};
+    v.push_back(7);
+    sort(v.begin(), v.end());                         // 1 2 5 7 8
+    cout &lt;&lt; "vector: " &lt;&lt; v[0] &lt;&lt; ".." &lt;&lt; v.back()
+         &lt;&lt; ", lower_bound(6) -&gt; " &lt;&lt; *lower_bound(v.begin(), v.end(), 6) &lt;&lt; "\n";
+
+    list&lt;int&gt; L = {1, 2, 3};
+    L.push_front(0); L.pop_back();
+    cout &lt;&lt; "list:"; for (int x : L) cout &lt;&lt; " " &lt;&lt; x; cout &lt;&lt; "\n";
+
+    stack&lt;int&gt; st; st.push(1); st.push(2);
+    cout &lt;&lt; "stack top: " &lt;&lt; st.top() &lt;&lt; "\n";
+
+    queue&lt;int&gt; q; q.push(1); q.push(2);
+    cout &lt;&lt; "queue front: " &lt;&lt; q.front() &lt;&lt; "\n";
+
+    deque&lt;int&gt; dq; dq.push_back(2); dq.push_front(1);
+    cout &lt;&lt; "deque: " &lt;&lt; dq.front() &lt;&lt; " " &lt;&lt; dq.back() &lt;&lt; "\n";
+
+    priority_queue&lt;int&gt; maxh;                         // max-heap
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minh;  // min-heap
+    for (int x : {4, 9, 1}) { maxh.push(x); minh.push(x); }
+    cout &lt;&lt; "max-heap top: " &lt;&lt; maxh.top() &lt;&lt; ", min-heap top: " &lt;&lt; minh.top() &lt;&lt; "\n";
+
+    set&lt;int&gt; s = {3, 1, 2, 3};                        // sorted, unique
+    cout &lt;&lt; "set:"; for (int x : s) cout &lt;&lt; " " &lt;&lt; x; cout &lt;&lt; "\n";
+
+    map&lt;string, int&gt; m; m["b"] = 2; m["a"] = 1;      // sorted by key
+    for (auto &amp;[k, val] : m) cout &lt;&lt; k &lt;&lt; "=" &lt;&lt; val &lt;&lt; " ";
+    cout &lt;&lt; "\n";
+
+    unordered_map&lt;int, int&gt; freq;
+    for (int x : {1, 1, 2}) freq[x]++;
+    cout &lt;&lt; "freq[1] = " &lt;&lt; freq[1] &lt;&lt; ", has 5? " &lt;&lt; freq.count(5) &lt;&lt; "\n";
+    return 0;
+}
+</pre>
+<pre class="output" data-open>vector: 1..8, lower_bound(6) -&gt; 7
+list: 0 1 2
+stack top: 2
+queue front: 1
+deque: 1 2
+max-heap top: 9, min-heap top: 1
+set: 1 2 3
+a=1 b=2
+freq[1] = 2, has 5? 0</pre>
+
+<div class="box warn"><span class="box-title">⚠️ STL traps</span>
+  <ul>
+    <li><code>m[k]</code> on a map <b>inserts</b> k with value 0 if missing. Use <code>count</code> or <code>find</code> to test.</li>
+    <li><code>st.pop()</code> / <code>q.pop()</code> return nothing; read <code>top()</code>/<code>front()</code> first. Calling them on an empty container is undefined behaviour.</li>
+    <li><code>priority_queue</code> is a <b>max</b>-heap. For a min-heap use <code>greater&lt;int&gt;</code>.</li>
+    <li><code>v.size()</code> is unsigned: <code>v.size() - 1</code> on an empty vector is a huge number. Cast to <code>int</code>.</li>
+    <li><code>unordered_map</code> worst case is O(n); for sorted output or <code>lower_bound</code> you need <code>map</code>.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="patterns">3. Interview patterns</h2>
+<p>Most array / string / tree / graph questions are one of these ten patterns. Learn to spot the trigger words.</p>
+<table>
+  <tr><th>Pattern</th><th>Trigger</th><th>Time</th></tr>
+  <tr><td>Two pointers</td><td>sorted array, pair with sum, reverse, remove in place</td><td>O(n)</td></tr>
+  <tr><td>Sliding window</td><td>longest / shortest subarray or substring with a condition</td><td>O(n)</td></tr>
+  <tr><td>Prefix sums</td><td>many range-sum queries, subarray sum = k</td><td>O(n) build, O(1) query</td></tr>
+  <tr><td>Fast / slow pointers</td><td>linked list cycle, middle node</td><td>O(n), O(1) space</td></tr>
+  <tr><td>Monotonic stack</td><td>next greater / smaller element, histogram</td><td>O(n)</td></tr>
+  <tr><td>BFS / DFS</td><td>grid, islands, shortest steps, connected parts</td><td>O(n + e)</td></tr>
+  <tr><td>Binary search on answer</td><td>"minimum possible maximum", capacity, speed</td><td>O(n log range)</td></tr>
+  <tr><td>Recursion → memo → DP</td><td>count ways, min cost, choices at each step</td><td>states × transitions</td></tr>
+  <tr><td>Heap top-k</td><td>k largest / smallest / most frequent, merge k lists</td><td>O(n log k)</td></tr>
+  <tr><td>Union-find</td><td>groups, components, cycle in undirected graph</td><td>≈ O(1) per op</td></tr>
+</table>
+
+<h3 id="p-two">3.1 Two pointers</h3>
+<p>One pointer at each end of a sorted array; move the one that brings you closer to the goal. Builds on binary search and
+merging (<a href="s06.html">s06</a>).</p>
+<pre class="code" data-file="two_pointers.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// pair in a sorted array with sum == target
+int main() {
+    vector&lt;int&gt; a = {1, 3, 4, 6, 8, 11};
+    int target = 10, i = 0, j = (int)a.size() - 1;
+    while (i &lt; j) {
+        int s = a[i] + a[j];
+        if (s == target) { cout &lt;&lt; a[i] &lt;&lt; " + " &lt;&lt; a[j] &lt;&lt; "\n"; break; }
+        if (s &lt; target) i++;       // need bigger sum
+        else j--;                  // need smaller sum
+    }
+}
+</pre>
+<pre class="output">4 + 6</pre>
+<p>Practice: <a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">LC 167 Two Sum II</a> ·
+<a href="https://leetcode.com/problems/container-with-most-water/">LC 11 Container With Most Water</a> ·
+<a href="https://leetcode.com/problems/3sum/">LC 15 3Sum</a></p>
+
+<h3 id="p-window">3.2 Sliding window</h3>
+<p>Grow the right end; while the window breaks the rule, shrink the left end. Each index enters and leaves once: O(n).</p>
+<pre class="code" data-file="sliding_window.cpp">
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// longest substring without repeating characters
+int main() {
+    string s = "abcabcbb";
+    vector&lt;int&gt; last(256, -1);
+    int best = 0, left = 0;
+    for (int right = 0; right &lt; (int)s.size(); right++) {
+        unsigned char c = s[right];
+        if (last[c] &gt;= left) left = last[c] + 1;   // shrink past the repeat
+        last[c] = right;
+        best = max(best, right - left + 1);
+    }
+    cout &lt;&lt; best &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">3</pre>
+<p>Practice: <a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">LC 3 Longest Substring Without Repeating Characters</a> ·
+<a href="https://leetcode.com/problems/minimum-size-subarray-sum/">LC 209 Minimum Size Subarray Sum</a> ·
+<a href="https://leetcode.com/problems/minimum-window-substring/">LC 76 Minimum Window Substring</a></p>
+
+<h3 id="p-prefix">3.3 Prefix sums</h3>
+<p><code>P[i] = a[0] + … + a[i−1]</code>; sum of <code>a[l..r]</code> = <code>P[r+1] − P[l]</code>. With a hash map of earlier
+prefix sums you can count subarrays with a given sum.</p>
+<pre class="code" data-file="prefix.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;unordered_map&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {1, 2, 3, -2, 2};
+    vector&lt;int&gt; P(a.size() + 1, 0);
+    for (size_t i = 0; i &lt; a.size(); i++) P[i + 1] = P[i] + a[i];
+    cout &lt;&lt; "sum a[1..3] = " &lt;&lt; P[4] - P[1] &lt;&lt; "\n";
+
+    int k = 3, count = 0, run = 0;                // subarrays with sum k
+    unordered_map&lt;int, int&gt; seen{{0, 1}};
+    for (int x : a) {
+        run += x;
+        if (seen.count(run - k)) count += seen[run - k];
+        seen[run]++;
+    }
+    cout &lt;&lt; "subarrays with sum 3: " &lt;&lt; count &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">sum a[1..3] = 3
+subarrays with sum 3: 4</pre>
+<p>Practice: <a href="https://leetcode.com/problems/range-sum-query-immutable/">LC 303 Range Sum Query</a> ·
+<a href="https://leetcode.com/problems/subarray-sum-equals-k/">LC 560 Subarray Sum Equals K</a> ·
+<a href="https://leetcode.com/problems/product-of-array-except-self/">LC 238 Product of Array Except Self</a></p>
+
+<h3 id="p-fastslow">3.4 Fast / slow pointers</h3>
+<p>Slow moves 1, fast moves 2. If there is a loop they meet; when fast reaches the end, slow is in the middle. This is the
+<code>isLoop</code> idea from <a href="s10.html">s10</a>.</p>
+<pre class="code" data-file="fast_slow.cpp">
+#include &lt;iostream&gt;
+using namespace std;
+
+struct Node { int data; Node *next; };
+
+bool hasLoop(Node *head) {
+    Node *slow = head, *fast = head;
+    while (fast &amp;&amp; fast-&gt;next) {
+        slow = slow-&gt;next;
+        fast = fast-&gt;next-&gt;next;
+        if (slow == fast) return true;
+    }
+    return false;
+}
+
+int main() {
+    Node n[5];
+    for (int i = 0; i &lt; 5; i++) n[i] = {i + 1, i &lt; 4 ? &amp;n[i + 1] : nullptr};
+    Node *slow = &amp;n[0], *fast = &amp;n[0];
+    while (fast &amp;&amp; fast-&gt;next) { slow = slow-&gt;next; fast = fast-&gt;next-&gt;next; }
+    cout &lt;&lt; "middle = " &lt;&lt; slow-&gt;data &lt;&lt; ", loop? " &lt;&lt; hasLoop(&amp;n[0]) &lt;&lt; "\n";
+    n[4].next = &amp;n[1];                            // make a loop 5 -&gt; 2
+    cout &lt;&lt; "after linking 5-&gt;2, loop? " &lt;&lt; hasLoop(&amp;n[0]) &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">middle = 3, loop? 0
+after linking 5-&gt;2, loop? 1</pre>
+<p>Practice: <a href="https://leetcode.com/problems/linked-list-cycle/">LC 141 Linked List Cycle</a> ·
+<a href="https://leetcode.com/problems/middle-of-the-linked-list/">LC 876 Middle of the Linked List</a> ·
+<a href="https://leetcode.com/problems/find-the-duplicate-number/">LC 287 Find the Duplicate Number</a></p>
+
+<h3 id="p-mono">3.5 Monotonic stack</h3>
+<p>Keep a stack of indices whose values are decreasing. A new bigger value pops everything smaller: it is their "next greater".</p>
+<pre class="code" data-file="mono_stack.cpp">
+#include &lt;iostream&gt;
+#include &lt;stack&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {2, 1, 5, 3, 4};
+    vector&lt;int&gt; nge(a.size(), -1);
+    stack&lt;int&gt; st;                                 // indices, values decreasing
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        while (!st.empty() &amp;&amp; a[st.top()] &lt; a[i]) { nge[st.top()] = a[i]; st.pop(); }
+        st.push(i);
+    }
+    for (int x : nge) cout &lt;&lt; x &lt;&lt; " ";
+    cout &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">5 5 -1 4 -1</pre>
+<p>Practice: <a href="https://leetcode.com/problems/next-greater-element-i/">LC 496 Next Greater Element I</a> ·
+<a href="https://leetcode.com/problems/daily-temperatures/">LC 739 Daily Temperatures</a> ·
+<a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">LC 84 Largest Rectangle in Histogram</a></p>
+
+<h3 id="p-graph">3.6 BFS / DFS on a grid</h3>
+<p>A grid is a graph: each cell has up to 4 neighbours. DFS to flood a region, BFS for fewest steps (<a href="s21.html">s21</a>).</p>
+<pre class="code" data-file="grid_bfs.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int main() {
+    vector&lt;string&gt; g = {"110", "010", "001"};
+    int R = g.size(), C = g[0].size(), islands = 0;
+    int dr[] = {1, -1, 0, 0}, dc[] = {0, 0, 1, -1};
+    for (int r = 0; r &lt; R; r++)
+        for (int c = 0; c &lt; C; c++) {
+            if (g[r][c] != '1') continue;
+            islands++;
+            queue&lt;pair&lt;int,int&gt;&gt; q; q.push({r, c}); g[r][c] = '0';
+            while (!q.empty()) {
+                auto [x, y] = q.front(); q.pop();
+                for (int d = 0; d &lt; 4; d++) {
+                    int nx = x + dr[d], ny = y + dc[d];
+                    if (nx &gt;= 0 &amp;&amp; nx &lt; R &amp;&amp; ny &gt;= 0 &amp;&amp; ny &lt; C &amp;&amp; g[nx][ny] == '1') {
+                        g[nx][ny] = '0';             // mark when pushing
+                        q.push({nx, ny});
+                    }
+                }
+            }
+        }
+    cout &lt;&lt; "islands = " &lt;&lt; islands &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">islands = 2</pre>
+<p>Practice: <a href="https://leetcode.com/problems/number-of-islands/">LC 200 Number of Islands</a> ·
+<a href="https://leetcode.com/problems/flood-fill/">LC 733 Flood Fill</a> ·
+<a href="https://leetcode.com/problems/rotting-oranges/">LC 994 Rotting Oranges</a></p>
+
+<h3 id="p-bsanswer">3.7 Binary search on the answer</h3>
+<p>If "can we do it with value x?" is false, false, …, true, true (monotonic), binary search for the first true.</p>
+<pre class="code" data-file="bs_answer.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// Koko: smallest speed k to eat all piles within h hours
+bool canFinish(const vector&lt;int&gt; &amp;piles, int k, int h) {
+    long hours = 0;
+    for (int p : piles) hours += (p + k - 1) / k;     // ceil(p / k)
+    return hours &lt;= h;
+}
+
+int main() {
+    vector&lt;int&gt; piles = {3, 6, 7, 11};
+    int h = 8, lo = 1, hi = 11;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canFinish(piles, mid, h)) hi = mid;       // mid works, try smaller
+        else lo = mid + 1;
+    }
+    cout &lt;&lt; "min speed = " &lt;&lt; lo &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">min speed = 4</pre>
+<p>Practice: <a href="https://leetcode.com/problems/koko-eating-bananas/">LC 875 Koko Eating Bananas</a> ·
+<a href="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/">LC 1011 Capacity To Ship Packages Within D Days</a> ·
+<a href="https://leetcode.com/problems/split-array-largest-sum/">LC 410 Split Array Largest Sum</a></p>
+
+<h3 id="p-dp">3.8 Recursion → memoisation → DP</h3>
+<p>Start from the tree-recursion Fibonacci of <a href="s04.html">s04</a> (O(2ⁿ)). Store answers you already computed
+(memo, O(n)). Then fill a table bottom-up (DP, O(n)) and keep only what you need (O(1) space).</p>
+<pre class="code" data-file="dp.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+long calls = 0;
+long fibRec(int n) { calls++; return n &lt;= 1 ? n : fibRec(n - 1) + fibRec(n - 2); }
+
+long fibMemo(int n, vector&lt;long&gt; &amp;F) {
+    if (n &lt;= 1) return n;
+    if (F[n] != -1) return F[n];
+    return F[n] = fibMemo(n - 1, F) + fibMemo(n - 2, F);
+}
+
+// climbing stairs: ways to climb n steps taking 1 or 2
+long climb(int n) {
+    long a = 1, b = 1;                 // ways(0), ways(1)
+    for (int i = 2; i &lt;= n; i++) { long c = a + b; a = b; b = c; }
+    return b;
+}
+
+int main() {
+    cout &lt;&lt; "fibRec(20) = " &lt;&lt; fibRec(20) &lt;&lt; " using " &lt;&lt; calls &lt;&lt; " calls\n";
+    vector&lt;long&gt; F(51, -1);
+    cout &lt;&lt; "fibMemo(50) = " &lt;&lt; fibMemo(50, F) &lt;&lt; "\n";
+    cout &lt;&lt; "climb(10) = " &lt;&lt; climb(10) &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">fibRec(20) = 6765 using 21891 calls
+fibMemo(50) = 12586269025
+climb(10) = 89</pre>
+<p>Practice: <a href="https://leetcode.com/problems/climbing-stairs/">LC 70 Climbing Stairs</a> ·
+<a href="https://leetcode.com/problems/house-robber/">LC 198 House Robber</a> ·
+<a href="https://leetcode.com/problems/coin-change/">LC 322 Coin Change</a></p>
+
+<h3 id="p-heap">3.9 Heap for top-k</h3>
+<p>Keep a <b>min</b>-heap of size k: the root is the smallest of the k largest. Push each element; if size exceeds k, pop.
+O(n log k) (<a href="s18.html">s18</a>).</p>
+<pre class="code" data-file="topk.cpp">
+#include &lt;iostream&gt;
+#include &lt;queue&gt;
+#include &lt;vector&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+int main() {
+    vector&lt;int&gt; a = {3, 2, 1, 5, 6, 4};
+    int k = 2;
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; h;   // min-heap
+    for (int x : a) {
+        h.push(x);
+        if ((int)h.size() &gt; k) h.pop();                    // drop smallest
+    }
+    cout &lt;&lt; k &lt;&lt; "th largest = " &lt;&lt; h.top() &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">2th largest = 5</pre>
+<p>Practice: <a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">LC 215 Kth Largest Element in an Array</a> ·
+<a href="https://leetcode.com/problems/top-k-frequent-elements/">LC 347 Top K Frequent Elements</a> ·
+<a href="https://leetcode.com/problems/merge-k-sorted-lists/">LC 23 Merge k Sorted Lists</a></p>
+
+<h3 id="p-uf">3.10 Union-find</h3>
+<p>The disjoint sets of Kruskal (<a href="s21.html">s21</a>) in interview form: <code>parent[]</code>, <code>size[]</code>,
+path compression.</p>
+<pre class="code" data-file="union_find.cpp">
+#include &lt;iostream&gt;
+#include &lt;numeric&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+struct DSU {
+    vector&lt;int&gt; parent, sz;
+    DSU(int n) : parent(n), sz(n, 1) { iota(parent.begin(), parent.end(), 0); }
+    int find(int x) { return parent[x] == x ? x : parent[x] = find(parent[x]); }
+    bool unite(int a, int b) {
+        a = find(a); b = find(b);
+        if (a == b) return false;                    // already together
+        if (sz[a] &lt; sz[b]) swap(a, b);
+        parent[b] = a; sz[a] += sz[b];
+        return true;
+    }
+};
+
+int main() {
+    DSU d(6);
+    int comps = 6;
+    int e[][2] = {{0,1},{1,2},{3,4},{2,0}};
+    for (auto &amp;x : e)
+        if (d.unite(x[0], x[1])) comps--;
+        else cout &lt;&lt; "edge " &lt;&lt; x[0] &lt;&lt; "-" &lt;&lt; x[1] &lt;&lt; " makes a cycle\n";
+    cout &lt;&lt; "components = " &lt;&lt; comps &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">edge 2-0 makes a cycle
+components = 3</pre>
+<p>Practice: <a href="https://leetcode.com/problems/number-of-provinces/">LC 547 Number of Provinces</a> ·
+<a href="https://leetcode.com/problems/redundant-connection/">LC 684 Redundant Connection</a> ·
+<a href="https://leetcode.com/problems/accounts-merge/">LC 721 Accounts Merge</a></p>
+
+<!-- ============================================================ -->
+<h2 id="plan">4. 12-week study plan</h2>
+<p>About 1–1.5 hours a day. Each week: watch the videos, read the section page, run every program in VS Code, do the
+🏋️ Practice, then 5–8 of the 🎯 problems. Tick a week when it is done (saved in this browser only).</p>
+<div class="viz" id="viz-plan">
+  <p class="viz-title">My progress</p>
+  <div class="viz-stage" id="plan-list"></div>
+  <div class="viz-log" id="plan-log"></div>
+</div>
+<table>
+  <tr><th>Week</th><th>Sections</th><th>Goal</th><th>Patterns to add</th></tr>
+  <tr><td>1</td><td><a href="s01.html">s01</a>, <a href="s02.html">s02</a>, <a href="s03.html">s03</a></td><td>C/C++ basics, VS Code + gdb, memory and complexity</td><td>—</td></tr>
+  <tr><td>2</td><td><a href="s04.html">s04</a></td><td>Recursion: trace trees, stack frames, Hanoi, Fibonacci</td><td>recursion → memo</td></tr>
+  <tr><td>3</td><td><a href="s05.html">s05</a>, <a href="s06.html">s06</a></td><td>Arrays, Array ADT, binary search, merge</td><td>two pointers, binary search</td></tr>
+  <tr><td>4</td><td><a href="s07.html">s07</a>, <a href="s08.html">s08</a>, <a href="s09.html">s09</a></td><td>Strings, matrices, sparse matrix, polynomial</td><td>sliding window, prefix sums, hashing of chars</td></tr>
+  <tr><td>5</td><td><a href="s10.html">s10</a>, <a href="s11.html">s11</a></td><td>Linked lists: every operation, reverse, merge, loop</td><td>fast / slow pointers</td></tr>
+  <tr><td>6</td><td><a href="s12.html">s12</a>, <a href="s13.html">s13</a></td><td>Stack (parenthesis, infix → postfix), queues, deque</td><td>monotonic stack</td></tr>
+  <tr><td>7</td><td><a href="s14.html">s14</a></td><td>Trees: traversals, iterative versions, level order, counting</td><td>tree DFS / BFS</td></tr>
+  <tr><td>8</td><td><a href="s15.html">s15</a>, <a href="s16.html">s16</a>, <a href="s17.html">s17</a></td><td>BST, AVL rotations, 2-3-4 / red-black ideas</td><td>BST inorder tricks</td></tr>
+  <tr><td>9</td><td><a href="s18.html">s18</a>, <a href="s19.html">s19</a></td><td>Heap, heap sort, all sorting techniques</td><td>heap top-k</td></tr>
+  <tr><td>10</td><td><a href="s20.html">s20</a></td><td>Hashing + revise arrays/strings with hash maps</td><td>hash map counting</td></tr>
+  <tr><td>11</td><td><a href="s21.html">s21</a></td><td>Graphs: BFS, DFS, Prim, Kruskal, union-find</td><td>BFS/DFS, union-find</td></tr>
+  <tr><td>12</td><td><a href="s22.html">s22</a>, this page</td><td>Asymptotics, then mixed timed practice (2 problems / 45 min) and revision of this page</td><td>binary search on answer, DP intro</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="checklist">5. Pre-interview checklist</h2>
+<div class="box tip"><span class="box-title">💡 The day before</span>
+  <ul>
+    <li>Revise the complexity tables on this page and the cheat sheet at the end of each section.</li>
+    <li>Write from memory, without looking: binary search, reverse a linked list, BFS, DFS, merge sort, quick sort partition,
+    heap insert/delete, union-find.</li>
+    <li>Know the STL calls by heart: <code>sort</code>, <code>lower_bound</code>, <code>priority_queue</code> with
+    <code>greater</code>, <code>unordered_map</code>, <code>stack</code>, <code>queue</code>.</li>
+    <li>Prepare a tiny test harness in VS Code so you can type and run quickly if the interview allows an editor.</li>
+    <li>Sleep. A tired brain makes off-by-one mistakes.</li>
+  </ul>
+</div>
+<div class="box info"><span class="box-title">🗣️ During the interview</span>
+  <ol>
+    <li><b>Clarify</b>: input size, ranges, negatives, duplicates, empty input, sorted or not.</li>
+    <li><b>Examples</b>: work one small example by hand (like Bari traces on the board).</li>
+    <li><b>Brute force first</b>: say it and its complexity. Then improve: which pattern fits?</li>
+    <li><b>Say the plan</b> before coding; agree on time and space complexity.</li>
+    <li><b>Code</b> cleanly with good names; talk while you write.</li>
+    <li><b>Test</b>: run your example by hand, then edge cases (empty, one element, all equal, max size).</li>
+    <li><b>State final complexity</b> (time and extra space, including recursion stack).</li>
+  </ol>
+</div>
+<div class="box warn"><span class="box-title">⚠️ Classic bugs to check</span>
+  <ul>
+    <li>Off-by-one in loops and in <code>mid</code>; use <code>lo + (hi − lo) / 2</code> to avoid overflow.</li>
+    <li>Integer overflow: use <code>long long</code> for sums and products.</li>
+    <li>Null pointer at the end of a list / leaf of a tree.</li>
+    <li>Forgetting to mark visited (graph) or to reset state between test cases.</li>
+    <li>Modifying a container while iterating over it.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="practice">🏋️ Practice</h2>
+<div class="task">
+  <h3>1. Pick the pattern</h3>
+  <p>For each, name the pattern: (a) longest subarray with at most 2 distinct numbers; (b) k closest points to origin;
+  (c) is there a path from cell A to cell B in a maze, fewest steps; (d) minimum largest page load when splitting books
+  among m students.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>(a) sliding window + hash map of counts · (b) heap top-k (max-heap of size k) · (c) BFS on a grid ·
+  (d) binary search on the answer.</p>
+  </details>
+</div>
+<div class="task">
+  <h3>2. Choose the container</h3>
+  <p>You need: (a) LIFO undo history; (b) always remove the smallest deadline; (c) count word frequencies fast;
+  (d) keep scores sorted and find the first score ≥ x.</p>
+  <details class="solution"><summary>Show solution</summary>
+  <p>(a) <code>stack</code> · (b) <code>priority_queue</code> with <code>greater</code> · (c) <code>unordered_map&lt;string,int&gt;</code>
+  · (d) <code>multiset&lt;int&gt;</code> / <code>set</code> with <code>lower_bound</code>.</p>
+  </details>
+</div>
+<div class="task">
+  <h3>3. Write it from memory</h3>
+  <p>Without looking, write iterative binary search returning the first index with <code>a[i] ≥ x</code> (lower bound).
+  Test on {1, 3, 3, 5, 8} for x = 3, 4, 9.</p>
+  <details class="solution"><summary>Show solution</summary>
+<pre class="code" data-file="practice3.cpp">
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+int lowerBound(const vector&lt;int&gt; &amp;a, int x) {
+    int lo = 0, hi = a.size();                    // answer in [lo, hi]
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &lt; x) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;                                    // a.size() if all &lt; x
+}
+
+int main() {
+    vector&lt;int&gt; a = {1, 3, 3, 5, 8};
+    for (int x : {3, 4, 9}) cout &lt;&lt; x &lt;&lt; " -&gt; " &lt;&lt; lowerBound(a, x) &lt;&lt; "\n";
+}
+</pre>
+<pre class="output">3 -&gt; 1
+4 -&gt; 3
+9 -&gt; 5</pre>
+  </details>
+</div>
+
+<h2 id="problems">🎯 Interview problems: a starter mix</h2>
+<table class="problems">
+  <tr><th>Problem</th><th>Level</th><th>Pattern</th></tr>
+  <tr><td><a href="https://leetcode.com/problems/valid-parentheses/">LeetCode 20 · Valid Parentheses</a></td><td class="diff-e">Easy</td><td>Stack (<a href="s12.html">s12</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/reverse-linked-list/">LeetCode 206 · Reverse Linked List</a></td><td class="diff-e">Easy</td><td>Pointers (<a href="s10.html">s10</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/binary-search/">LeetCode 704 · Binary Search</a></td><td class="diff-e">Easy</td><td>Binary search (<a href="s06.html">s06</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">LeetCode 102 · Binary Tree Level Order Traversal</a></td><td class="diff-m">Medium</td><td>BFS with queue (<a href="s14.html">s14</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/validate-binary-search-tree/">LeetCode 98 · Validate Binary Search Tree</a></td><td class="diff-m">Medium</td><td>BST inorder (<a href="s15.html">s15</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/sort-colors/">LeetCode 75 · Sort Colors</a></td><td class="diff-m">Medium</td><td>Three pointers / count sort (<a href="s19.html">s19</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/course-schedule/">LeetCode 207 · Course Schedule</a></td><td class="diff-m">Medium</td><td>Graph cycle / topological order (<a href="s21.html">s21</a>)</td></tr>
+  <tr><td><a href="https://leetcode.com/problems/lru-cache/">LeetCode 146 · LRU Cache</a></td><td class="diff-m">Medium</td><td>Hash map + doubly linked list (<a href="s10.html">s10</a>, <a href="s20.html">s20</a>)</td></tr>
+</table>
+
+<h2 id="quiz">📝 Quiz</h2>
+<div class="quiz-tools"></div>
+<div class="quiz">
+  <p class="q">Which STL container gives O(log n) insert and keeps keys sorted?</p>
+  <ol class="opts"><li>unordered_map</li><li data-correct>map</li><li>vector</li><li>priority_queue</li></ol>
+  <p class="why"><code>map</code> is a red-black tree: O(log n) and in-order iteration. <code>unordered_map</code> is unordered.</p>
+</div>
+<div class="quiz">
+  <p class="q">Best pattern for "length of the longest substring with no repeated character"?</p>
+  <ol class="opts"><li>Prefix sums</li><li data-correct>Sliding window</li><li>Union-find</li><li>Heap</li></ol>
+  <p class="why">Contiguous range with a condition: grow right, shrink left. O(n).</p>
+</div>
+<div class="quiz">
+  <p class="q">Which sort is O(n log n) in the worst case AND uses O(1) extra space?</p>
+  <ol class="opts"><li>Quick sort</li><li>Merge sort</li><li data-correct>Heap sort</li><li>Insertion sort</li></ol>
+  <p class="why">Quick sort's worst is O(n²); merge sort needs O(n) extra; heap sort sorts in place in O(n log n).</p>
+</div>
+<div class="quiz">
+  <p class="q">To find the k largest of n numbers efficiently you keep…</p>
+  <ol class="opts"><li>a max-heap of all n</li><li data-correct>a min-heap of size k</li><li>a sorted vector of all n</li><li>a stack of size k</li></ol>
+  <p class="why">The min-heap root is the smallest of the current top k; anything smaller is dropped. O(n log k).</p>
+</div>
+<div class="quiz">
+  <p class="q">BFS on a graph stored as an adjacency list costs…</p>
+  <ol class="opts"><li>O(n²)</li><li data-correct>O(n + e)</li><li>O(e log n)</li><li>O(n log n)</li></ol>
+  <p class="why">Each vertex is dequeued once and each edge is looked at once (twice if undirected).</p>
+</div>
+<div class="quiz">
+  <p class="q">What does <code>m[k]</code> do on a <code>std::map</code> when k is missing?</p>
+  <ol class="opts"><li>Throws an exception</li><li>Returns garbage</li><li data-correct>Inserts k with a default value and returns it</li><li>Returns end()</li></ol>
+  <p class="why">That is why lookups that should not insert must use <code>find</code> or <code>count</code>.</p>
+</div>
+
+<section class="summary">
+  <h2 id="summary">Cheat sheet</h2>
+  <table>
+    <tr><th>Need</th><th>Use</th><th>Cost</th></tr>
+    <tr><td>index access</td><td><code>vector</code></td><td>O(1)</td></tr>
+    <tr><td>LIFO / FIFO / both ends</td><td><code>stack</code> / <code>queue</code> / <code>deque</code></td><td>O(1)</td></tr>
+    <tr><td>min or max repeatedly</td><td><code>priority_queue</code></td><td>O(log n)</td></tr>
+    <tr><td>sorted set / ordered keys</td><td><code>set</code> / <code>map</code></td><td>O(log n)</td></tr>
+    <tr><td>fast lookup / counts</td><td><code>unordered_set</code> / <code>unordered_map</code></td><td>O(1) avg</td></tr>
+    <tr><td>sort</td><td><code>sort</code> / <code>stable_sort</code></td><td>O(n log n)</td></tr>
+    <tr><td>contiguous range</td><td>sliding window / prefix sums</td><td>O(n)</td></tr>
+    <tr><td>sorted pair search</td><td>two pointers</td><td>O(n)</td></tr>
+    <tr><td>next greater</td><td>monotonic stack</td><td>O(n)</td></tr>
+    <tr><td>connectivity / groups</td><td>BFS / DFS / union-find</td><td>O(n + e)</td></tr>
+    <tr><td>"minimise the maximum"</td><td>binary search on answer</td><td>O(n log range)</td></tr>
+    <tr><td>count ways / min cost</td><td>recursion → memo → DP</td><td>states × choices</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script src="../assets/app.js?v=20261201"></script>
+<script>
+(function () {
+  // complexity table filter
+  const q = document.getElementById('cx-q'), cxLog = document.getElementById('cx-log');
+  const rows = [...document.querySelectorAll('.cx-table tr')].filter((r) => !r.querySelector('th'));
+  function filter() {
+    const terms = q.value.toLowerCase().split(',').map((t) => t.trim()).filter(Boolean);
+    let shown = 0;
+    rows.forEach((r) => {
+      const t = r.textContent.toLowerCase();
+      const ok = !terms.length || terms.some((w) => t.includes(w));
+      r.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    cxLog.textContent = terms.length ? `${shown} of ${rows.length} rows match "${q.value}".` : `Showing all ${rows.length} rows.`;
+  }
+  q.oninput = filter;
+  document.getElementById('cx-clear').onclick = () => { q.value = ''; filter(); };
+  filter();
+
+  // 12-week plan checklist (per-browser convenience only)
+  const weeks = ['C/C++ basics, setup, complexity', 'Recursion', 'Arrays & Array ADT', 'Strings, matrices, sparse',
+    'Linked lists', 'Stack & queues', 'Trees', 'BST, AVL, search trees', 'Heap & sorting', 'Hashing', 'Graphs',
+    'Asymptotics + mixed practice'];
+  const KEY = 'dsa-plan-weeks';
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { done = []; }
+  if (!Array.isArray(done)) done = [];
+  const list = document.getElementById('plan-list'), planLog = document.getElementById('plan-log');
+  function render() {
+    list.innerHTML = weeks.map((w, i) => `<label style="display:block;margin:2px 0">
+      <input type="checkbox" data-w="${i}" ${done.includes(i) ? 'checked' : ''}> Week ${i + 1}: ${w}</label>`).join('');
+    planLog.textContent = `${done.length} / 12 weeks done` + (done.length === 12 ? ' 🎉 Ready for interviews!' : '');
+  }
+  list.addEventListener('change', (ev) => {
+    const i = Number(ev.target.dataset.w);
+    done = ev.target.checked ? [...new Set([...done, i])] : done.filter((x) => x !== i);
+    try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) { /* storage blocked: still works for this visit */ }
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
