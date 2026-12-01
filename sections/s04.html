@@ -45,6 +45,12 @@ problems: sum, factorial, power, Taylor series, Fibonacci, nCr and Tower of Hano
 <h2 id="tracing">1. How recursion works (tracing)</h2>
 <p>Every recursive function has a <b>base condition</b> (when to stop) and a <b>recursive call</b> on a smaller problem.
 Without a base condition, it calls itself forever and the program crashes with a stack overflow.</p>
+<p>Bari first reminds how <b>any</b> function call works: <code>main</code> runs line 1, line 2, then line 3 calls
+<code>fun</code>; control jumps into <code>fun</code>, runs all its lines, and when <code>fun</code> ends control comes back
+to <b>the same line 3</b>. If something is still pending on that line, e.g. <code>x = fun() * 2;</code>, the
+<code>* 2</code> is done only now, after <code>fun</code> has returned (say 10, so 10 × 2). Then lines 4, 5 run.
+<mark>Keep this in mind: whatever is written after a call waits until the call returns.</mark> That is the whole secret of
+recursion.</p>
 
 <pre class="code" data-file="general (pseudocode)" data-lang="c">
 type fun(param)
@@ -78,7 +84,10 @@ int main(void) {
 </pre>
 <pre class="output" data-open>3 2 1</pre>
 
-<p>To trace, draw a <b>tracing tree</b>: one node per call, and under it what that call does, left to right.</p>
+<p>To trace, draw a <b>tracing tree</b> (also called a recursion tree): one node per call, and under it what that call does,
+left to right. For <code>fun1(3)</code>: 3 &gt; 0, so step 1 prints 3, step 2 calls <code>fun1(2)</code>. The call for 3 has
+<i>not</i> finished yet; it is waiting inside its second line while the fresh call for 2 runs, and so on down to
+<code>fun1(0)</code>, which does nothing (0 &gt; 0 is false). Then each call ends and control goes back to the previous one.</p>
 <figure class="diagram">
   <svg viewBox="0 0 640 260" role="img" aria-label="Tracing tree of fun1(3)">
     <g font-size="14">
@@ -132,9 +141,21 @@ void fun(int n) {
     }
 }
 </pre>
-<p>Example from the video: a lamp chain. A boy goes to each room switching the light <b>on</b> (calling) and while coming back
-he switches each light <b>off</b> (returning). <mark>Recursion is the only construct that gives you a free "come back"
-phase.</mark> Many algorithms (reverse printing, tree traversals, merge sort's merge step) use that returning phase.</p>
+<p>Bari's analogy: three <b>rooms one inside another</b>, each with a bulb. Do the steps recursively:</p>
+<ul>
+  <li><b>"Switch on bulb, then go to next room"</b>: you switch on bulb 1, enter room 2, switch on bulb 2, enter room 3,
+  switch on bulb 3. There is no next room, so you walk back out 3 → 2 → 1 doing nothing. Bulbs went on <b>while going in</b>
+  (calling phase), like <code>fun1</code> (print, then call).</li>
+  <li><b>"Go to next room, then switch on bulb"</b>: you walk straight to room 3 without switching anything; there is no next
+  room, so you switch on bulb 3, come back to room 2 and switch on bulb 2, then bulb 1. Bulbs went on <b>while coming
+  back</b> (returning phase), like <code>fun2</code> (call, then print).</li>
+</ul>
+<p>Going in is <b>ascending</b>, coming back is <b>descending</b>. He also compares recursion to a <b>rubber band</b>: you stretch
+it (call, call, call), release it and it comes back (return, return, return). (Don't mix up the room numbers 1, 2, 3 with
+the printed values 3, 2, 1; only the <i>order of the steps</i> matters.)</p>
+<p><mark>A loop also repeats, but a loop has only the ascending phase; recursion has ascending <i>and</i> descending.</mark>
+That free "come back" phase is the power of recursion. Many algorithms (reverse printing, tree traversals, merge sort's merge
+step) use it.</p>
 
 <h2 id="stack">3. How recursion uses the stack</h2>
 <p>Each call creates an <b>activation record</b> (stack frame) holding its parameters and local variables. The frame stays
@@ -160,6 +181,13 @@ until that call finishes. For <code>fun1(3)</code> the stack grows to 4 frames, 
   </svg>
   <figcaption>The stack is the reason recursion costs memory: <code>fun1(n)</code> needs n+1 frames at the deepest point.</figcaption>
 </figure>
+
+<p>Bari's numbers: leaving <code>main</code> aside, <code>fun1(3)</code> creates <b>4</b> activation records, so the stack
+size is 4 and the memory is 4 × (size of <code>int n</code>). For n = 5 it is 6 calls; for n it is <b>n + 1</b> records. In
+<code>n + 1</code> the degree is 1, so we write the space as <span class="cx">O(n)</span>. For <code>fun2</code> the stack
+looks exactly the same; the difference is that each frame's <code>n</code> is <b>used on the way back</b>: when
+<code>fun2(0)</code>'s frame is deleted, the top frame has n = 1, so 1 is printed, then that frame goes and the top has
+n = 2, and so on. <mark>The stack is what remembers the values for the returning phase.</mark></p>
 
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Thinking recursion is "free". A loop that prints n numbers uses <span class="cx good">O(1)</span> space; the recursive
@@ -191,8 +219,12 @@ until that call finishes. For <code>fun1(3)</code> the stack grows to 4 frames, 
 </div>
 
 <h2 id="recurrence">4. Recurrence relation: time complexity of recursion</h2>
-<p>Bari's quick way: count the <code>printf</code>s. <code>fun1(3)</code> prints 3 times and calls 4 times, so time is
-<span class="cx">O(n)</span>. The formal way: let <code>T(n)</code> be the time of <code>fun1(n)</code>.</p>
+<p>Basic rule: <b>every statement takes one unit of time</b>; if it repeats, count how often. His analogy: putting books on
+a shelf takes half a second for one person and one second for another, so we don't use seconds, we say "1 unit" per book
+(like saying "one dollar" without its market value). 10 books = 10 units, n books = n units.</p>
+<p>Bari's quick way: count the <code>printf</code>s in the tracing tree. <code>fun1(3)</code> prints 3 times and calls 4
+times; for n it prints n times, so time is <span class="cx">O(n)</span>. The formal way: let <code>T(n)</code> be the time
+of <code>fun1(n)</code>.</p>
 <pre class="code" data-file="recurrence (pseudocode)" data-lang="c">
 void fun1(int n) {          // T(n)
     if (n &gt; 0) {            // 1
@@ -202,8 +234,12 @@ void fun1(int n) {          // T(n)
 }
 // T(n) = T(n-1) + 2  → write the constant as 1
 </pre>
+<p>Careful (Bari first writes "1" for the call and then corrects himself): the recursive call is <b>not</b> one unit; it
+is the whole function again on n − 1, so it costs <code>T(n−1)</code>. When <code>n = 0</code> only the condition is checked:
+1 unit. Any constant (here 2) is written as 1.</p>
 <p>So <code>T(n) = 1</code> when <code>n = 0</code> and <code>T(n) = T(n−1) + 1</code> when <code>n &gt; 0</code>. Solve by
-<b>substitution</b> (back-substitute until you hit the base case):</p>
+<b>successive substitution</b> (also called induction): you don't know <code>T(n)</code>, but you know <code>T(0) = 1</code>,
+so keep breaking the big one into smaller ones until you reach it:</p>
 <pre class="code" data-lang="shell">
 T(n) = T(n-1) + 1
      = [T(n-2) + 1] + 1 = T(n-2) + 2
@@ -213,6 +249,8 @@ T(n) = T(n-1) + 1
 Let n - k = 0  → k = n
 T(n) = T(0) + n = 1 + n   →  O(n)
 </pre>
+<p><code>n + 1</code> is exactly the number of calls the tracing tree showed: n prints and n + 1 calls. He writes the answer
+with O for now; O, Ω and Θ are explained later in the course.</p>
 <table>
   <tr><th>Recurrence</th><th>Typical code</th><th>Answer</th></tr>
   <tr><td><code>T(n) = T(n−1) + 1</code></td><td>one call, constant work</td><td><span class="cx good">O(n)</span></td></tr>
@@ -248,11 +286,27 @@ int main(void) {
 }
 </pre>
 <pre class="output" data-open>call 3  call 2  call 1  return 1  return 2  return 3</pre>
+<p>In the video he puts a breakpoint on the first line of <code>main</code> and steps (F7 in Xcode). Things to watch, the
+same in VS Code's <b>CALL STACK</b> panel:</p>
+<ul>
+  <li>Before <code>int x = 3;</code> runs, <code>x</code> shows garbage.</li>
+  <li>Each step into <code>fun</code> adds one frame on top; for <code>fun(3)</code> you see <b>4 frames above main</b>
+  (n = 3, 2, 1, 0). Xcode numbers them 0 (current, top) upward; <mark>those numbers are the order, not the value of n</mark>.</li>
+  <li>For the tail version the frames then disappear one by one with nothing left to do; for the head version
+  (<code>fun(n-1)</code> moved above <code>printf</code>) nothing is printed while frames pile up, and each
+  <code>printf</code> runs as its frame becomes the top again.</li>
+</ul>
 
 <!-- ============================================================ -->
 <h2 id="static">6. Static and global variables in recursion</h2>
 <p>A normal local variable gets a <b>new copy in every frame</b>. A <code>static</code> variable is created <b>once</b> in the
 code/data section, not in the stack, so <mark>all calls share one copy</mark>. A global variable behaves the same way.</p>
+<p>Bari starts without static: <code>fun(n) = fun(n−1) + n</code> traced for 5. Each <code>+ n</code> is left blank on the
+way down (it is done at returning time), and on the way back the blanks fill: <code>0+1 = 1</code>, <code>1+2 = 3</code>,
+<code>3+3 = 6</code>, <code>6+4 = 10</code>, <code>10+5 = 15</code>. Every frame had its own <code>n</code> (5, 4, 3, 2, 1, 0).
+Then he replaces <code>n</code> by a static <code>x</code> that is incremented before the call and added after it. The static
+lives in the section for global and static variables (a part of the code section in his diagram) and is created
+<b>once, at program load time</b>, not on every call.</p>
 <pre class="code" data-file="static.c">
 #include &lt;stdio.h&gt;
 
@@ -279,6 +333,11 @@ int main(void) {
 <p>Why 25? <code>x</code> is incremented on the way down to 5. The additions <code>+ x</code> happen on the way <b>back</b>,
 when x is already 5: <code>0 + 5 + 5 + 5 + 5 + 5 = 25</code>. If <code>x</code> were a parameter or normal local
 (<code>fun(n-1) + n</code>), the answer would be <code>0+1+2+3+4+5 = 15</code>.</p>
+<div class="box tip"><span class="box-title">💡 Bari's tracing tip</span>
+  <p>When a recursive function has a static (or global) variable, <b>don't write it in each node of the tracing tree</b>.
+  Keep one box for it beside the tree, update that single copy, and read its <i>current</i> value whenever a node needs it.
+  He says static variables are sometimes really needed in recursion; the Taylor series below is such a case.</p>
+</div>
 <figure class="diagram">
   <svg viewBox="0 0 640 150" role="img" aria-label="Static x is outside the stack frames">
     <g font-size="14">
@@ -320,6 +379,11 @@ int main(void) {
 </pre>
 <pre class="output" data-open>25
 25</pre>
+<p>In the video he first runs the plain sum (15), adds the static (25), watches it in the debugger (x is already 5 when
+n = 0, and stays 5 for every addition on the way back), then makes <code>x</code> global (still 25). Finally he calls
+<code>fun(5)</code> <b>twice without resetting</b> and gets <b>25 then 50</b>: the second call starts with x = 5, increments it
+to 10, and adds 10 five times. That is the <code>static.c</code> output above; this file adds <code>x = 0;</code> to show the
+fix.</p>
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Using a static/global "counter" in a recursive LeetCode solution and forgetting that the judge calls your function
   many times in one run. The second test case then starts with the old value. Pass the value as a parameter, or reset it.</p>
@@ -332,7 +396,11 @@ int main(void) {
 <h3 id="tail">8.1 Tail recursion</h3>
 <p>The recursive call is the <b>last statement</b>: nothing is done after it returns (no <code>+ n</code>, no print).
 <code>fun1</code> above is tail recursive. <code>return fun(n-1) + n;</code> is <i>not</i> tail recursive because the
-addition happens after the call.</p>
+addition happens after the call. <mark>Tail recursion means everything is done at calling time and nothing at returning
+time.</mark></p>
+<p>Bari first states that <b>every recursion can be written as a loop and every loop as a recursion</b>. For tail recursion
+the conversion is mechanical: <code>if</code> becomes <code>while</code>, and the call <code>fun(n-1)</code> becomes
+<code>n--</code>; the two functions even look alike.</p>
 <pre class="code" data-file="tail.c">
 #include &lt;stdio.h&gt;
 
@@ -359,11 +427,15 @@ int main(void) {
 <pre class="output" data-open>3 2 1 | 3 2 1</pre>
 <p>Both are <span class="cx good">O(n)</span> time, but the loop uses <span class="cx good">O(1)</span> space and recursion
 <span class="cx bad">O(n)</span>. <mark>Tail recursion converts easily into a loop, and the loop is better for space.</mark>
-Compilers do this for you with optimisation (<code>gcc -O2</code> performs tail-call elimination).</p>
+Compilers do this for you with optimisation (<code>gcc -O2</code> performs tail-call elimination). He adds that this "loop
+is better" conclusion is true for tail recursion, not for every kind of recursion.</p>
 
 <h3 id="head">8.2 Head recursion</h3>
 <p>The recursive call is the <b>first statement</b>; all work is done in the returning phase. <code>fun2</code> (prints
-1 2 3) is head recursive. It cannot be converted to a loop "as is"; you have to rethink it (count upward):</p>
+1 2 3) is head recursive. There must be <b>nothing before</b> the call; if a function does work both before and after its
+call, it is "just a recursion", with no special name.</p>
+<p>It cannot be converted to a loop "as is": copying the tail trick (<code>while (n &gt; 0) { printf; n--; }</code>) prints
+<b>3 2 1</b>, not 1 2 3. You have to rethink it and count upward with a new variable <code>i</code>:</p>
 <pre class="code" data-file="head.c">
 #include &lt;stdio.h&gt;
 
@@ -391,7 +463,8 @@ int main(void) {
 <pre class="output" data-open>1 2 3 | 1 2 3</pre>
 
 <h3 id="tree">8.3 Tree recursion</h3>
-<p>If a function calls itself <b>more than once</b>, it is tree recursion (one call = linear recursion).</p>
+<p>If a function calls itself <b>only once</b> it is <b>linear recursion</b> (head and tail are kinds of linear recursion). If
+it calls itself <b>more than once</b> (two or more times), it is <b>tree recursion</b>.</p>
 <pre class="code" data-file="tree.c">
 #include &lt;stdio.h&gt;
 
@@ -437,9 +510,24 @@ int main(void) {
 </figure>
 <p>Recurrence: <code>T(n) = 2T(n−1) + 1</code> → <code>1 + 2 + 4 + … + 2ⁿ = 2ⁿ⁺¹ − 1</code> →
 <span class="cx bad">O(2ⁿ)</span> time, <span class="cx">O(n)</span> space.</p>
+<p>How Bari traces it alongside the stack: f(3) prints 3, calls f(2), which prints 2, calls f(1), which prints 1 and calls
+f(0); now there are <b>4 records</b>. f(0) ends and its record is deleted; f(1) makes its <i>second</i> call f(0), which is
+created <b>in the same place</b> on the stack. Number the calls in the order they are made and you get 1 … 15 (the left
+f(2) subtree is calls 2–8, the right one is 9–15). Total 15 records are created and deleted, but at most 4 exist at once,
+because space is reused. So:</p>
+<ul>
+  <li>Time depends on the <b>number of calls</b>: 1 + 2 + 4 + 8 = 2⁰ + 2¹ + 2² + 2³ = 2³⁺¹ − 1 = 15, in general
+  2ⁿ⁺¹ − 1 → O(2ⁿ). <mark>Not every tree recursion is O(2ⁿ); it depends on the function.</mark></li>
+  <li>Space depends on the <b>height</b> of the tree (n + 1 levels), not on the number of calls → O(n).</li>
+</ul>
+<p>In the "Let's code" video the program prints <code>3 2 1 1 2 1 1</code>; in the debugger you see 4 frames above
+<code>main</code> at the deepest point, and only one frame (n = 3) between its first and second call.</p>
 
 <h3 id="indirect">8.4 Indirect recursion</h3>
-<p>Two or more functions call each other in a circle: A calls B, B calls A.</p>
+<p>Two or more functions call each other in a circle: A calls B, B calls C, C calls A again; the cycle makes it recursion
+even though no function calls itself. The simplest form: A calls B, B calls A, each with a reduced value, and they stop when
+one condition fails. In the code video the compiler complains that <code>funB</code> is used before it is defined, so he
+adds its <b>prototype</b> on top: a function must be declared or defined before it is called.</p>
 <pre class="code" data-file="indirect.c">
 #include &lt;stdio.h&gt;
 
@@ -466,7 +554,8 @@ int main(void) {
 }
 </pre>
 <pre class="output" data-open>20 19 9 8 4 3 1</pre>
-<p>Trace: A(20) prints 20 → B(19) prints 19 → A(9) → B(8) → A(4) → B(3) → A(1) prints 1 → B(0) stops (0 &gt; 1 is false).</p>
+<p>Trace: A(20) prints 20 → B(19) prints 19 → A(9) → B(8) → A(4) → B(3) → A(1) prints 1 → B(0) stops (0 &gt; 1 is false). <code>n/2</code> is integer division (19/2 = 9, 3/2 = 1). Then all calls
+return B → A → B → … back to the first A(20).</p>
 
 <h3 id="nested">8.5 Nested recursion</h3>
 <p>The recursive call's <b>parameter is itself a recursive call</b>: <code>fun(fun(n + 11))</code>. The inner call must finish
@@ -492,6 +581,11 @@ fun(96) = fun(fun(107)) = fun(97)
  ...
 fun(100) = fun(fun(111)) = fun(101) = 91
 </pre>
+<p>Rule from the video: <mark>always finish the inner call first</mark>, then use its result as the argument of the outer
+call (fun(106) = 96, so fun(fun(106)) becomes fun(96)). He warns that nested recursion "expands like anything" if you draw the
+full tree. In the code video he tries other inputs: <code>fun(99)</code>, <code>fun(100)</code> and <code>fun(30)</code> all
+give <b>91</b> (30 keeps growing until it reaches 101), while <code>fun(200)</code> gives <b>190</b> (n &gt; 100 returns
+n − 10 directly).</p>
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p>For every <code>n ≤ 100</code> this function returns 91. Interviewers like it as a "predict the output" question. A
   classic nested-recursion example is the Ackermann function, which grows faster than any loop-based function.</p>
@@ -526,6 +620,19 @@ int main(void) {
 </pre>
 <pre class="output" data-open>15 15 15</pre>
 <p>Tracing <code>sumRec(5)</code>: on the way down nothing is added; on the way back <code>0 → 1 → 3 → 6 → 10 → 15</code>.</p>
+<ul>
+  <li><b>Recursive definition</b> = two parts: a formula for large n (<code>sum(n−1) + n</code>, n &gt; 0) and a direct answer
+  for the small value (<code>0</code> for n = 0, since natural numbers start at 1). <mark>Once you have a recursive
+  definition you can copy it straight into a C function.</mark></li>
+  <li>Recursive: 6 calls for n = 5, so n + 1 calls → <span class="cx">O(n)</span> time and <span class="cx bad">O(n)</span>
+  space (n + 1 activation records).</li>
+  <li>Loop: the addition <code>s += i</code> runs n times → <span class="cx">O(n)</span> time, only three variables
+  (<code>n</code>, <code>s</code>, <code>i</code>). In the debugger: i = 1, 2, 3, 4, 5 and s = 1, 3, 6, 10, 15, then i = 6 ends
+  the loop.</li>
+  <li>Formula <code>n(n+1)/2</code>: about three operations, constant time, the fastest; this is what you use in practice.</li>
+</ul>
+<p>Bari's point: recursion is <b>easy to write</b> from a mathematical definition (maths solves problems recursively), while a
+loop needs you to devise the logic, but the loop runs with less memory, so programs usually use loops.</p>
 
 <h2 id="factorial">10. Factorial</h2>
 <p><code>n! = 1 × 2 × … × n</code>, <code>fact(n) = fact(n−1) × n</code>, <code>fact(0) = 1</code>.</p>
@@ -549,6 +656,12 @@ int main(void) {
 }
 </pre>
 <pre class="output" data-open>120 120</pre>
+<p><code>5! = 1×2×3×4×5 = 120</code>, and both <code>0! = 1</code> and <code>1! = 1</code>. The code is the sum function with
+<code>*</code> instead of <code>+</code> and base value <b>1</b> instead of 0 (a product must start from 1). Same analysis:
+<code>fact(5)</code> makes 6 calls, so <span class="cx">O(n)</span> time and <span class="cx">O(n)</span> stack. In the code
+video he checks 5 → 120, 4 → 24, 0 → 1, then watches the iterative version: i = 1…5 gives f = 1, 2, 6, 24, 120. With
+<code>fact(-1)</code> the calls go −1, −2, −3, … and in his run the program died after <b>262054 calls</b> with a
+<b>stack overflow</b>; his fix is a check that stops for negative numbers.</p>
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
   <p>Calling <code>fact(-1)</code>: the base case <code>n == 0</code> is never reached, so it recurses until the stack
   overflows. Use <code>if (n &lt;= 0) return 1;</code> if bad input is possible. Also, <code>int</code> overflows at
@@ -581,6 +694,13 @@ int main(void) {
 <pre class="output" data-open>512 512</pre>
 <p>Trace of <code>pow2(2, 9)</code>: <code>2 × pow2(4, 4)</code> → <code>pow2(16, 2)</code> → <code>pow2(256, 1)</code> →
 <code>256 × pow2(65536, 0)</code> = 256. Answer <code>2 × 256 = 512</code>: 5 calls instead of 10.</p>
+<ul>
+  <li>Slow version on <code>pow(2, 9)</code>: calls for n = 9, 8, …, 0, so <b>10 calls</b> (n + 1) and <b>9
+  multiplications</b>; O(n) time and O(n) stack.</li>
+  <li>The idea: 2⁸ = (2²)⁴, one multiplication halves the power. For odd powers take one m out first:
+  2⁹ = 2 × (2²)⁴. In the video he counts about <b>6 multiplications</b> instead of 9 for 2⁹.</li>
+  <li>His test runs: 2⁹ = 512, 3⁴ = 81, 2⁸ = 256, 9³ = 729. Writing the iterative version is left as an exercise.</li>
+</ul>
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p>This is <b>binary exponentiation</b> (LeetCode 50). In real code: <code>pow()</code> from <code>&lt;math.h&gt;</code>
   works on <code>double</code>; for integers mod 10⁹+7 write the iterative version with <code>long long</code>. Note that
@@ -593,6 +713,14 @@ int main(void) {
 <p><code>eˣ = 1 + x/1 + x²/2! + x³/3! + … + xⁿ/n!</code>. Each term needs a power (numerator) and a factorial
 (denominator). Bari keeps two <b>static</b> variables <code>p</code> (power) and <code>f</code> (factorial) and updates them
 in the <b>returning</b> phase, so each term costs only two multiplications.</p>
+<p>Why static? The series combines three things we already wrote recursively: a <b>sum</b> (<code>sum(n−1) + n</code>), a
+<b>factorial</b> (<code>fact(n−1) × n</code>) and a <b>power</b> (<code>pow(x, n−1) × x</code>), all done at returning time.
+But <mark>a function can return only one value</mark>: it can return the sum, not also the current power and factorial. When
+a recursion needs several values, keep the extra ones in static variables.</p>
+<p>His trace for <code>e(x, 4)</code>: calls go 4 → 3 → 2 → 1 → 0; <code>e(x, 0)</code> returns <b>1</b>. Returning to n = 1:
+p = 1·x = x, f = 1·1 = 1, result <code>1 + x/1</code>. n = 2: p = x², f = 2, result <code>1 + x + x²/2</code>. n = 3: p = x³,
+f = 3! = 6. n = 4: p = x⁴, f = 4!. By the time it is back at the first call, p = x⁴ and f = 4!. The local <code>r</code> holds
+the result of the inner call.</p>
 <pre class="code" data-file="taylor.c">
 #include &lt;stdio.h&gt;
 
@@ -614,6 +742,10 @@ int main(void) {
 <pre class="output" data-open>2.718282</pre>
 <p>Multiplications: about <code>2n</code> here, but the naive method (power and factorial from scratch for every term) needs
 <code>2(1 + 2 + … + n) = n(n+1)</code> → <span class="cx bad">O(n²)</span>. With static p, f it is <span class="cx good">O(n)</span>.</p>
+<p>On the board he uses <code>int</code>, but the answer is a decimal, so the code uses <code>double</code>. <code>x</code> is
+the power of e and <code>n</code> the number of terms: <mark>more terms = more precision</mark>. His runs with 10 terms:
+e¹ = 2.718282 (calculator 2.718281…), e³ = 20.079665 (true 20.0855), e⁴ = 54.44 (true 54.598); with 15 terms e⁴ becomes
+54.597. If the result is a bit low, increase n.</p>
 
 <h2 id="horner">13. Taylor series using Horner's rule</h2>
 <p>Take common factors out again and again:</p>
@@ -621,8 +753,21 @@ int main(void) {
 1 + x/1 + x²/(1·2) + x³/(1·2·3) + x⁴/(1·2·3·4)
 = 1 + x/1 [ 1 + x/2 [ 1 + x/3 [ 1 + x/4 ] ] ]
 </pre>
+<p>Why: term by term, x²/2! needs 2 multiplications (x·x and 1·2), x³/3! needs 4, x⁴/4! needs 6, … so n terms need
+2(1 + 2 + … + n) = n(n+1), roughly n² (quadratic). After taking <code>x/1</code>, then <code>x/2</code>, then <code>x/3</code>
+common, the bracketed form for degree 4 needs only about <b>4</b> multiplications: linear, <span class="cx good">O(n)</span>.</p>
 <p>Work from the inside out: start with <code>s = 1</code>, then for <code>n</code> down to 1 do <code>s = 1 + x*s/n</code>.
 Only <span class="cx good">O(n)</span> multiplications/divisions in total.</p>
+<p>Note the order: the innermost bracket (x/4) is done <b>first</b>, so the work must happen at <b>calling</b> time, before
+the call for n − 1, and nothing is left for returning time. That is why it is easy as a loop (start at n, <code>n--</code>,
+no extra <code>i</code>: the <code>for</code> has an empty init part). The recursive version stores the running result in a
+<b>static</b> <code>s</code>, because the result has to be built while ascending; when n reaches 0 it just returns s.</p>
+<div class="box warn"><span class="box-title">⚠️ Integer division</span>
+  <p>Bari's warning from the code video: <code>x</code> and <code>n</code> are both <code>int</code>, so <code>x / n * s</code>
+  does an integer division first (1/2 = 0). Write <code>x * s / n</code> (s is double, so the product is double before
+  dividing) or cast: <code>(double)x / n * s</code>. His run: <code>e(1, 10)</code> = 2.718282, <code>e(2, 10)</code> = 7.38871
+  (true 7.389, more terms fix it).</p>
+</div>
 <pre class="code" data-file="horner.c">
 #include &lt;stdio.h&gt;
 
@@ -646,10 +791,12 @@ int main(void) {
 }
 </pre>
 <pre class="output" data-open>2.718282 2.718282</pre>
+<p>Exercise from the video: write the same for the <b>sin</b> and <b>cos</b> series.</p>
 
 <h2 id="taylor-iter">14. Taylor series iterative</h2>
 <p>The course's iterative version (term by term, not Horner): keep <code>num</code> and <code>den</code> and add
-<code>num/den</code> each loop.</p>
+<code>num/den</code> each loop: <code>num</code> is multiplied by x and <code>den</code> by i each time (i = 1, 2, 3 … builds
+the factorial), both declared <code>double</code>.</p>
 <pre class="code" data-file="taylor_iter.c">
 #include &lt;stdio.h&gt;
 
@@ -743,6 +890,27 @@ ifib(10) = 55</pre>
   </svg>
   <figcaption>Excessive recursion: the same sub-problem is solved again and again. Store results in <code>F[]</code>.</figcaption>
 </figure>
+<p>Points from the video:</p>
+<ul>
+  <li>The first two terms (0 and 1) must be given; every other term adds the previous two. Table: fib(5) = 5, fib(7) = 13.
+  In code both base cases become one line: <code>if (n &lt;= 1) return n;</code>.</li>
+  <li><b>Iterative</b>: to get term 7 you already have terms 0 and 1, so only 6 additions are needed: the loop starts at
+  <code>i = 2</code>. After each sum, <code>t0 = t1; t1 = s;</code>. He counts about 4n steps → <span class="cx good">O(n)</span>.</li>
+  <li><b>Recursive</b>: number the calls in order and fib(5) makes <b>15</b> calls, fib(4) 9, fib(3) 5. Treating fib(n−2) as if it
+  were fib(n−1) gives "two calls on n−1" → <span class="cx bad">O(2ⁿ)</span>, an upper bound.</li>
+  <li>The same calls repeat (f3 twice, f2 three times, f0 and f1 many times). A recursion that calls itself again and again
+  for the <b>same parameters</b> is called <b>excessive recursion</b>.</li>
+  <li><b>Memoization</b> trace for fib(5) with a global array <code>F[]</code> filled with −1 (= "unknown") in <code>main</code>:
+  before each call check F; if it is not −1, skip the call and use the stored value. Only fib(5), 4, 3, 2, 1, 0 are actually
+  called: <b>6 calls = n + 1</b> → <span class="cx good">O(n)</span>. (The program above prints 11 calls for n = 10, the same
+  n + 1.)</li>
+</ul>
+<p>From the "Let's code" video: the compiler warns "<code>s</code> may be used uninitialized" if <code>n &lt;= 1</code> skips
+the loop, so initialise <code>s</code> (the page uses <code>s = n</code>). His memo array is a global <code>int F[10]</code>
+filled with −1 in <code>main</code> (−1 because 0 <i>is</i> a Fibonacci value). In the debugger fib(5) makes exactly 6 calls
+(n = 5, 3, 1, 2, 0, 4). He also finds a bug in his first memo version: it returned <code>F[n-2] + F[n-1]</code> without
+storing it, so F[4] and F[5] stayed −1. The fix, used above, is <code>F[n] = F[n-2] + F[n-1];</code> before returning.
+Tests: fib(10) = 55, fib(5) = 5, fib(6) = 8.</p>
 <p><mark>Memoization = store the result of a call in a table the first time, look it up next time.</mark> It turns
 <span class="cx bad">O(2ⁿ)</span> into <span class="cx good">O(n)</span>. This is the top-down form of dynamic programming.</p>
 
@@ -750,6 +918,18 @@ ifib(10) = 55</pre>
 <h2 id="ncr">16. nCr using recursion (Pascal's triangle)</h2>
 <p><code>nCr = n! / (r! (n−r)!)</code> = number of ways to choose r things from n. Using the formula needs three factorials:
 <span class="cx">O(n)</span>. Bari's recursive way uses <b>Pascal's triangle</b>: each number is the sum of the two above it.</p>
+<ul>
+  <li>nCr is the <b>selection</b> (combination) formula: from A, B, C, D, E … choose 3; ABC and ACB are the <i>same</i>
+  selection (swapping positions is a <b>permutation</b>, a different formula).</li>
+  <li>For a given n, r can only be 0 … n.</li>
+  <li>Formula version: <code>t1 = fact(n)</code>, <code>t2 = fact(r)</code>, <code>t3 = fact(n-r)</code>, return
+  <code>t1 / (t2 * t3)</code> (brackets needed, both are in the denominator). Three O(n) factorials = 3n →
+  <span class="cx">O(n)</span>. All values are integers, so integer division is exact here.</li>
+  <li>Pascal rows: row n holds nC0 … nCn; the edges are 1. Any value is the sum of the two above:
+  <code>4C2 = 3C1 + 3C2</code>, <code>3C1 = 2C0 + 2C1</code>. The recursion starts at the bottom value and calls upward, and stops
+  at the edges (<code>r == 0</code> or <code>n == r</code> → 1).</li>
+  <li>His tests: 5C1 = 5, 5C2 = 10, 5C3 = 10, 4C2 = 6.</li>
+</ul>
 <figure class="diagram">
   <svg viewBox="0 0 640 175" role="img" aria-label="Pascal's triangle rows 0 to 4">
     <g font-size="15">
@@ -798,7 +978,17 @@ int main(void) {
 <!-- ============================================================ -->
 <h2 id="hanoi">17. Tower of Hanoi</h2>
 <p>Three towers A, B, C. Move n disks from A to C using B, moving one disk at a time and never putting a bigger disk on a
-smaller one. Bari's thinking: <b>solve for 1, then 2, then assume n−1 is solved</b>:</p>
+smaller one. B is the <b>auxiliary</b> ("using") tower; A is "from", C is "to". Bari tells the legend: priests at a temple
+(said to be in India or China) have been moving golden discs for centuries, and when they finish the world ends. It was thought
+unsolvable, but recursion solves it.</p>
+<p>Bari's thinking: <b>solve for 1, then 2, then assume n−1 is solved</b>:</p>
+<ul>
+  <li><b>1 disk</b>: move it A → C (B is named but not needed).</li>
+  <li><b>2 disks</b>: move the top disk A → B (for this small step C is the helper), move the big disk A → C, move the small
+  disk B → C (A is the helper). Each of these is "TOH with 1 disk" with different towers.</li>
+  <li><b>3 disks</b>: "move 2 disks A → B" is not one step; it is the 3-step 2-disk method with other tower roles. Then the
+  largest A → C, then 2 disks B → C using A. Replace 3 by n and 2 by n − 1: the general rule below.</li>
+</ul>
 <ol>
   <li>Move n−1 disks from A to B using C. <code>TOH(n−1, A, C, B)</code></li>
   <li>Move the biggest disk from A to C. <code>printf("(A,C)")</code></li>
@@ -839,7 +1029,20 @@ int main(void) {
 </pre>
 <pre class="output" data-open>(1,3) (1,2) (3,2) (1,3) (2,1) (2,3) (1,3)</pre>
 <p>Recurrence: <code>T(n) = 2T(n−1) + 1</code> → <code>2ⁿ − 1</code> moves → <span class="cx bad">O(2ⁿ)</span>.
-3 disks = 7 moves, 4 disks = 15, 64 disks (the legend) = 1.8 × 10¹⁹ moves.</p>
+3 disks = 7 moves, 4 disks = 15, 64 disks (the usual telling of the legend) = 1.8 × 10¹⁹ moves.</p>
+<ul>
+  <li>Bari passes tower <b>numbers</b> 1, 2, 3 (ints) in variables A, B, C; inside a call, always read the variables'
+  <i>current values</i> (in <code>TOH(2, 1, 3, 2)</code>, the variable C holds 2).</li>
+  <li>Trace of <code>TOH(3,1,2,3)</code>: <b>15 calls</b> = 1 + 2 + 4 + 8 (the 8 leaf calls have n = 0 and do nothing;
+  he crosses them out). 2 disks = 7 calls. For n: 2ⁿ⁺¹ − 1 calls → exponential.</li>
+  <li>The moves are printed in the order of an <b>in-order traversal</b> of the tracing tree (left call, print, right call):
+  1→3, 1→2, 3→2, 1→3, 2→1, 2→3, 1→3. He then plays them on real disks and all three end on tower 3.</li>
+  <li>Moving disks at random wastes or repeats steps; <mark>the recursion gives the exact minimum number of moves</mark>.
+  His advice: practise it once by hand; it trains you to think recursively.</li>
+  <li>In the code video he prints each move as an ordered pair <code>(from,to)</code>. The program does not move anything; it
+  <b>lists the steps</b> you follow. Runs: 1 disk → <code>(1,3)</code>; 2 disks → <code>(1,2) (1,3) (2,3)</code>; 3 disks → the
+  7 moves above; 4 disks → 15 moves.</li>
+</ul>
 
 <h3>Try it: Tower of Hanoi animation</h3>
 <div class="viz" id="viz-hanoi">
@@ -891,6 +1094,29 @@ moves = 3</pre>
   <li><b>Loop with recursive calls inside?</b> Build a table bottom-up: fun(1), fun(2), … then fun(n).</li>
   <li><b>printf after the call?</b> It prints in reverse order of calls.</li>
 </ul>
+<p>His walkthroughs of the five course questions (the questions are in 📝 Quiz below):</p>
+<table>
+  <tr><th>Q</th><th>How he traces it</th><th>Answer</th><th>The trap</th></tr>
+  <tr><td>1. <code>f(1)</code>, static i</td><td>Keep i in one box beside the tree. n = 1+1 = 2 (i → 2), 2+2 = 4 (i → 3),
+  4+3 = 7 (i → 4), 7 ≥ 5 returns 7, and every <code>return f(n)</code> just passes 7 back up.</td><td><b>7</b></td>
+  <td>Giving each call its own i.</td></tr>
+  <tr><td>2. <code>foo(2048, 0)</code></td><td>Each call: k = n % 10, j = n / 10, sum += k, call <code>foo(j, sum)</code>,
+  print k later. Calls: (2048,0) k=8 → (204,8) k=4 → (20,12) k=0 → (2,12) k=2 → (0,14) stops. Prints on the way back
+  2 0 4 8, then main prints <b>its own</b> sum.</td><td><b>2 0 4 8 0</b></td><td>Printing 14: the 14 belongs to foo's copy;
+  sum is passed by value.</td></tr>
+  <tr><td>3. <code>f(p, p)</code>, p = 5</td><td>c is by value, so write its number (5, 4, 3, 2, 1). x is a reference to
+  main's p, so write "x", not a number. c → 4, p → 6; c → 3, p → 7; c → 2, p → 8; c → 1, p → 9; c → 0 returns 1. The four
+  pending <code>* x</code> all read p = 9 on the way back.</td><td><b>9⁴ = 6561</b></td><td>Multiplying 6 × 7 × 8 × 9, or
+  incrementing up to 10.</td></tr>
+  <tr><td>4. <code>fun(5)</code>, loop of calls</td><td>Expanding the tree is hopeless ("so many calls"). Build a table
+  from the smallest n: fun(1) = 1, fun(2) = 1 + 1·1 = 2, fun(3) = 1 + 1·2 + 2·1 = 5, fun(4) = 1 + 5 + 4 + 5 = 15,
+  fun(5) = 1 + 15 + 10 + 10 + 15.</td><td><b>51</b></td><td>Trying to draw the whole tree.</td></tr>
+  <tr><td>5. <code>count(3)</code>, static d</td><td>d in one box, starts 1. Calling phase prints (3, 1) d → 2, (2, 2)
+  d → 3, (1, 3) d → 4; count(1) does not recurse and prints 4; then count(2) and count(3) print the pending d = 4.</td>
+  <td><b>3 1 2 2 1 3 4 4 4</b></td><td>Using a per-call d for the last prints.</td></tr>
+</table>
+<p>His closing advice: type these programs in and run them to confirm the answers (the <code>fun</code> table is checked
+below).</p>
 <pre class="code" data-file="quiz4.c">
 #include &lt;stdio.h&gt;
 
