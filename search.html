@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=20261208e">
+<style>
+  .sr-box { display: flex; gap: .5rem; margin: 1rem 0; }
+  .sr-box input { flex: 1; font: 17px var(--font); padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); }
+  .sr-count { color: var(--muted); font-size: .9rem; }
+  .sr-list { list-style: none; padding: 0; }
+  .sr-list li { border-bottom: 1px solid var(--line); padding: .7rem 0; }
+  .sr-list a { font-weight: 700; text-decoration: none; }
+  .sr-list a:hover { text-decoration: underline; }
+  .sr-where { font-size: .8rem; color: var(--muted); }
+  .sr-snip { margin: .2rem 0 0; font-size: .95rem; }
+  .sr-kind { font: 11px var(--mono); border: 1px solid var(--line); border-radius: 99px; padding: 0 .4rem; margin-left: .4rem; color: var(--muted); }
+</style>
+</head>
+<body data-root=".">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+<p class="day-meta">Search all notes</p>
+<h1>Search</h1>
+<form class="sr-box" id="sr-form" role="search">
+  <input id="sr-q" type="search" placeholder="e.g. row major, sliding pointers, heapify, Kruskal" aria-label="Search the notes" autofocus>
+  <button class="btn" type="submit">Search</button>
+</form>
+<p class="sr-count" id="sr-count">Loading the notes…</p>
+<ol class="sr-list" id="sr-list"></ol>
+</main>
+</div>
+<script src="assets/app.js?v=20261208e"></script>
+<script>
+(function () {
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const qIn = document.getElementById('sr-q'), list = document.getElementById('sr-list'), count = document.getElementById('sr-count');
+  const blocks = [];   // {sec, title, file, anchor, heading, kind, text}
+
+  function index(sec, doc) {
+    let anchor = '', heading = sec.title;
+    const nodes = doc.querySelectorAll('main.content h2, main.content h3, main.content p, main.content li, main.content td, main.content pre.code, main.content .quiz .q, main.content figcaption');
+    nodes.forEach((n) => {
+      if (n.closest('.summary') && n.tagName !== 'TD') { /* summary headings handled below */ }
+      if (n.tagName === 'H2' && n.id) { anchor = n.id; heading = n.textContent.trim(); }
+      if (n.tagName === 'H3' && n.closest('.task')) return;
+      if (n.closest('li') && n.tagName !== 'LI') return;        // avoid indexing a <p> inside a list item twice
+      const text = n.textContent.replace(/\s+/g, ' ').trim();
+      if (text.length < 3) return;
+      const kind = n.matches('pre.code') ? 'code' : n.matches('.quiz .q') ? 'quiz' : n.closest('.summary') ? 'cheat sheet' : n.closest('.task') ? 'practice' : '';
+      blocks.push({ sec: sec.sec, title: sec.title, file: sec.file, anchor, heading, kind, text, low: text.toLowerCase() });
+    });
+  }
+
+  function snippet(text, words) {
+    const low = text.toLowerCase();
+    let at = Math.max(0, low.indexOf(words[0]));
+    const start = Math.max(0, at - 70), end = Math.min(text.length, at + 160);
+    let s = (start ? '… ' : '') + text.slice(start, end) + (end < text.length ? ' …' : '');
+    s = esc(s);
+    words.forEach((w) => { if (w.length > 1) s = s.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark>${m}</mark>`); });
+    return s;
+  }
+
+  function run() {
+    const q = qIn.value.trim().toLowerCase();
+    history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname);
+    if (!q) { list.innerHTML = ''; count.textContent = `${blocks.length} pieces of notes indexed. Type a word or phrase.`; return; }
+    const words = q.split(/\s+/).filter(Boolean);
+    const hits = [];
+    for (const b of blocks) {
+      if (!words.every((w) => b.low.includes(w))) continue;
+      let score = b.low.includes(q) ? 3 : 1;
+      if (b.heading.toLowerCase().includes(q)) score += 2;
+      if (b.kind === 'code') score -= 1;
+      hits.push([score, b]);
+    }
+    hits.sort((a, b) => b[0] - a[0] || a[1].sec - b[1].sec);
+    const seen = {}, out = [];
+    for (const [, b] of hits) {            // at most 3 hits per (section, heading)
+      const key = b.sec + '|' + b.anchor;
+      const n = (seen[key] = (seen[key] || 0) + 1);
+      if (n <= 3) out.push(b);
+      if (out.length >= 80) break;
+    }
+    count.textContent = hits.length ? `${hits.length} matches${hits.length > out.length ? `, showing ${out.length}` : ''}` : 'No matches. Try fewer or shorter words.';
+    list.innerHTML = out.map((b) => `<li><a href="${b.file}${b.anchor ? '#' + b.anchor : ''}">${esc(b.heading)}</a>${b.kind ? `<span class="sr-kind">${b.kind}</span>` : ''}
+      <div class="sr-where">Section ${b.sec}: ${esc(b.title)}</div><p class="sr-snip">${snippet(b.text, words)}</p></li>`).join('');
+  }
+
+  fetch('sections.json', { cache: 'no-cache' }).then((r) => r.json()).then(async (secs) => {
+    const parser = new DOMParser();
+    await Promise.all(secs.map(async (s) => {
+      try { index(s, parser.parseFromString(await (await fetch(s.file)).text(), 'text/html')); } catch (e) { /* skip */ }
+    }));
+    blocks.sort((a, b) => a.sec - b.sec);
+    qIn.value = new URLSearchParams(location.search).get('q') || '';
+    run();
+    let t;
+    qIn.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 150); });
+    document.getElementById('sr-form').addEventListener('submit', (e) => { e.preventDefault(); run(); });
+  });
+})();
+</script>
+</body>
+</html>

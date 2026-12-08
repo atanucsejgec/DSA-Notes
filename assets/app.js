@@ -155,12 +155,13 @@
         <svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#2f6db5"/><circle cx="16" cy="9" r="3.2" fill="#f2c230"/><circle cx="9" cy="22" r="3.2" fill="#fff"/><circle cx="23" cy="22" r="3.2" fill="#fff"/><path d="M14.5 11.5 10.5 19.5M17.5 11.5l4 8" stroke="#f2c230" stroke-width="2"/></svg>
         DSA Notes</a>
       <div class="side-tools">
-        <input id="day-search" type="search" placeholder="Search topics" aria-label="Search topics">
+        <input id="day-search" type="search" placeholder="Search topics (Enter = all notes)" aria-label="Search topics; press Enter to search all notes">
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
       </div>
       <div class="progress-line">${done} of ${days.length} sections read</div>
       <div class="progress-bar"><span style="width:${days.length ? (done / days.length) * 100 : 0}%"></span></div>
-      <a class="side-link" href="${ROOT}/revise.html">🔁 Revision quiz (all sections)</a>`;
+      <a class="side-link" href="${ROOT}/revise.html">🔁 Revision quiz (all sections)</a>
+      <a class="side-link" href="${ROOT}/search.html">🔎 Search all notes</a>`;
     for (const lvl of LEVELS) {
       const group = days.filter((d) => d.part === lvl);
       if (!group.length) continue;
@@ -173,6 +174,9 @@
     side.innerHTML = html;
 
     document.getElementById('theme-btn').addEventListener('click', toggleTheme);
+    document.getElementById('day-search').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.value.trim()) location.href = `${ROOT}/search.html?q=${encodeURIComponent(e.target.value.trim())}`;
+    });
     document.getElementById('day-search').addEventListener('input', (e) => {
       const q = e.target.value.trim().toLowerCase();
       side.querySelectorAll('.day-list li').forEach((li) => { li.hidden = q && !li.dataset.search.includes(q); });
