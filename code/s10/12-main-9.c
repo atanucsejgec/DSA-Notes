@@ -21,7 +21,7 @@ int isLoop(struct Node *f) {
         q = q->next;
         q = q ? q->next : q;
     } while (p && q && p != q);
-    return p == q ? 1 : 0;     // both NULL only if... p never NULL when q is not
+    return p == q ? 1 : 0;     // met: loop; otherwise q reached NULL: linear
 }
 
 int main(void) {

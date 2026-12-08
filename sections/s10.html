@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/styles.css?v=20261201b">
+<link rel="stylesheet" href="../assets/styles.css?v=20261208">
 </head>
 <body data-sec="10" data-root="..">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="svg-ink"/></marker></defs></svg>
@@ -46,9 +46,20 @@ It grows and shrinks at run time, one node at a time. This is the biggest sectio
 <p>An array has a <b>fixed size</b>. If you create <code>int A[5]</code> and later need 6 elements, you cannot grow it.
 Even a heap array (<code>malloc(5 * sizeof(int))</code>) has a fixed size once created. You must create a bigger array and copy.
 If you make it too big, space is wasted. The problem is the array needs <mark>one contiguous block</mark>.</p>
+<p>Why is a fixed size a problem? We write programs for <b>users</b>, and the user decides how many elements they
+enter, at run time. But the array size must be written at coding time. With <code>int A[10]</code> an 11th element
+cannot be stored, and if the user has only 2 or 3 elements, most of the array is wasted. Make it 100 and the same
+problem comes back at 101.</p>
+<div class="box tip"><span class="box-title">💡 Bench vs chairs</span>
+<p>An array is like a <b>bench</b> for 5 people. You fix its size when you make it. More people: no room. Fewer
+people: wasted seats. A linked list is like an open floor where <b>every person brings their own chair</b>, and each
+person holds the hand of the next one. When someone leaves, they take their chair away. So every element brings its
+own memory, and the chain grows and shrinks one chair at a time.</p></div>
 <p>A linked list breaks the data into separate <b>nodes</b>. Each node is created in the heap when needed.
 The nodes can be anywhere in memory; each node remembers where the next one is. So the list can grow by one node and
 shrink by one node, with no copying.</p>
+<p>Bari's first example: the list <code>8 → 3 → 12</code>. To remove 3, make 8 point to 12 and free the 3 node.
+To put 7 between 3 and 12, make a new node 7 that points to 12, then make 3 point to 7. No element moves; only links change.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 660 150" role="img" aria-label="Array is contiguous, linked list nodes are scattered">
@@ -76,6 +87,10 @@ shrink by one node, with no copying.</p>
 <p>A node has two parts: <b>data</b> and <b>next</b>. <code>next</code> is a pointer to the same kind of structure,
 so the structure is called <b>self-referential</b>. The first node's address is kept in a pointer called <code>first</code>
 (or <code>head</code>). The last node's <code>next</code> is <code>NULL</code> (drawn as <code>/</code>).</p>
+<p>In C++ you can define the node with <code>struct</code> or <code>class</code>. They are the same thing except for one
+rule: in a <code>struct</code> members are <b>public</b> by default, in a <code>class</code> they are <b>private</b> by default.
+In C++ you create a node with <code>p = new Node;</code> instead of the long C line
+<code>(struct Node *)malloc(sizeof(struct Node))</code>; <code>malloc</code> returns <code>void *</code>, which is why C code type-casts it.</p>
 
 <pre data-file="node.c" class="code">
 struct Node {
@@ -85,8 +100,8 @@ struct Node {
 </pre>
 
 <figure class="diagram">
-  <svg viewBox="0 0 590 134" role="img" aria-label="A linked list of 4 nodes. The small numbers are made-up heap addresses: they are not in order, and that is fine."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><text x="70" y="90" class="svg-muted mono" font-size="11">200</text><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><text x="190" y="90" class="svg-muted mono" font-size="11">227</text><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><text x="310" y="90" class="svg-muted mono" font-size="11">234</text><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><text x="430" y="90" class="svg-muted mono" font-size="11">281</text><text x="487.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
-  <figcaption>A linked list of 4 nodes. The small numbers are made-up heap addresses: they are not in order, and that is fine.</figcaption>
+  <svg viewBox="0 0 650 134" role="img" aria-label="A linked list of 5 nodes, 8 3 7 12 9, at heap addresses 200 210 270 300 350. first holds 200."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><text x="70" y="90" class="svg-muted mono" font-size="11">200</text><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><text x="190" y="90" class="svg-muted mono" font-size="11">210</text><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><text x="310" y="90" class="svg-muted mono" font-size="11">270</text><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><text x="430" y="90" class="svg-muted mono" font-size="11">300</text><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">9</text></g><text x="550" y="90" class="svg-muted mono" font-size="11">350</text><text x="607.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
+  <figcaption>Bari's list of 5 nodes. The small numbers are made-up heap addresses (they need not be in order). <code>first</code> itself is a variable at address 100 (on the stack) holding 200.</figcaption>
 </figure>
 
 <p>Creating one node in the heap and using it:</p>
@@ -112,6 +127,11 @@ int main(void) {
 </pre>
 <pre class="output" data-open>data = 10, next is NULL
 size of node = 16 bytes</pre>
+<div class="box info"><span class="box-title">ℹ️ 4 bytes in the video, 16 bytes in gcc</span>
+<p>On the board Bari assumes a 2-byte int, and says a pointer is the same size as an int, so a node is
+2 + 2 = <b>4 bytes</b> (the node at 200 uses bytes 200, 201, 202, 203; we write only the first byte's address).
+With 64-bit gcc, <code>int</code> is 4 bytes and a pointer is 8 bytes. The compiler adds 4 bytes of padding so the
+pointer starts at a multiple of 8, giving 4 + 4 + 8 = <b>16 bytes</b>. The idea is the same.</p></div>
 
 <h3>More about pointers to nodes</h3>
 <p>Abdul Bari drills these statements. Learn what each one means; every algorithm below is built from them.</p>
@@ -119,11 +139,17 @@ size of node = 16 bytes</pre>
   <tr><th>Statement</th><th>Meaning</th></tr>
   <tr><td><code>struct Node *p;</code></td><td>p can hold the address of a node (no node created yet)</td></tr>
   <tr><td><code>p = first;</code></td><td>p points to the same node as first</td></tr>
+  <tr><td><code>q = p-&gt;next;</code></td><td>let q point on the <b>next node of p</b> (p does not move)</td></tr>
   <tr><td><code>p = p-&gt;next;</code></td><td><mark>move p to the next node</mark> (the most used line in this section)</td></tr>
   <tr><td><code>p != NULL</code> or <code>p</code></td><td>p is pointing at some node (we have not fallen off the end)</td></tr>
+  <tr><td><code>p == NULL</code>, <code>p == 0</code> or <code>!p</code></td><td>p is not pointing on any node</td></tr>
   <tr><td><code>p-&gt;next == NULL</code></td><td>p is at the last node</td></tr>
+  <tr><td><code>p-&gt;next != NULL</code></td><td>there is at least one more node after p</td></tr>
   <tr><td><code>q = p; p = p-&gt;next;</code></td><td>q follows one step behind p (tail pointer)</td></tr>
 </table>
+<p>Why does <code>if (p)</code> work? NULL is address 0, and in C/C++ 0 means false and any non-zero value means true.
+A pointer on a node holds a real address like 200, which is non-zero, so it is true. <code>NULL</code> and <code>0</code>
+are the same thing here.</p>
 
 <div class="box warn"><span class="box-title">⚠️ Common mistake</span>
 <p><code>p++</code> does not go to the next node. Nodes are not side by side like array cells; <code>p++</code> jumps
@@ -134,6 +160,15 @@ size of node = 16 bytes</pre>
 <p>To build a list from an array <code>A</code>, create the first node, then keep a pointer <code>last</code> at the end
 so each new node is attached in <span class="cx good">O(1)</span>. Displaying is a walk: start <code>p</code> at <code>first</code>,
 print, move <code>p = p-&gt;next</code>, stop when <code>p</code> is <code>NULL</code>. Display takes <span class="cx">O(n)</span>.</p>
+<div class="box tip"><span class="box-title">💡 Rules for traversing</span>
+<ul>
+<li><b>Never move <code>first</code></b>. Take a temporary pointer <code>p = first</code> and move <code>p</code>; if you move
+<code>first</code>, you lose the start of the list.</li>
+<li>Use a <code>while</code> loop, not <code>for</code>: you do not know how many nodes there are.</li>
+<li>The loop condition is for <b>continuing</b>, not for stopping. We stop when <code>p</code> becomes NULL,
+so we write <code>while (p != NULL)</code> (or <code>while (p)</code>).</li>
+<li>Traversing is the base of almost everything: display, count, sum, search, max all are "traverse + one line of work".</li>
+</ul></div>
 
 <figure class="diagram">
   <svg viewBox="0 0 560 318" role="img" aria-label="create(): t is the new node; last-&gt;next = t; then last = t."><text x="8" y="12" class="svg-muted" font-size="13">Before adding 7</text><g><rect x="70" y="92" width="46" height="34" class="svg-box"/><rect x="116" y="92" width="30" height="34" class="svg-box"/><text x="93.0" y="114" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 109.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="92" width="46" height="34" class="svg-box"/><rect x="236" y="92" width="30" height="34" class="svg-box"/><text x="213.0" y="114" text-anchor="middle" class="svg-ink mono">3</text></g><text x="247.0" y="114.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="166" class="svg-ink mono" font-size="13">first</text><path d="M88 153 V130" class="svg-line" marker-end="url(#ah)"/><text x="202" y="166" class="svg-ink mono" font-size="13">last</text><path d="M208 153 V130" class="svg-line" marker-end="url(#ah)"/><g><rect x="250.0" y="34" width="46" height="34" class="svg-mark"/><rect x="296.0" y="34" width="30" height="34" class="svg-mark"/><text x="273.0" y="56" text-anchor="middle" class="svg-ink mono">7</text></g><text x="254.0" y="28" class="svg-ink mono" font-size="13">t (new node)</text><text x="307.0" y="56.0" class="svg-muted mono" font-size="12">/</text><path d="M251.0 96 C251.0 62,220.0 51.0,248.0 51.0" class="svg-line" marker-end="url(#ah)"/><text x="8" y="196" class="svg-muted" font-size="13">After</text><g><rect x="70" y="226" width="46" height="34" class="svg-box"/><rect x="116" y="226" width="30" height="34" class="svg-box"/><text x="93.0" y="248" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 243.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="226" width="46" height="34" class="svg-box"/><rect x="236" y="226" width="30" height="34" class="svg-box"/><text x="213.0" y="248" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 243.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="226" width="46" height="34" class="svg-mark"/><rect x="356" y="226" width="30" height="34" class="svg-mark"/><text x="333.0" y="248" text-anchor="middle" class="svg-ink mono">7</text></g><text x="367.0" y="248.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="300" class="svg-ink mono" font-size="13">first</text><path d="M88 287 V264" class="svg-line" marker-end="url(#ah)"/><text x="322" y="300" class="svg-ink mono" font-size="13">last</text><path d="M328 287 V264" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -141,8 +176,16 @@ print, move <code>p = p-&gt;next</code>, stop when <code>p</code> is <code>NULL<
 </figure>
 
 <p>Recursive display: if <code>p</code> is not NULL, print <code>p-&gt;data</code> then call for <code>p-&gt;next</code>.
-If you <b>swap the two lines</b> (call first, print after), the list prints in <b>reverse</b>, because printing happens
-while the calls return. Recursive display uses <span class="cx">O(n)</span> stack space: n+1 calls (the last one sees NULL).</p>
+Bari's trace on the list 8, 3, 7, 12, 9 (addresses 200, 210, 270, 300, 350): D(200) prints 8 and calls D(210);
+D(210) prints 3 and calls D(270); then D(300), D(350), and finally <b>D(0)</b>. Each call pushes a new activation
+record holding its own <code>p</code>. D(0) finds p is NULL, does nothing and returns; then the records are deleted
+one by one. For 5 nodes there are <b>6 calls and 6 activation records</b>: one extra for NULL.</p>
+<p>If you <b>swap the two lines</b> (call first, print after), the calls go all the way to D(0) without printing.
+Printing happens while returning: 9, then 12, 7, 3, 8, so the list prints in <b>reverse</b>.
+<mark>Whatever you do at returning time is done in reverse order.</mark></p>
+<p>Any function that traverses a list once is <span class="cx">O(n)</span> time, loop or recursion.
+A recursive one makes <b>n + 1</b> calls and the stack grows to n + 1 records, so it also needs
+<span class="cx">O(n)</span> space, while the loop needs only <span class="cx good">O(1)</span>.</p>
 
 <pre class="code" data-file="main.c">
 #include &lt;stdio.h&gt;
@@ -202,6 +245,10 @@ int main(void) {
 <pre class="output" data-open>3 5 7 10 15 
 3 5 7 10 15 
 15 10 7 5 3</pre>
+<div class="box warn"><span class="box-title">⚠️ Bug from the video: missing header</span>
+<p>When Bari first ran this program the compiler warned about <code>malloc</code>: he had forgotten
+<code>#include &lt;stdlib.h&gt;</code>. <code>malloc</code> and <code>free</code> live in <code>stdlib.h</code>.
+With <code>gcc -Wall</code> this shows as "implicit declaration of function 'malloc'"; fix it by adding the include.</p></div>
 
 <!-- ============================================================ -->
 <h2 id="count">3. Count, sum and maximum</h2>
@@ -211,8 +258,21 @@ recursive ones use <span class="cx">O(n)</span> stack. Time is <span class="cx">
   <li><b>Count</b>: <code>c++</code> at each node. Recursive: <code>count(p) = count(p-&gt;next) + 1</code>, and <code>0</code> when p is NULL.</li>
   <li><b>Sum</b>: <code>s += p-&gt;data</code>. Recursive: <code>sum(p) = sum(p-&gt;next) + p-&gt;data</code>.</li>
   <li><b>Max</b>: start with <code>INT_MIN</code> (the smallest int), update when <code>p-&gt;data</code> is bigger.
-  Recursive: <code>x = max(p-&gt;next)</code>; return the larger of <code>x</code> and <code>p-&gt;data</code>.</li>
+  Recursive: <code>x = max(p-&gt;next)</code>; return the larger of <code>x</code> and <code>p-&gt;data</code>.
+  On the board Bari assumes a 2-byte int, so the smallest int is <b>-32768</b>. With gcc an int is 4 bytes, so use
+  <code>INT_MIN</code> (-2147483648) from <code>&lt;limits.h&gt;</code>. Any real value is bigger than it, so the first
+  node always replaces it.</li>
 </ul>
+<p>Tracing <code>count(200)</code> on 5 nodes: count(200) calls count(210)+1, … down to count(0), which returns 0.
+The <code>+1</code> is <b>not</b> done while calling; it waits. On return: 0+1 = 1, 1+1 = 2, … up to 5.
+Writing <code>1 + count(p-&gt;next)</code> instead changes nothing: the addition still has to wait for the call's result,
+so it still happens at returning time. 6 calls for 5 nodes, so O(n) stack; the iterative count needs only one pointer and one int.
+Other ways Bari writes the same function: no <code>else</code> is needed after a <code>return</code>;
+the condition can be turned around (<code>if (p) return count(p-&gt;next) + 1; else return 0;</code>);
+or keep the result in a local variable first (<code>int x = 0; if (p) x = count(p-&gt;next); else return 0; return x + 1;</code>).</p>
+<p>Max trace on 8, 3, 7, 12, 9: max = MIN → 8 (8 bigger) → 3? no → 7? no → 12 (bigger) → 9? no. Answer <b>12</b>.
+The recursive version can be shortened with the ternary operator: <code>return x &gt; p-&gt;data ? x : p-&gt;data;</code>.
+<b>Min</b> is Bari's student exercise: start with <code>INT_MAX</code> and check for <i>smaller</i>.</p>
 
 <pre class="code" data-file="main.c">
 #include &lt;stdio.h&gt;
@@ -276,11 +336,19 @@ int main(void) {
 <pre class="output" data-open>count 8 8
 sum   92 92
 max   32 32</pre>
+<p>In the video Bari first runs count and sum on <code>{3, 5, 7, 10, 15, 8, 12, 20}</code>: length 8, sum 80.
+Then, while testing max, he edits the array to the one above (20 → 2, 15 → 25, 12 → 32), which is why max is 32.
+One small bug he hit: he declared <code>s</code> and typed <code>S</code>. C is case-sensitive, so that is a
+different (undeclared) name: a compile error.</p>
 
 <!-- ============================================================ -->
 <h2 id="search">4. Searching, and move-to-head</h2>
 <p>A linked list allows only <b>linear search</b>: <span class="cx">O(n)</span>. Binary search needs to jump to the middle in O(1),
 and a list cannot do that (getting to the middle is already O(n)). That is quiz question 1 below.</p>
+<p>Searching 12 in 8, 3, 7, 12, 9: is it 8? no, 3? no, 7? no, 12? yes: stop and return the <b>address of that node</b>
+(the return type is <code>struct Node *</code>). Searching 25: we reach NULL, so return NULL = not found.
+In his program he tests 25 (found), 17 (not found) and 7 (found), and checks the returned pointer with
+<code>if (temp)</code> before printing.</p>
 <p><b>Improve searching: move to head.</b> If a key is searched again and again, move its node to the front after finding it.
 The next search for the same key costs O(1). We need a tail pointer <code>q</code> that follows <code>p</code>:</p>
 <ol>
@@ -288,7 +356,16 @@ The next search for the same key costs O(1). We need a tail pointer <code>q</cod
   <li><code>p-&gt;next = first;</code> — p points to the old first</li>
   <li><code>first = p;</code> — p becomes the first node</li>
 </ol>
-<p>(There is also <b>transposition</b>: swap the found node with the one before it, so it moves forward one step per search.)</p>
+<p>Bari's trace: list 8 (200) → 3 (210) → 7 (270) → 12 (300) → 9 (350), key 12. Start <code>q = NULL</code>,
+<code>p = first</code>. Not matching: <code>q = p; p = p-&gt;next;</code>. After three moves q is on 7 (270) and p on 12 (300).
+Step 1: 7's next becomes 350 (now 7 → 9, so 12 is out of the chain). Step 2: 12's next becomes 200.
+Step 3: <code>first</code> = 300. The list now reads <b>12, 8, 3, 7, 9</b>. The nodes did not move in memory, only links
+changed, and the next search for 12 needs one comparison. q must follow p one node behind
+because in a singly linked list you cannot go back to the previous node.</p>
+<p>In arrays you saw two ways to improve linear search: <b>transposition</b> (swap the key with the element before it)
+and <b>move to head</b>. For a linked list Bari uses only move to head. Transposition moves <i>data</i>, and in a linked
+list we avoid moving data; we move <i>nodes</i> instead. Taking the key node out and making it the first node
+needs only three link changes.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 590 268" role="img" aria-label="Move to head: searching 7. q is one node behind p."><text x="8" y="12" class="svg-muted" font-size="13">Found 7</text><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-mark"/><rect x="356" y="42" width="30" height="34" class="svg-mark"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><text x="487.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="202" y="116" class="svg-ink mono" font-size="13">q</text><path d="M208 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="322" y="116" class="svg-ink mono" font-size="13">p</text><path d="M328 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="8" y="146" class="svg-muted" font-size="13">After the 3 steps</text><g><rect x="70" y="176" width="46" height="34" class="svg-mark"/><rect x="116" y="176" width="30" height="34" class="svg-mark"/><text x="93.0" y="198" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M131.0 193.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="176" width="46" height="34" class="svg-box"/><rect x="236" y="176" width="30" height="34" class="svg-box"/><text x="213.0" y="198" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M251.0 193.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="176" width="46" height="34" class="svg-box"/><rect x="356" y="176" width="30" height="34" class="svg-box"/><text x="333.0" y="198" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M371.0 193.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="176" width="46" height="34" class="svg-box"/><rect x="476" y="176" width="30" height="34" class="svg-box"/><text x="453.0" y="198" text-anchor="middle" class="svg-ink mono">12</text></g><text x="487.0" y="198.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="250" class="svg-ink mono" font-size="13">first, p</text><path d="M88 237 V214" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -360,6 +437,12 @@ int main(void) {
 LSearch 4 : not found
 7 8 3 12 9 
 9 7 8 3 12</pre>
+<p>In the video he searches 25 and then 8 in <code>{3, 5, 7, 10, 25, 8, 32, 2}</code>. After the first search 25 is
+first; after the second, 8 is first: <code>8 25 3 5 7 10 32 2</code>. The most recently searched key is always at the front.</p>
+<div class="box warn"><span class="box-title">⚠️ Warning from the video: q may be uninitialized</span>
+<p>Bari declared <code>q</code> without a value, so the compiler warned that q may be used uninitialized. The code was
+correct (q is only used after it has been set), but the warning disappears if you initialise it:
+<code>struct Node *q = NULL;</code>, as in the program above.</p></div>
 
 <!-- ============================================================ -->
 <h2 id="insert">5. Inserting</h2>
@@ -371,6 +454,17 @@ position k means "after the k-th node".</p>
   then <code>t-&gt;next = p-&gt;next; p-&gt;next = t;</code> — <span class="cx">O(n)</span> worst case.
   <mark>Order matters</mark>: link t to the rest first, then link p to t. If you do <code>p-&gt;next = t</code> first, you lose the rest of the list.</li>
 </ul>
+<p>Bari's example: list 8, 3, 9, 7, 6 and insert 10 at position 4 (after the 4th node). p starts on the first node and
+moves pos − 1 = <b>3 times</b>, to node 7. Then <code>t-&gt;next = p-&gt;next</code> (10 → 6) and <code>p-&gt;next = t</code>
+(7 → 10). Result: <code>8 3 9 7 10 6</code>. He separates two words: <b>pointers</b> such as <code>t</code> and <code>p</code>
+are for accessing nodes; <b>links</b> are the <code>next</code> fields that hold the next node. Inserting after a position modifies <b>2 links</b>.</p>
+<p>Time depends on how far p must move. After the 1st node: p does not move, <span class="cx good">O(1)</span> (minimum).
+After the last node: p moves n − 1 times, <span class="cx">O(n)</span> (maximum). He checks the same code at both edges:
+after the last node, <code>p-&gt;next</code> is NULL, so <code>t-&gt;next</code> becomes NULL and the last node points to t: it works.
+Only "before first" needs its own code. Valid positions are <b>0 to length</b>.</p>
+<p>On the board he guards the walk instead of counting first: <code>for (i = 0; i &lt; pos - 1 &amp;&amp; p; i++) p = p-&gt;next;</code>
+and only inserts <code>if (p)</code>, so a too-large position (10 in a 5-node list) does not run off the end and crash.
+In the coded version (below) he checks <code>pos &gt; count(p)</code> first instead.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 590 318" role="img" aria-label="Insert before first (pos 0)"><text x="8" y="12" class="svg-muted" font-size="13">Step 1: t-&gt;next = first</text><g><rect x="70" y="92" width="46" height="34" class="svg-box"/><rect x="116" y="92" width="30" height="34" class="svg-box"/><text x="93.0" y="114" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 109.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="92" width="46" height="34" class="svg-box"/><rect x="236" y="92" width="30" height="34" class="svg-box"/><text x="213.0" y="114" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 109.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="92" width="46" height="34" class="svg-box"/><rect x="356" y="92" width="30" height="34" class="svg-box"/><text x="333.0" y="114" text-anchor="middle" class="svg-ink mono">7</text></g><text x="367.0" y="114.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="166" class="svg-ink mono" font-size="13">first</text><path d="M88 153 V130" class="svg-line" marker-end="url(#ah)"/><g><rect x="20" y="34" width="46" height="34" class="svg-mark"/><rect x="66" y="34" width="30" height="34" class="svg-mark"/><text x="43.0" y="56" text-anchor="middle" class="svg-ink mono">5</text></g><text x="24" y="28" class="svg-ink mono" font-size="13">t (new node)</text><path d="M81.0 51.0 C111.0 51.0,90 62,90 90" class="svg-line" marker-end="url(#ah)"/><text x="8" y="196" class="svg-muted" font-size="13">Step 2: first = t</text><g><rect x="70" y="226" width="46" height="34" class="svg-mark"/><rect x="116" y="226" width="30" height="34" class="svg-mark"/><text x="93.0" y="248" text-anchor="middle" class="svg-ink mono">5</text></g><path d="M131.0 243.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="226" width="46" height="34" class="svg-box"/><rect x="236" y="226" width="30" height="34" class="svg-box"/><text x="213.0" y="248" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M251.0 243.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="226" width="46" height="34" class="svg-box"/><rect x="356" y="226" width="30" height="34" class="svg-box"/><text x="333.0" y="248" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M371.0 243.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="226" width="46" height="34" class="svg-box"/><rect x="476" y="226" width="30" height="34" class="svg-box"/><text x="453.0" y="248" text-anchor="middle" class="svg-ink mono">7</text></g><text x="487.0" y="248.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="300" class="svg-ink mono" font-size="13">first</text><path d="M88 287 V264" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -384,14 +478,36 @@ position k means "after the k-th node".</p>
 
 <h3>Creating a list by inserting, and insert at last</h3>
 <p>You can build a whole list just by calling <code>Insert</code> again and again (first call on an empty list puts the first node).
-But inserting at the end with <code>Insert(count, x)</code> walks the whole list each time: n inserts cost <span class="cx bad">O(n²)</span>.
+On an empty list only index 0 is valid. With k nodes the valid indices are 0..k. Bari's sequence:
+<code>Insert(0, 8)</code> → 8; <code>Insert(1, 3)</code> → 8 3; <code>Insert(2, 6)</code> → 8 3 6;
+<code>Insert(0, 5)</code> → 5 8 3 6 (first moves to 5); <code>Insert(3, 9)</code> → <b>5 8 3 9 6</b>.
+(In the coding video: <code>Insert(0,10), Insert(1,20), Insert(2,30), Insert(0,5)</code> → 5 10 20 30.)
+But inserting at the end with <code>Insert(count, x)</code> walks the whole list each time
+(🔍 Not in the video: so n inserts cost <span class="cx bad">O(n²)</span>).
 Keep a <code>last</code> pointer and <b>InsertLast</b> becomes <span class="cx good">O(1)</span>:
 if the list is empty, <code>first = last = t</code>; else <code>last-&gt;next = t; last = t;</code>.
 (Remember to update <code>last</code> in other functions that may change the last node, such as delete.)</p>
+<p>Bari's picture: list 8 → 3 → … with <code>last</code> on the end node; insert 7, then 15: each time create t,
+fill data, <code>t-&gt;next = NULL</code>, <code>last-&gt;next = t</code>, <code>last = t</code>: constant time, no traversing.
+Special cases: an empty list has <code>first = last = NULL</code>; with one node, <b>first and last point to the same node</b>.
+InsertLast has <b>no invalid position</b>: it always inserts, even on an empty list. That makes it the easy way to build a list.</p>
 
 <h3>Inserting in a sorted list</h3>
-<p>Walk with <code>p</code> and a tail <code>q</code> until <code>p-&gt;data</code> is bigger than <code>x</code>; insert between q and p.
+<p>Walk with <code>p</code> and a tail <code>q</code> until <code>p-&gt;data</code> is greater than or equal to <code>x</code> (or p becomes NULL); insert between q and p.
 If <code>q</code> is still NULL, the new node goes first. Time <span class="cx">O(n)</span>.</p>
+<p>His example: the list <code>3 → 7 → 9 → 15 → 20</code>, insert <b>18</b>. p checks 3, 7, 9, 15: all smaller than 18, so p moves on.
+At 20 p stops: 18 must go <b>before p</b>. But to insert before p we must change the link of the node <b>before</b> p (15),
+and nobody points to it. So start again with a <b>tailing pointer</b> <code>q</code> (starts as NULL) that always follows one node
+behind p: <code>q = p; p = p-&gt;next;</code>. When p stops at 20, q is on 15, and q helps the new node join:
+<code>t-&gt;next = q-&gt;next; q-&gt;next = t;</code>. Creating the node and the two links take constant time; moving p and q takes up to O(n).</p>
+<div class="box warn"><span class="box-title">⚠️ Two special cases</span>
+<p>The whiteboard version misses two cases that Bari adds while coding:
+(1) the list is <b>empty</b> (<code>first == NULL</code>): the new node becomes the first node;
+(2) x is <b>smaller than the first node</b>: p never moves, so the new node goes <b>before first</b>
+(<code>t-&gt;next = first; first = t;</code>). In both cases q is still NULL, so the code below handles both with one test, <code>if (q == NULL)</code>.
+Bari tests every case on <code>10 20 30 40 50</code>: 35 (middle), 5 (before first), 55 (after last), and 55 then 25 on an empty list.</p></div>
+<p><b>His challenge:</b> do it without q. Let p stop on the node <b>before</b> the position by testing
+<code>p-&gt;next-&gt;data &lt; x</code> instead of <code>p-&gt;data &lt; x</code>.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 590 184" role="img" aria-label="Sorted insert of 18: stop at the first node greater than 18; q is just behind."><g><rect x="70" y="92" width="46" height="34" class="svg-box"/><rect x="116" y="92" width="30" height="34" class="svg-box"/><text x="93.0" y="114" text-anchor="middle" class="svg-ink mono">10</text></g><path d="M131.0 109.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="92" width="46" height="34" class="svg-box"/><rect x="236" y="92" width="30" height="34" class="svg-box"/><text x="213.0" y="114" text-anchor="middle" class="svg-ink mono">15</text></g><path d="M251.0 109.0 H308" class="svg-line" marker-end="url(#ah)" stroke-dasharray="4 3" opacity="0.35"/><g><rect x="310" y="92" width="46" height="34" class="svg-box"/><rect x="356" y="92" width="30" height="34" class="svg-box"/><text x="333.0" y="114" text-anchor="middle" class="svg-ink mono">20</text></g><path d="M371.0 109.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="92" width="46" height="34" class="svg-box"/><rect x="476" y="92" width="30" height="34" class="svg-box"/><text x="453.0" y="114" text-anchor="middle" class="svg-ink mono">25</text></g><text x="487.0" y="114.0" class="svg-muted mono" font-size="12">/</text><text x="202" y="166" class="svg-ink mono" font-size="13">q</text><path d="M208 153 V130" class="svg-line" marker-end="url(#ah)"/><text x="322" y="166" class="svg-ink mono" font-size="13">p</text><path d="M328 153 V130" class="svg-line" marker-end="url(#ah)"/><g><rect x="250.0" y="34" width="46" height="34" class="svg-mark"/><rect x="296.0" y="34" width="30" height="34" class="svg-mark"/><text x="273.0" y="56" text-anchor="middle" class="svg-ink mono">18</text></g><text x="254.0" y="28" class="svg-ink mono" font-size="13">t (new node)</text><path d="M311.0 51.0 C335.0 51.0,330 68,330 90" class="svg-line" marker-end="url(#ah)"/><path d="M251.0 96 C251.0 62,220.0 51.0,248.0 51.0" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -465,6 +581,9 @@ int main(void) {
 <pre class="output" data-open>5 10 15 20 
 1 2 3 
 10 15 18 20 25</pre>
+<p>His <code>Insert</code> tests on <code>{3, 5, 7}</code>: <code>Insert(first, 0, 10)</code> → <code>10 3 5 7</code>;
+<code>Insert(first, 3, 10)</code> → <code>3 5 7 10</code> (after the last node); <code>Insert(first, 8, 10)</code> →
+<code>3 5 7</code> unchanged, because 8 is not a valid index (only 0..3) and the function just returns.</p>
 
 <!-- ============================================================ -->
 <h2 id="delete">6. Deleting</h2>
@@ -474,6 +593,15 @@ int main(void) {
   <li><b>Delete at pos</b>: move <code>p</code> pos−1 times with <code>q</code> one behind, then
   <code>q-&gt;next = p-&gt;next; x = p-&gt;data; free(p);</code> — <span class="cx">O(n)</span></li>
 </ul>
+<div class="box warn"><span class="box-title">⚠️ Always free the node</span>
+<p>If you only move <code>first = first-&gt;next</code>, the old first node is no longer reachable: nobody has its address.
+But it is <b>still in the heap</b>, wasting memory. A node made with <code>malloc</code> (C) / <code>new</code> (C++) must be
+released with <code>free</code> / <code>delete</code> when it leaves the list. That is why deleting the first node needs an
+<b>extra pointer</b> p: you cannot free the node through <code>first</code>, because then you lose the address of the next node.</p></div>
+<p>His example: list <code>8 → 3 → 9 → 7 → 6</code>, delete position 4 (node 7). Two things must happen: the 3rd node (9) must now
+point to 6, and node 7 must be freed. So you need <b>two pointers</b>: p on the node to delete and a tailing pointer q on the node before it.
+For position 4, p moves 3 times; for position <code>pos</code>, it moves <code>pos − 1</code> times (just like insert).
+Time: minimum <span class="cx good">O(1)</span> (deleting the first or second node, p and q hardly move), maximum <span class="cx">O(n)</span> (last node).</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 590 268" role="img" aria-label="Delete pos 3: q-&gt;next = p-&gt;next, then free(p)."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 C271.0 2,400 2,440 40" class="svg-line" marker-end="url(#ah)"/><g opacity="0.35"><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)" opacity="0.35"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><text x="487.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="202" y="116" class="svg-ink mono" font-size="13">q</text><path d="M208 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="322" y="116" class="svg-ink mono" font-size="13">p</text><path d="M328 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="8" y="146" class="svg-muted" font-size="13">After</text><g><rect x="70" y="176" width="46" height="34" class="svg-box"/><rect x="116" y="176" width="30" height="34" class="svg-box"/><text x="93.0" y="198" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 193.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="176" width="46" height="34" class="svg-box"/><rect x="236" y="176" width="30" height="34" class="svg-box"/><text x="213.0" y="198" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 193.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="176" width="46" height="34" class="svg-box"/><rect x="356" y="176" width="30" height="34" class="svg-box"/><text x="333.0" y="198" text-anchor="middle" class="svg-ink mono">12</text></g><text x="367.0" y="198.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="250" class="svg-ink mono" font-size="13">first</text><path d="M88 237 V214" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -540,14 +668,28 @@ int main(void) {
 deleted 8: 3 12 9 
 deleted 9: 3 12 
 deleted -1 (bad pos)</pre>
+<p>Valid positions are 1 to length. Bari tests 4 (deletes 40 from 10 20 30 40 50), 5, 1, 0 (nothing deleted) and 8 (invalid, nothing deleted),
+and prints the returned value. Another way to catch a bad position (his whiteboard version): stop the loop when p becomes NULL.
+Two slips he made while coding: he first wrote the function as <code>void</code> (it must return the deleted value, so <code>int</code>),
+and he wrote <code>delete q</code> out of C++ habit. <code>delete</code> is a C++ keyword; in C use the function <code>free(p)</code>.</p>
 
 <!-- ============================================================ -->
 <h2 id="sorted">7. Is it sorted? Remove duplicates from a sorted list</h2>
 <p><b>Is sorted</b>: keep <code>x = INT_MIN</code>. For each node, if <code>p-&gt;data &lt; x</code> return false, else <code>x = p-&gt;data</code>.
-Stops early at the first wrong pair. <span class="cx">O(n)</span>.</p>
+His example: <code>3 5 8 12 16</code>. At every node compare with x (the previous node's value):
+3 ≥ x, x = 3; 5 ≥ 3, x = 5; 8 ≥ 5 ... p reaches NULL with no failure, so it is sorted.
+Change the third value to 2 (<code>3 5 2 12 16</code>): at 2, <code>2 &lt; 5</code>, return false at once.
+The loop only checks the <b>false</b> condition; reaching the end means true.
+Time: if sorted, the whole list is scanned, <span class="cx">O(n)</span>; if the 2nd node is already out of order it stops at once,
+minimum <span class="cx good">O(1)</span>.</p>
 <p><b>Remove duplicates</b> (list must be sorted so equal values are neighbours): <code>p = first; q = first-&gt;next;</code>
 If <code>p-&gt;data != q-&gt;data</code>, slide both one step. If equal, delete q: <code>p-&gt;next = q-&gt;next; free(q); q = p-&gt;next;</code>
-(p stays). <span class="cx">O(n)</span>.</p>
+(p stays).
+When p and q hold the same value we could delete either node; Bari deletes the second one (q), so p stays and q moves to the new
+<code>p-&gt;next</code>. Trace on <code>3 5 5 8 8 8</code>: 3≠5 slide; 5=5 delete q; 5≠8 slide; 8=8 delete; 8=8 delete; q = NULL, stop → <code>3 5 8</code>.
+Time: always <span class="cx">Θ(n)</span>: it must walk the whole list, there is no best case.</p>
+<p><b>His challenge:</b> can you do it with only one pointer? (Yes: compare <code>p-&gt;data</code> with <code>p-&gt;next-&gt;data</code>.)
+Bari checks duplicates in the middle, at the start, and a list where every value is the same (10 10 10 → 10).</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 830 134" role="img" aria-label="Remove duplicates: p and q are neighbours; q is the copy that gets deleted."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">5</text></g><path d="M251.0 59.0 C271.0 2,400 2,440 40" class="svg-line" marker-end="url(#ah)"/><g opacity="0.35"><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">5</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)" opacity="0.35"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M611.0 59.0 H668" class="svg-line" marker-end="url(#ah)"/><g><rect x="670" y="42" width="46" height="34" class="svg-box"/><rect x="716" y="42" width="30" height="34" class="svg-box"/><text x="693.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><text x="727.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="202" y="116" class="svg-ink mono" font-size="13">p</text><path d="M208 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="322" y="116" class="svg-ink mono" font-size="13">q</text><path d="M328 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -618,11 +760,18 @@ sorted? 0</pre>
 <!-- ============================================================ -->
 <h2 id="reverse">8. Reversing a linked list</h2>
 <p>Two ways to "reverse": <b>reverse the elements</b> (data moves, links stay) or <b>reverse the links</b> (nodes stay, links turn around).
-Bari prefers reversing links: in real programs a node may hold a big record, and copying data is costly.</p>
+His example: <code>2 → 4 → 6 → 8</code> in nodes at addresses 200, 210, 250, 300.
+<b>Reverse elements</b>: node 200 now holds 8 and node 300 holds 2; the links do not change.
+<b>Reverse links</b>: 300 points to 250, 250 to 210, 210 to 200, 200's next becomes NULL, and node 300 becomes the first node;
+every value stays in its own node.</p>
+<p>Bari prefers reversing links. Here the data is a small int, but a node may hold a whole student record
+(roll number, name, address, department, mobile number…), say 200 bytes. Swapping data copies all those bytes;
+changing a link changes only one pointer, which is always the same small size (2 bytes on old 16-bit compilers, 4 on 32-bit, 8 on 64-bit).</p>
 
 <h3>8a. Using an auxiliary array (reverse elements)</h3>
 <p>Walk the list copying data into array <code>A</code>. Walk again, writing <code>A[i--]</code> back from the end.
-Time <span class="cx">O(n)</span>, extra space <span class="cx bad">O(n)</span>.</p>
+Time <span class="cx">O(n)</span>, extra space <span class="cx bad">O(n)</span>.
+It walks the list twice (list → array, then array → list), so time is 2n, which is still O(n), <b>not</b> n². The array has the same size as the list.</p>
 
 <h3>8b. Sliding pointers (reverse links)</h3>
 <p>Three pointers move together like a window: <code>r</code> (behind), <code>q</code> (current), <code>p</code> (ahead).
@@ -636,6 +785,9 @@ while (p != NULL) {
 }
 first = q;
 </pre>
+<p>Bari first shows <b>sliding</b> alone: <code>r = q; q = p; p = p-&gt;next;</code> moves all three pointers one node forward together
+(r follows q, q follows p, like a tail pointer behind a tail pointer). Reversing just adds one line inside the loop:
+<code>q-&gt;next = r;</code>. When p becomes NULL, q is on the old last node, so <code>first = q</code>.</p>
 <p>Why three? When you turn <code>q-&gt;next</code> back to <code>r</code>, the link to the rest of the list is lost,
 so <code>p</code> must already be holding it. Time <span class="cx">O(n)</span>, space <span class="cx good">O(1)</span>.</p>
 
@@ -655,6 +807,9 @@ so <code>p</code> must already be holding it. Time <span class="cx">O(n)</span>,
 <p>Same idea with recursion: pass <code>(q, p)</code> as the trailing and current pointer. Go to the end first;
 <b>while returning</b>, set <code>p-&gt;next = q</code>. At the end (<code>p == NULL</code>) set <code>first = q</code>.
 Time <span class="cx">O(n)</span>, stack space <span class="cx">O(n)</span>.</p>
+<p>Recursion has a calling phase and a returning phase. The links are reversed while <b>returning</b>: the statement after the recursive
+call (<code>p-&gt;next = q</code>) runs on the way back. The tail pointer q is needed because node p must get the address of the node
+before it. Call it as <code>Reverse3(NULL, first)</code>: Bari forgot the two arguments at first and got a compile error.</p>
 
 <pre class="code" data-file="main.c">
 #include &lt;stdio.h&gt;
@@ -719,15 +874,27 @@ int main(void) {
 <pre class="output" data-open>9 12 7 3 8 
 8 3 7 12 9 
 9 12 7 3 8</pre>
+<p>Reverse1 walks with q, not p, because p must stay on the first node for the second pass.
+Bari runs all three on <code>10 20 30 40 50</code> (→ <code>50 40 30 20 10</code>) and then on <code>50 40 10 30 20</code> (→ <code>20 30 10 40 50</code>).</p>
 
 <!-- ============================================================ -->
 <h2 id="merge">9. Concatenate and merge</h2>
 <p><b>Concatenate</b> = join the second list at the end of the first. Walk <code>p</code> to the last node of the first list,
-then <code>p-&gt;next = second; second = NULL;</code>. Time <span class="cx">O(m)</span> where m = length of first list.</p>
+then <code>p-&gt;next = second; second = NULL;</code>. Time <span class="cx">O(m)</span> where m = length of first list.
+Stop at the node whose <code>next</code> is NULL (that is how we know it is the last). Setting <code>second = NULL</code> is optional: your choice.
+You can also append the first list to the second; in the coding video he joins <code>50 40 10 30 20</code> and <code>1 2 3 4 5</code> both ways.</p>
 <p><b>Merge</b> two <b>sorted</b> lists into one sorted list, using the same nodes (no new nodes, <span class="cx good">O(1)</span> extra space).
 Pointers: <code>third</code> = head of result, <code>last</code> = end of result. First pick the smaller head for <code>third</code>.
 Then loop: attach the smaller of the two current nodes to <code>last</code>, move that list ahead, cut <code>last-&gt;next = NULL</code>.
 When one list ends, attach the rest of the other. Time <span class="cx">Θ(m+n)</span>.</p>
+<p>His example (the first list is read back from his trace, so take the exact values as an example): first = <code>2 8 10 15</code>, second = <code>4 7 12 14</code>.
+2 is smaller, so third = last = 2. Then 4, 7 (from second), 8, 10 (first), 12, 14 (second): each time
+<code>last-&gt;next = smaller; last = smaller; move that list; last-&gt;next = NULL;</code>. Now second is NULL, so the loop
+<code>while (first &amp;&amp; second)</code> stops, and <code>last-&gt;next = first</code> attaches the rest (15).
+Result: 2 4 7 8 10 12 14 15.</p>
+<p>Why merging suits linked lists: merging two arrays needs a third array, but merging two linked lists needs no extra list; we only
+relink the existing nodes. Writing "m+n" in a time complexity is itself the sign that a merge is used.
+His tests: <code>10 20 30 40 50</code> + <code>5 15 25 35 45</code> → <code>5 10 15 … 50</code>; a second list that is all larger works like concatenation.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 560 402" role="img" aria-label="Merging. Result so far: 2 → 8 (last at 8). Next compare 10 (first) and 15 (second); 10 is attached."><text x="8" y="12" class="svg-muted" font-size="13">first</text><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">10</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">25</text></g><text x="247.0" y="64.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/><text x="8" y="146" class="svg-muted" font-size="13">second</text><g><rect x="70" y="176" width="46" height="34" class="svg-box"/><rect x="116" y="176" width="30" height="34" class="svg-box"/><text x="93.0" y="198" text-anchor="middle" class="svg-ink mono">15</text></g><path d="M131.0 193.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="176" width="46" height="34" class="svg-box"/><rect x="236" y="176" width="30" height="34" class="svg-box"/><text x="213.0" y="198" text-anchor="middle" class="svg-ink mono">30</text></g><text x="247.0" y="198.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="250" class="svg-ink mono" font-size="13">second</text><path d="M88 237 V214" class="svg-line" marker-end="url(#ah)"/><text x="8" y="280" class="svg-muted" font-size="13">third</text><g><rect x="70" y="310" width="46" height="34" class="svg-box"/><rect x="116" y="310" width="30" height="34" class="svg-box"/><text x="93.0" y="332" text-anchor="middle" class="svg-ink mono">2</text></g><path d="M131.0 327.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="310" width="46" height="34" class="svg-mark"/><rect x="236" y="310" width="30" height="34" class="svg-mark"/><text x="213.0" y="332" text-anchor="middle" class="svg-ink mono">8</text></g><text x="247.0" y="332.0" class="svg-muted mono" font-size="12">/</text><text x="82" y="384" class="svg-ink mono" font-size="13">third</text><path d="M88 371 V348" class="svg-line" marker-end="url(#ah)"/><text x="202" y="384" class="svg-ink mono" font-size="13">last</text><path d="M208 371 V348" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -794,9 +961,16 @@ int main(void) {
 <h2 id="loop">10. Checking for a loop</h2>
 <p>A list is <b>linear</b> if the last node's next is NULL. It has a <b>loop</b> if the last node points back to some earlier node.
 Then walking <code>p = p-&gt;next</code> never ends.</p>
-<p>Bari's method (Floyd's): two pointers. <code>p</code> moves <b>one</b> step, <code>q</code> moves <b>two</b> steps.
+<p>Bari's method (known as Floyd's cycle detection, a name not used in the video): two pointers. <code>p</code> moves <b>one</b> step, <code>q</code> moves <b>two</b> steps.
 If there is a loop, q enters the loop first and keeps circling; p comes in later; since q gains one node per step, they <b>must meet</b>.
-If there is no loop, q reaches NULL. Time <span class="cx">O(n)</span>, space <span class="cx good">O(1)</span>.</p>
+If there is no loop, q reaches NULL. Time <span class="cx">O(n)</span>, space <span class="cx good">O(1)</span>:
+p and q may go round the loop more than once, maybe 3n steps, but that is still a multiple of n, not n×n.</p>
+<div class="box tip"><span class="box-title">🏎️ His analogy: two cars</span>
+<p>Two cars start together, one at 100 km/h, one at 150 km/h. On a straight 15 km track the fast car pulls ahead and they never meet again.
+On a 1 km circular track (15 laps) the fast car laps the slow one, so they <b>meet again</b>.
+A linear list is the straight track (q reaches NULL); a list with a loop is the circular track (p and q meet).</p></div>
+<p>Other ways he mentions: remember the address of every node visited, and if you see an address again there is a loop
+(or store the values, if they are unique). That needs O(n) extra memory; the two-pointer method needs none.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 710 134" role="img" aria-label="A loop: the last node 12 points back to node 3."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">9</text></g><path d="M611.0 59.0 h18 V96 H228.0 V78" class="svg-line" marker-end="url(#ah)"/><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -827,7 +1001,7 @@ int isLoop(struct Node *f) {
         q = q-&gt;next;
         q = q ? q-&gt;next : q;
     } while (p &amp;&amp; q &amp;&amp; p != q);
-    return p == q ? 1 : 0;     // both NULL only if... p never NULL when q is not
+    return p == q ? 1 : 0;     // met: loop; otherwise q reached NULL: linear
 }
 
 int main(void) {
@@ -844,6 +1018,8 @@ int main(void) {
 </pre>
 <pre class="output" data-open>loop? 0
 loop? 1</pre>
+<p>In the video Bari's whiteboard code missed the condition <code>p != q</code> in the loop; he adds it in the coding video. Without it the
+loop never stops on a list with a loop. His demo makes the loop on <code>10 20 30 40 50</code> with the last node pointing to 30.</p>
 
 <div class="box warn"><span class="box-title">⚠️ Careful</span>
 <p>In a list with no loop, <code>p</code> and <code>q</code> could both become NULL at the end, and <code>p == q</code> would then say "loop".
@@ -852,7 +1028,7 @@ Many people write the safer version: <code>while (q &amp;&amp; q-&gt;next) { p =
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
 <p>Interview follow-up: <b>where does the loop start?</b> After p and q meet, put p back at the head and move both one step at a time;
-they meet at the loop's first node (LeetCode 142). And: a hash set of visited addresses also works, but needs O(n) space.</p></div>
+they meet at the loop's first node (LeetCode 142).</p></div>
 
 <!-- ============================================================ -->
 <h2 id="cpp">11. C++ class for a linked list</h2>
@@ -963,6 +1139,10 @@ int main() {
 <pre class="output" data-open>1 2 3 10 4 5 
 deleted 1, length 5
 2 3 10 4 5</pre>
+<p>Notice: member functions do <b>not</b> take a pointer to the first node; <code>first</code> is a private member, so each function
+starts its own local <code>p = first</code>. Bari's tests: <code>Delete(1)</code> → 1 (2 3 4 5 left), <code>Delete(3)</code> → 3,
+<code>Length()</code> → 5, <code>Insert(0, 10)</code> puts 10 before 1, <code>Insert(3, 10)</code> gives 1 2 3 10 4 5.
+<b>His exercise:</b> turn this class into a <b>template class</b> (<code>template &lt;class T&gt;</code>) so it works for any data type.</p>
 
 <div class="box info"><span class="box-title">🔍 Not in the video: STL</span>
 <p><code>std::forward_list&lt;int&gt;</code> is a singly linked list (<code>push_front</code>, <code>insert_after</code>, <code>erase_after</code>, <code>reverse</code>, <code>merge</code>).
@@ -972,19 +1152,41 @@ with an iterator already in hand. In interviews you still write raw <code>ListNo
 
 <!-- ============================================================ -->
 <h2 id="circular">12. Circular linked list</h2>
-<p>In a circular list the last node points back to the first node, not NULL. There is no "end"; we keep a pointer
-<code>Head</code> to some node, and walking from Head comes back to Head. Uses: round-robin scheduling, a playlist on repeat,
-a buffer that cycles. An empty list is <code>Head == NULL</code>.</p>
+<p>In a circular list the last node points back to the first node, not NULL (or: "a collection of nodes connected in a circle").
+There is no "end"; in a circle no node is really first, so Bari calls the pointer <code>Head</code> instead of <code>first</code>
+(the name is your choice), and walking from Head comes back to Head: <b>circular, one-direction</b> access.
+With <b>one node</b>, that node points to itself. Everything you do on a linear list works here with small changes.
+Bari's example: a phone contact list that wraps from Z back to A. (🔍 Not in the video: round-robin scheduling, a playlist on repeat.)</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 710 134" role="img" aria-label="Circular list: last node&#x27;s next = Head."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">2</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">4</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">5</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">6</text></g><path d="M611.0 59.0 h18 V96 H54 V59.0 h12" class="svg-line" marker-end="url(#ah)"/><text x="82" y="116" class="svg-ink mono" font-size="13">Head</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
   <figcaption>Circular list: last node's next = Head.</figcaption>
 </figure>
+<div class="box info"><span class="box-title">Two representations</span>
+<p><b>1. Head pointer</b> (used in this course and most books): an empty list is <code>Head == NULL</code>. Some argue that is a problem:
+by its name alone you cannot tell a NULL circular list from a NULL linear list, and "a circular list should be circular even when empty".</p>
+<p><b>2. Head node</b> (dummy node): an extra node that stores <b>no data</b> and points to one of the data nodes; the last data node points back
+to the head node. A list drawn with 4 boxes this way has only 3 data nodes. When empty, the head node points to <b>itself</b>, so the list is
+still circular. The procedures are the same with minor changes. Use whichever you like; Bari uses representation 1.</p></div>
 
 <h3>Display</h3>
 <p>A <code>while (p != Head)</code> loop would stop before printing anything, because p starts at Head.
-So use <b>do-while</b>: print, move, then check. The recursive version needs a <code>static int flag</code> so the first visit to Head
-is allowed and the second one stops.</p>
+So use <b>do-while</b>: print, move, then check.</p>
+<p>Recursive display: the linear version used <code>if (p != NULL)</code>, but a circle has no NULL.
+<code>if (p != Head)</code> alone also fails: on the first call p already is Head. So he adds a flag:
+0 = "first time at Head", 1 = "already started". Condition: <code>if (p != Head || flag == 0)</code>.</p>
+<ul>
+  <li>Call 1: p == Head (false) but flag == 0 (true) → enter, set flag = 1, print, call for the next node.</li>
+  <li>Calls 2–5: p != Head is true → print and go on (OR needs only one true side).</li>
+  <li>Call 6: p is back on Head and flag is 1 → both false → stop. Set flag back to 0 on the way out.</li>
+</ul>
+<p><b>Why static?</b> A normal local <code>flag</code> is created fresh in every call, so every call would see 0 and it would never stop.
+There must be <b>one</b> flag for all calls: make it global, or <code>static</code> (one copy, but visible only inside the function).
+Resetting it to 0 at the end lets you call RDisplay again later.</p>
+<div class="box vscode"><span class="box-title">🖥️ See the circle in the debugger</span>
+<p>Put a breakpoint on Display and expand <code>Head</code> in the Variables panel: 2 → 3 → 4 → 5 → 6 → 2 → 3 …
+It never ends, because the last node points back to the first. That is the proof the list is circular.
+(He did this in his IDE's debug window; VS Code's gdb panel behaves the same.)</p></div>
 
 <h3>Insert</h3>
 <ul>
@@ -993,6 +1195,15 @@ is allowed and the second one stops.</p>
   If the list is empty: <code>Head = t; t-&gt;next = t;</code></li>
   <li><b>After pos k</b>: same as linear: move p k−1 steps, <code>t-&gt;next = p-&gt;next; p-&gt;next = t;</code></li>
 </ul>
+<p>With 5 nodes there are <b>6 positions</b>: index 0 (before Head) up to index 5 (after the last node).
+His example: list 8 → 3 → 9 → 6 → 2 (circular), insert 10 before Head: walk p while <code>p-&gt;next != Head</code>
+(stops on 2), then <code>t-&gt;next = Head; p-&gt;next = t;</code>. Now 8 → 3 → 9 → 6 → 2 → 10 → 8.
+Inserting before Head and inserting after the last node are the <b>same</b> operation; the only difference is
+whether you move Head to the new node ("if somebody comes and sits before first, you can call him the new first, but a new head is not necessary").</p>
+<p>Time: inserting <b>after the Head node</b> (index 1) is the only <span class="cx good">O(1)</span> position.
+After the last node, and also before Head, it is <span class="cx bad">O(n)</span>, because p must walk to the last node.
+His board code does not check the index; without the check, a too-large index just keeps going round the circle and inserts at a
+wrong place, so check <code>pos &lt; 0 || pos &gt; Length(Head)</code>. Length itself is the linear one with a <b>do-while</b>.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 590 184" role="img" aria-label="Insert before Head: the last node 6 must now point to t."><g><rect x="70" y="92" width="46" height="34" class="svg-box"/><rect x="116" y="92" width="30" height="34" class="svg-box"/><text x="93.0" y="114" text-anchor="middle" class="svg-ink mono">2</text></g><path d="M131.0 109.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="92" width="46" height="34" class="svg-box"/><rect x="236" y="92" width="30" height="34" class="svg-box"/><text x="213.0" y="114" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 109.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="92" width="46" height="34" class="svg-box"/><rect x="356" y="92" width="30" height="34" class="svg-box"/><text x="333.0" y="114" text-anchor="middle" class="svg-ink mono">4</text></g><path d="M371.0 109.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="92" width="46" height="34" class="svg-box"/><rect x="476" y="92" width="30" height="34" class="svg-box"/><text x="453.0" y="114" text-anchor="middle" class="svg-ink mono">6</text></g><path d="M491.0 109.0 h18 V146 H54 V109.0 h12" class="svg-line" marker-end="url(#ah)"/><text x="82" y="166" class="svg-ink mono" font-size="13">Head</text><path d="M88 153 V130" class="svg-line" marker-end="url(#ah)"/><text x="442" y="166" class="svg-ink mono" font-size="13">p</text><path d="M448 153 V130" class="svg-line" marker-end="url(#ah)"/><g><rect x="20" y="34" width="46" height="34" class="svg-mark"/><rect x="66" y="34" width="30" height="34" class="svg-mark"/><text x="43.0" y="56" text-anchor="middle" class="svg-ink mono">1</text></g><text x="24" y="28" class="svg-ink mono" font-size="13">t (new node)</text><path d="M81.0 51.0 C111.0 51.0,90 62,90 90" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -1005,6 +1216,11 @@ is allowed and the second one stops.</p>
   Otherwise <code>p-&gt;next = Head-&gt;next; free(Head); Head = p-&gt;next;</code></li>
   <li><b>Other pos</b>: move p pos−2 steps (p is the node before), <code>q = p-&gt;next; p-&gt;next = q-&gt;next; free(q);</code></li>
 </ul>
+<p>Deleting Head: some other node must become Head; he picks the <b>next</b> node. The last node must then point to it,
+so p walks to the last node first: <span class="cx bad">O(n)</span>. If that walk ends with <code>p == Head</code>, Head is the only node;
+without that check <code>Head = p-&gt;next</code> would point at freed memory.
+Deleting at another position needs only <b>one</b> pointer brought to the node <i>before</i> (to delete the 4th node, p moves 2 times),
+then <code>q = p-&gt;next</code>; no tail pointer dragged from the start. Fastest case: deleting the 2nd node, <span class="cx good">O(1)</span>.</p>
 
 <pre class="code" data-file="main.c">
 #include &lt;stdio.h&gt;
@@ -1110,11 +1326,17 @@ int main(void) {
 1 2 3 4 5 6 7 
 deleted 1: 2 3 4 5 6 7 
 deleted 4: 2 3 5 6 7</pre>
+<p>His runs on <code>2 3 4 5 6</code>: <code>Insert(2, 10)</code> → 2 3 10 4 5 6; <code>Insert(5, 10)</code> → 2 3 4 5 6 10;
+<code>Insert(0, 10)</code> → 10 2 3 4 5 6. <code>Delete(1)</code> → 3 4 5 6; <code>Delete(2)</code> → 2 4 5 6; <code>Delete(5)</code> → 2 3 4 5;
+<code>Delete(8)</code> → unchanged (invalid index, returns -1). He leaves the rest (count, sum, max, search …) on a circular list to you.</p>
 
 <!-- ============================================================ -->
 <h2 id="doubly">13. Doubly linked list</h2>
 <p>Each node has three parts: <code>prev</code>, <code>data</code>, <code>next</code>. You can move both ways, and deleting a node
 needs only that node (its prev is stored). Cost: one more pointer per node (more memory) and more links to fix on every change.</p>
+<p>The lists before this are <b>singly</b> linked lists. A doubly linked list can be walked <b>bi-directionally</b>.
+His examples: a browser's Back / Forward buttons, and scrolling up and down your phone's contact list.
+"That's all the benefit: access in either direction. Nothing more." All operations are the same ones you did on a singly list.</p>
 
 <pre data-file="dnode.c" class="code">
 struct Node {
@@ -1136,6 +1358,14 @@ struct Node {
   <code>t-&gt;next = p-&gt;next; t-&gt;prev = p; if (p-&gt;next) p-&gt;next-&gt;prev = t; p-&gt;next = t;</code>
   The <code>if</code> handles inserting after the last node.</li>
 </ul>
+<table>
+  <tr><th>Case</th><th>Links changed</th><th>Extra pointers</th><th>Time</th></tr>
+  <tr><td>Before first</td><td>3 (only 2 if the list is empty)</td><td>1 (t)</td><td><span class="cx good">O(1)</span></td></tr>
+  <tr><td>At index k</td><td>4 (only 3 after the last node)</td><td>2 (t, p)</td><td>min O(1) after the 1st node, max <span class="cx bad">O(n)</span></td></tr>
+</table>
+<p>His example: insert 10 at index 4 in 6, 9, 3, 7, 2: p walks to the 4th node (7). Links in order:
+① <code>t-&gt;next = p-&gt;next</code> ② <code>t-&gt;prev = p</code> ③ <code>p-&gt;next-&gt;prev = t</code> ④ <code>p-&gt;next = t</code>.
+Now 7 → 10 → 2 forwards and 2 → 10 → 7 backwards. Step ③ must come before ④, and only if <code>p-&gt;next</code> exists.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 560 184" role="img" aria-label="Insert 25 after p (node 20): set t&#x27;s two links first, then fix the neighbours."><g><rect x="70" y="92" width="30" height="34" class="svg-box"/><rect x="100" y="92" width="46" height="34" class="svg-box"/><rect x="146" y="92" width="30" height="34" class="svg-box"/><text x="123.0" y="114" text-anchor="middle" class="svg-ink mono">10</text></g><path d="M161.0 103.33333333333333 H218" class="svg-line" marker-end="url(#ah)"/><text x="81.0" y="119.66666666666667" class="svg-muted mono" font-size="11">/</text><g><rect x="220" y="92" width="30" height="34" class="svg-box"/><rect x="250" y="92" width="46" height="34" class="svg-box"/><rect x="296" y="92" width="30" height="34" class="svg-box"/><text x="273.0" y="114" text-anchor="middle" class="svg-ink mono">20</text></g><path d="M311.0 103.33333333333333 H368" class="svg-line" marker-end="url(#ah)" stroke-dasharray="4 3" opacity="0.35"/><g><rect x="370" y="92" width="30" height="34" class="svg-box"/><rect x="400" y="92" width="46" height="34" class="svg-box"/><rect x="446" y="92" width="30" height="34" class="svg-box"/><text x="423.0" y="114" text-anchor="middle" class="svg-ink mono">30</text></g><text x="457.0" y="108.33333333333333" class="svg-muted mono" font-size="12">/</text><path d="M385.0 114.66666666666667 H328" class="svg-line" marker-end="url(#ah)"/><text x="232" y="166" class="svg-ink mono" font-size="13">p</text><path d="M238 153 V130" class="svg-line" marker-end="url(#ah)"/><g><rect x="295.0" y="34" width="30" height="34" class="svg-mark"/><rect x="325.0" y="34" width="46" height="34" class="svg-mark"/><rect x="371.0" y="34" width="30" height="34" class="svg-mark"/><text x="348.0" y="56" text-anchor="middle" class="svg-ink mono">25</text></g><text x="299.0" y="28" class="svg-ink mono" font-size="13">t (new node)</text><path d="M386.0 51.0 C410.0 51.0,390 68,390 90" class="svg-line" marker-end="url(#ah)"/><path d="M311.0 96 C311.0 62,265.0 51.0,293.0 51.0" class="svg-line" marker-end="url(#ah)"/></svg>
@@ -1148,10 +1378,23 @@ struct Node {
   <li><b>Node p</b> at pos (move p pos−1 steps; no tail pointer needed):
   <code>p-&gt;prev-&gt;next = p-&gt;next; if (p-&gt;next) p-&gt;next-&gt;prev = p-&gt;prev; free(p);</code></li>
 </ul>
+<p>Deleting at a position involves 3 nodes (the one before, the node, the one after), but <b>one pointer is enough</b>:
+put p on the node itself (pos−1 moves) and reach both neighbours with <code>p-&gt;prev</code> and <code>p-&gt;next</code>.
+Time: first node <span class="cx good">O(1)</span>; other positions from O(1) (2nd node: the loop does not run) to <span class="cx bad">O(n)</span> (last node).
+"If you try to access null's next or null's previous, that's an error": that is why both <code>if</code> guards are there
+(the deleted first node may have been the only one; p may be the last node).
+When coding it he got an "unused variable q" warning: a hint that the doubly delete really needs only p.</p>
+
+<p>Display, count, sum, max, min and search are <b>exactly the same code</b> as the singly list: you only walk forward
+with <code>p = p-&gt;next</code> until NULL. Only the node structure is different.</p>
 
 <h3>Reverse</h3>
-<p>Just <b>swap prev and next in every node</b>, moving with the old next (which is now <code>p-&gt;prev</code>).
-When <code>p-&gt;next</code> becomes NULL after the swap, p is the new first.</p>
+<p>Just <b>swap prev and next in every node</b>. After the swap the old next is stored in <code>prev</code>,
+so move with <code>p = p-&gt;prev</code>. On the new node (not yet swapped), if <code>p-&gt;next == NULL</code> it is the
+old last node, so it becomes the new <code>first</code>.</p>
+<p>The bug from the video: on the whiteboard he wrote <code>if (p-&gt;next == NULL) first = p;</code>. Running it crashed: after the last node
+is swapped, <code>p = p-&gt;prev</code> makes p NULL, and <code>p-&gt;next</code> reads through NULL.
+The fix: <code>if (p != NULL &amp;&amp; p-&gt;next == NULL) first = p;</code> (check p first; <code>&amp;&amp;</code> stops early).</p>
 
 <pre class="code" data-file="main.c">
 #include &lt;stdio.h&gt;
@@ -1251,6 +1494,9 @@ int main(void) {
 deleted 5 and 20
 10 &lt;-&gt; 25 &lt;-&gt; 30 &lt;-&gt; 40 &lt;-&gt; 50
 50 &lt;-&gt; 40 &lt;-&gt; 30 &lt;-&gt; 25 &lt;-&gt; 10</pre>
+<p>His runs on <code>10 20 30 40 50</code>: <code>Insert(2, 25)</code> → 10 20 25 30 40 50; <code>Insert(5, 25)</code> → … 50 25;
+<code>Insert(0, 25)</code> → 25 10 20 30 40 50. <code>Delete(1)</code> → 20 30 40 50; <code>Delete(5)</code> → 10 20 30 40;
+<code>Delete(3)</code> → 10 20 40 50. Reverse → 50 40 30 20 10.</p>
 
 <div class="box warn"><span class="box-title">⚠️ Careful</span>
 <p><code>printf("%d %d", Delete(1), Delete(3))</code>: C does not fix the order in which function arguments are evaluated.
@@ -1262,6 +1508,13 @@ Do not rely on this in real code: call them on separate lines.</p></div>
 <p>Doubly + circular: <code>last-&gt;next = Head</code> and <code>Head-&gt;prev = last</code>. Now the last node is reachable in
 <span class="cx good">O(1)</span> as <code>Head-&gt;prev</code>, so inserting at either end is O(1). This is exactly how <code>std::list</code>
 is usually built (with a dummy "sentinel" node).</p>
+<p>Display is the same do-while as the singly circular list: <code>do { print; p = p-&gt;next; } while (p != Head);</code>
+Insert before Head (his example 6, 9, 2, 7, 8, new node t): in a plain doubly list 3 links change; here the last
+node's next must also change, so <b>4 links</b>:
+<code>t-&gt;next = Head; t-&gt;prev = Head-&gt;prev; Head-&gt;prev-&gt;next = t; Head-&gt;prev = t;</code>
+No walk is needed: the last node is simply <code>Head-&gt;prev</code>, so it is <span class="cx good">O(1)</span>.
+Result: t → 6 → 9 → 2 → 7 → 8 → t. He leaves the rest as an exercise: write the full Insert (before Head and at any index)
+and Delete for this list.</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 520 150" role="img" aria-label="Circular doubly linked list with three nodes">
@@ -1324,23 +1577,52 @@ int main(void) {
   <tr><td>Singly linear</td><td>1</td><td>Simple, least memory; insert at front O(1)</td><td>Only forward; delete needs predecessor</td></tr>
   <tr><td>Singly circular</td><td>1</td><td>Cycle through elements again and again</td><td>Insert/delete at head needs the last node (O(n)) unless you keep a tail pointer</td></tr>
   <tr><td>Doubly linear</td><td>2</td><td>Move both ways; delete a known node O(1)</td><td>Extra pointer per node; 4 links to fix</td></tr>
-  <tr><td>Doubly circular</td><td>2</td><td>Both ends reachable in O(1); no NULL checks</td><td>Most memory and most link updates</td></tr>
+  <tr><td>Doubly circular</td><td>2</td><td>Both ends reachable in O(1); no NULL checks. Best all-round list: his recommendation when memory is not a constraint</td><td>Same memory as doubly linear (2 pointers per node); always 4 links to fix on insert</td></tr>
 </table>
+
+<table>
+  <tr><th></th><th>Singly linear</th><th>Singly circular</th><th>Doubly linear</th><th>Doubly circular</th></tr>
+  <tr><td>Extra space (n nodes)</td><td>n pointers</td><td>n</td><td>2n</td><td>2n</td></tr>
+  <tr><td>Traverse</td><td>forward</td><td>forward, circular</td><td>both ways</td><td>both ways, circular</td></tr>
+  <tr><td>Insert before first</td><td>O(1)</td><td><span class="cx bad">O(n)</span></td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Insert at index: links</td><td>2</td><td>2</td><td>4 (3 at the end)</td><td>4</td></tr>
+  <tr><td>Delete first: time, links</td><td>O(1), 0</td><td><span class="cx bad">O(n)</span>, 1</td><td>O(1), 1</td><td>O(1), 2</td></tr>
+  <tr><td>Delete at index: links</td><td>1</td><td>1</td><td>2 (1 for the last)</td><td>2</td></tr>
+  <tr><td>Delete a node you already point to</td><td>O(n) (need the previous node)</td><td>O(n)</td><td>O(1)</td><td>O(1)</td></tr>
+</table>
+<p>Insert/delete at any index is min O(1), max O(n) in all four. Only the singly circular list pays O(n) at the head.</p>
+<div class="box tip"><span class="box-title">💡 Which one to use?</span>
+<p>Depends on the need. Only going forward (e.g. a queue) → singly. Need to cycle → circular.
+If memory is not a constraint, he says you can "blindly" pick the <b>circular doubly</b> list: both directions and circular,
+and it costs no more than the plain doubly list. For a device with very little memory, use the singly list.
+Courses teach them one feature at a time (singly → circular → doubly → circular doubly) because the last one is
+confusing if you see it first. He also says Java has only one <code>LinkedList</code> and calls it circular
+(🔍 not in the video: today's Java <code>LinkedList</code> is a doubly linked list with first/last pointers; old JDK versions used a
+circular list with a header node).</p></div>
 
 <table>
   <tr><th>Point</th><th>Array</th><th>Linked list</th></tr>
   <tr><td>Memory</td><td>Stack or heap, one contiguous block</td><td>Heap only, scattered nodes</td></tr>
   <tr><td>Size</td><td>Fixed when created</td><td>Grows / shrinks at run time</td></tr>
   <tr><td>Space per element</td><td>Only data</td><td>Data + pointer(s) (an int node takes 16 bytes on 64-bit)</td></tr>
+  <tr><td>Access speed</td><td>Direct (fastest for a stack array)</td><td>Always in the heap: indirect, two-step access through a pointer</td></tr>
   <tr><td>Access k-th element</td><td><span class="cx good">O(1)</span> random access</td><td><span class="cx">O(n)</span> sequential only</td></tr>
   <tr><td>Insert / delete at front</td><td><span class="cx bad">O(n)</span> shift</td><td><span class="cx good">O(1)</span></td></tr>
   <tr><td>Insert / delete at end</td><td><span class="cx good">O(1)</span> (if room)</td><td>O(n), or O(1) with a last pointer (insert)</td></tr>
   <tr><td>Binary search</td><td>Yes, O(log n)</td><td>No (no middle access)</td></tr>
   <tr><td>Sorting</td><td>Any sort; quick/heap sort fine</td><td>Merge sort and insertion sort suit lists best</td></tr>
   <tr><td>Cache</td><td>Very friendly</td><td>Poor (pointer chasing)</td></tr>
+  <tr><td>Use it when</td><td>You know the maximum size (else it is wasted or too small)</td><td>You do not know how many elements will come</td></tr>
 </table>
 <p>Bari's point: in the linked list the <b>work of moving data</b> is replaced by <b>changing links</b>. Shifting is gone, but
-finding the place is still a linear walk.</p>
+finding the place is still a linear walk. Inserting/deleting is equally efficient, only the sides differ: an array is O(1) on the
+right end and O(n) on the left (shift); a list is O(1) on the left and O(n) on the right (walk).</p>
+<p>But <b>moving data costs more than moving a pointer</b>: shifting an int moves a few bytes, shifting a 200-byte
+student record moves 200 bytes per element. A list never moves data, so for large records it wins.
+Binary search on a list: each step must walk from the first node to the middle, so in his count it becomes
+O(n log n) instead of O(log n): worse than plain linear search. "Select the data structure carefully depending on
+your requirement": small space → array; variable length → list; big records → list; always inserting on the right →
+array; always on the left → list.</p>
 
 <!-- ============================================================ -->
 <h2 id="challenge">16. Student challenges: middle element and intersection point</h2>
@@ -1350,11 +1632,26 @@ finding the place is still a linear walk.</p>
   <li><b>Method 2</b> (one pass): two pointers. <code>q</code> moves two steps, <code>p</code> one step. When q reaches the end, p is in the middle.</li>
   <li><b>Method 3</b>: push all node addresses on a stack, pop ⌊n/2⌋ of them, the top is the middle (O(n) extra space).</li>
 </ul>
+<p>Odd count: 7 nodes → the 4th node (3 on each side): ⌈7/2⌉ = 4, so move p 4−1 = 3 times.
+Even count: 6 nodes have no true middle; the 3rd or the 4th is fine. With 8 nodes Method 2 stops on the 4th.</p>
+<p>Method 2 trace (7 nodes): q moves 2 → not NULL → p moves 1; again and again; on the 4th round q becomes NULL
+after its first step, so p does <b>not</b> move: p is on the 4th node. Methods 1 and 2 do the <b>same amount of
+pointer movement</b>; Method 2 just does it in one scan. All three are <span class="cx">O(n)</span>.</p>
+<p>Method 3 trace: push addresses 100, 110, 130, 150, 200, 220, 240, 260 (8 nodes), pop ⌊8/2⌋ = 4, the top (150)
+is the 4th node. He first said ceil, then corrected himself to <b>floor</b>: for 7 nodes pop 3. Time n + n/2 = O(n).
+The stack must hold <b>node pointers</b>, not ints.</p>
 
 <h3>Intersection point of two lists</h3>
 <p>Two lists that join at some node and share the same tail (a "Y" shape). Bari pushes each list's addresses on its own stack,
 then pops both while the tops are <b>the same address</b>. The last equal address popped is the intersection.
 Compare <b>addresses</b>, not data: two different nodes can hold the same value.</p>
+<p>Why backwards: walking forwards one node at a time, the shorter list reaches the joining node first, so the two
+pointers never meet. From the <b>ends</b> the lists agree, and the first difference marks the joint. A singly list
+cannot go back, so a stack gives you the addresses in reverse.</p>
+<p>His example: list 1 = 100, 110, 130, 150, 200, 220, 240, 260 (8 nodes); list 2 = 300, 310, 330, 200, 220, 240, 260
+(7 nodes); 4 nodes shared. Pop both while equal: 260, 240, 220, 200 match; next tops 150 and 330 differ → stop.
+Keep the last popped address (200): that is the intersection. Time n + m for pushing, plus the pops: linear
+(he counts it as "3n").</p>
 
 <figure class="diagram">
   <svg viewBox="0 0 560 150" role="img" aria-label="Two linked lists merging into a shared tail">
@@ -1647,7 +1944,7 @@ int main() {
     <tr><td>Insert before first</td><td><code>t-&gt;next = first; first = t;</code></td><td>O(1)</td></tr>
     <tr><td>Insert after p</td><td><code>t-&gt;next = p-&gt;next; p-&gt;next = t;</code></td><td>O(n) to reach p</td></tr>
     <tr><td>Insert last (with last ptr)</td><td><code>last-&gt;next = t; last = t;</code></td><td>O(1)</td></tr>
-    <tr><td>Sorted insert</td><td>stop at first p-&gt;data &gt; x, insert after q</td><td>O(n)</td></tr>
+    <tr><td>Sorted insert</td><td>stop at first p-&gt;data &gt;= x, insert after q</td><td>O(n)</td></tr>
     <tr><td>Delete first</td><td><code>p = first; first = first-&gt;next; free(p);</code></td><td>O(1)</td></tr>
     <tr><td>Delete at pos</td><td><code>q-&gt;next = p-&gt;next; free(p);</code></td><td>O(n)</td></tr>
     <tr><td>Remove duplicates (sorted)</td><td>equal → <code>p-&gt;next = q-&gt;next; free(q);</code></td><td>O(n)</td></tr>
@@ -1656,8 +1953,8 @@ int main() {
     <tr><td>Merge sorted</td><td>third/last, attach smaller, cut</td><td>Θ(m+n)</td></tr>
     <tr><td>Loop check</td><td>p 1 step, q 2 steps, meet ⇒ loop</td><td>O(n)</td></tr>
     <tr><td>Circular display</td><td><code>do { …; p = p-&gt;next; } while (p != Head);</code></td><td>O(n)</td></tr>
-    <tr><td>Doubly insert after p</td><td><code>t-&gt;next = p-&gt;next; t-&gt;prev = p; p-&gt;next-&gt;prev = t; p-&gt;next = t;</code></td><td>O(n) to reach</td></tr>
-    <tr><td>Doubly delete p</td><td><code>p-&gt;prev-&gt;next = p-&gt;next; p-&gt;next-&gt;prev = p-&gt;prev;</code></td><td>O(1) once found</td></tr>
+    <tr><td>Doubly insert after p</td><td><code>t-&gt;next = p-&gt;next; t-&gt;prev = p; if (p-&gt;next) p-&gt;next-&gt;prev = t; p-&gt;next = t;</code></td><td>O(n) to reach</td></tr>
+    <tr><td>Doubly delete p</td><td><code>p-&gt;prev-&gt;next = p-&gt;next; if (p-&gt;next) p-&gt;next-&gt;prev = p-&gt;prev;</code></td><td>O(1) once found</td></tr>
     <tr><td>Doubly reverse</td><td>swap prev/next in every node</td><td>O(n)</td></tr>
     <tr><td>Middle</td><td>fast 2 steps, slow 1 step</td><td>O(n)</td></tr>
   </table>
@@ -1665,7 +1962,7 @@ int main() {
 
 </main>
 </div>
-<script src="../assets/app.js?v=20261201b"></script>
+<script src="../assets/app.js?v=20261208"></script>
 <script>
 (function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
