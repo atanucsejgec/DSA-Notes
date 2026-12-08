@@ -46,6 +46,7 @@ then go again. Questions you got wrong come back more often.</p>
 <div class="rv-bar">
   <button class="btn" type="button" id="rv-go">▶ New round of 10</button>
   <button class="btn" type="button" id="rv-wrong">Only my wrong ones</button>
+  <button class="btn" type="button" id="rv-reset">Reset my stats</button>
   <span class="rv-score" id="rv-score"></span>
 </div>
 <p class="rv-stats" id="rv-stats"></p>
@@ -144,6 +145,7 @@ then go again. Questions you got wrong come back more often.</p>
     render(pickRound(false));
     document.getElementById('rv-go').onclick = () => render(pickRound(false));
     document.getElementById('rv-wrong').onclick = () => render(pickRound(true));
+    document.getElementById('rv-reset').onclick = () => { stats = {}; save(); showStats(); render(pickRound(false)); };
     const setAll = (fn) => secsBox.querySelectorAll('input').forEach((i) => { i.checked = fn(Number(i.value)); });
     document.getElementById('rv-all').onclick = () => setAll(() => true);
     document.getElementById('rv-none').onclick = () => setAll(() => false);
