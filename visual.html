@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual algorithms · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=20261208g">
+<link rel="stylesheet" href="assets/visual.css?v=2">
+</head>
+<body data-root=".">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content vz-page">
+<p class="day-meta">🎬 Visual · <span id="vz-total">0</span> algorithms you can step through</p>
+<h1>Visual algorithms</h1>
+<p class="lead">Watch the C code run one line at a time. <b>Left</b>: the code, with the line running now in yellow
+and how many times each line has run. <b>Right</b>: what happens to the array, list, tree or graph, and the variables.
+Press <b>▶ Play</b>, or use <kbd>←</kbd> <kbd>→</kbd>. Then type <b>your own input</b> and run it again.</p>
+
+<div class="box tip"><span class="box-title">💡 How to learn with it</span>
+  <p>Before you press <kbd>→</kbd>, say out loud what the next line will do and what the variables will be. If you were
+  wrong, step back with <kbd>←</kbd> and find out why. Then write the code yourself in VS Code (open "Full program"
+  under the player) and check it gives the same output.</p>
+</div>
+
+<details class="vz-picker" id="vz-picker" open><summary>📚 All lessons <span id="vz-picksum"></span></summary>
+<div class="vz-list" id="vz-list"></div>
+</details>
+<section id="vz-lesson" hidden></section>
+</main>
+</div>
+<script src="assets/app.js?v=20261208g"></script>
+<script src="assets/visual-core.js?v=2"></script>
+<!-- lessons (keep in sync with visual/lessons/: tools/check_visual.mjs checks it) -->
+<script src="visual/lessons/recursion.js?v=2"></script>
+<script src="visual/lessons/arrays.js?v=2"></script>
+<script src="visual/lessons/strings-matrices.js?v=2"></script>
+<script src="visual/lessons/lists.js?v=2"></script>
+<script src="visual/lessons/stacks-queues.js?v=2"></script>
+<script src="visual/lessons/trees.js?v=2"></script>
+<script src="visual/lessons/sorting.js?v=2"></script>
+<script src="visual/lessons/hashing-graphs.js?v=2"></script>
+<script src="assets/visual.js?v=2"></script>
+</body>
+</html>

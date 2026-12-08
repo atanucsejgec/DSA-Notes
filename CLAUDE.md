@@ -14,6 +14,8 @@ like the videos. Every page shows the VS Code way (`main.c` / `main.cpp`, termin
 |------|------|
 | `index.html` | Home: section grid, study plan, VS Code setup |
 | `revise.html`, `search.html`, `cheatsheets.html` | Built in the browser from the section pages (`.quiz` cards, all text, `section.summary`). Keep those classes |
+| `visual.html`, `assets/visual*.{js,css}`, `visual/lessons/*.js` | 🎬 Visual algorithms: step player (code left, picture right, own input). Lesson format at the top of `assets/visual-core.js`. `visual.html` loads every lesson file |
+| `tools/check_visual.mjs [id…]` | Runs every lesson's trace and compiles code + main(input) for the default + 6 random inputs (`-Wall -Wextra -Werror`); the C output must equal the trace output. Writes `visual/index.json` ("Watch it" links on section pages). Must pass before commit |
 | `sections.json` | Drives sidebar, grid, prev/next: `{sec, title, part, file, tags}` |
 | `sections/sNN.html` | One page per section. **Copy the structure of `sections/_template.html`** |
 | `assets/styles.css`, `assets/app.js` | Shared look + logic. Bump `?v=` in every page when they change |
@@ -62,3 +64,6 @@ Markup the app enhances:
 - 2026-12-08: added `code/` (programs, practice starters, VS Code config), `revise.html` (mixed quiz, stats in localStorage
   `dsaReviseStats`), `search.html` (full-text), `cheatsheets.html`, solved ticks on problem tables (`dsaSolved`),
   correctness audit of all pages (~20 fixes).
+- 2026-12-08: added 🎬 `visual.html` (like PostgreSQL_Notes' Visual SQL): every on-screen value comes from trace(), checked
+  against the real C program. Open a step directly with `visual.html#<id>/<step>`. Test locally with
+  `python3 -m http.server` + headless `google-chrome --screenshot` (achrome can't open localhost).

@@ -53,6 +53,8 @@
     return out + esc(line.slice(last));
   }
 
+  window.DSA = { highlightLine };
+
   // ---------- code blocks → VS Code-like editor ----------
   function buildEditors() {
     document.querySelectorAll('.content pre.code').forEach((pre) => {
@@ -160,6 +162,7 @@
       </div>
       <div class="progress-line">${done} of ${days.length} sections read</div>
       <div class="progress-bar"><span style="width:${days.length ? (done / days.length) * 100 : 0}%"></span></div>
+      <a class="side-link" href="${ROOT}/visual.html">🎬 Visual algorithms (step by step)</a>
       <a class="side-link" href="${ROOT}/revise.html">🔁 Revision quiz (all sections)</a>
       <a class="side-link" href="${ROOT}/search.html">🔎 Search all notes</a>
       <a class="side-link" href="${ROOT}/cheatsheets.html">📄 All cheat sheets (printable)</a>`;
@@ -305,7 +308,23 @@
     if (note && note.classList.contains('solved-count')) note.textContent = `Solved ${n} of ${boxes.length} · total solved on the site: ${solvedSet().size}`;
   }
 
+  // ---------- section pages: links to the 🎬 Visual lessons of this section ----------
+  function buildWatch() {
+    if (!CURRENT) return;
+    fetch(`${ROOT}/visual/index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((all) => {
+      const mine = all.filter((l) => l.sec === CURRENT);
+      const learn = document.querySelector('.content .learn');
+      if (!mine.length || !learn) return;
+      const box = document.createElement('div');
+      box.className = 'box info vz-watch';
+      box.innerHTML = `<span class="box-title">🎬 Watch it step by step</span><p>See the code of this section run line by line, with your own input: ` +
+        mine.map((l) => `<a href="${ROOT}/visual.html#${encodeURIComponent(l.id)}">${esc(l.title)}</a>`).join(' · ') + '</p>';
+      learn.after(box);
+    }).catch(() => {});
+  }
+
   // ---------- start ----------
+  buildWatch();
   buildEditors();
   buildQuizzes();
   buildProblems();

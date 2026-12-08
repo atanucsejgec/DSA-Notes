@@ -9,6 +9,7 @@ programs with real output, an interactive "Try it" visualiser, practice tasks wi
 (tick them as solved), a quiz and a cheat sheet.
 
 Also on the site:
+- 🎬 [Visual algorithms](https://atanu.tech/DSA-Notes/visual.html): 50 algorithms you step through line by line (code left, array/list/tree/graph right), with your own input; every step is checked against the real C program (`node tools/check_visual.mjs`)
 - 🔁 [Revision quiz](https://atanu.tech/DSA-Notes/revise.html): mixed questions from every section, repeats the ones you get wrong
 - 🔎 [Search all notes](https://atanu.tech/DSA-Notes/search.html)
 - 📄 [All cheat sheets on one printable page](https://atanu.tech/DSA-Notes/cheatsheets.html)
