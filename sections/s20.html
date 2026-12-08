@@ -298,7 +298,7 @@ next cells one by one until we find a free one:</p>
 <p>Search 74: h = 4. Check 4 (43), 5 (45), 6 (26), 7 (25), 8 (74) ✓ found. Search 40: h = 0. Check 0 (30), 1 (29),
 2 is <b>empty</b> → stop, not found. <mark>A search stops at the key or at an empty cell.</mark></p>
 <p>Bari's 74 search takes <b>5 comparisons</b> even though 74 "belongs" to index 4. Searching 34 (not present) also has to
-compare against 43, 45, 26, 25, 74, keys that belong to other indices, before it hits an empty cell. That is why clusters
+compare against 43, 45, 26, 25, 74, 19, 30, 29 (wrapping round), keys that belong to other indices, before it hits an empty cell. That is why clusters
 hurt.</p>
 
 <h3>Analysis and problems</h3>
@@ -396,7 +396,7 @@ int main(void) {
 <p>Bari's coding hint: to turn the linear probing program into quadratic probing, replace every <code>index + i</code>
 with <code>index + i * i</code>.</p>
 <p>Keys are spread out instead of lying in one run, so <b>primary clustering</b> is avoided. Keys with the same home cell
-still follow the same probe path (3, 4, 7, 12…), which is called <b>secondary clustering</b>, but it is milder.</p>
+still follow the same probe path (3, 4, 7, 2, 9…), which is called <b>secondary clustering</b>, but it is milder.</p>
 <p>Analysis (from the video): successful ≈ <b>−(1/λ)·ln(1−λ)</b>, unsuccessful ≈ <b>1/(1−λ)</b>. Keep λ ≤ 0.5.</p>
 <div class="box info"><span class="box-title">🔍 Not in the video: quadratic probing may miss free cells</span>
   <p>With i² jumps, not every cell is visited. With a <b>prime</b> table size and λ ≤ 0.5, quadratic probing is

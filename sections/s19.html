@@ -104,7 +104,7 @@ must not destroy the result of the first sort among equal keys.</p>
   <tr><th>Index based (no element-to-element comparison)</th><th></th></tr>
   <tr><td>Count sort, Bin / Bucket sort, Radix sort</td><td><span class="cx good">O(n)</span> but use a lot of memory</td></tr>
 </table>
-<p>Heap sort was covered with heaps (Section 15/16) and tree sort is "insert into a BST, then inorder". This section does the rest.
+<p>Heap sort was covered with heaps (Section 18) and tree sort is "insert into a BST, then inorder". This section does the rest.
 Bari's way to remember the groups: "n² sorting" means bubble, insertion or selection; "n log n sorting" means heap, merge,
 quick or tree sort; shell sort (n<sup>1.5</sup>) sits between them; the index-based sorts are O(n), so they are faster, but
 they pay for it with a lot of memory. No single sort is "the best": you pick one by the criteria above.</p>
@@ -1410,7 +1410,7 @@ Compare the counters for the same input: try a sorted list with Bubble vs Insert
   <tr><td>Selection</td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✗</td><td>✗</td><td><b>O(n)</b></td></tr>
   <tr><td>Quick</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(log n) stack</td><td>✗</td><td>✗</td><td>O(n²)</td></tr>
   <tr><td>Merge</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td>O(n)</td><td>✓</td><td>✗</td><td>n log n copies</td></tr>
-  <tr><td>Heap (Sec. 15/16)</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td>O(1)</td><td>✗</td><td>✗</td><td>O(n log n)</td></tr>
+  <tr><td>Heap (Sec. 18)</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td><span class="cx good">O(n log n)</span></td><td>O(1)</td><td>✗</td><td>✗</td><td>O(n log n)</td></tr>
   <tr><td>Shell (n/2 gaps)</td><td><span class="cx good">O(n log n)</span></td><td><span class="cx">≈O(n<sup>1.5</sup>)</span></td><td><span class="cx bad">O(n²)</span></td><td>O(1)</td><td>✗</td><td>✓</td><td>—</td></tr>
   <tr><td>Count</td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td>O(max)</td><td>✓*</td><td>✗</td><td>—</td></tr>
   <tr><td>Bin / Bucket</td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td><span class="cx good">O(n+max)</span></td><td>O(n+max)</td><td>✓</td><td>✗</td><td>—</td></tr>
