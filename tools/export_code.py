@@ -45,12 +45,43 @@ def main():
             out = sub / f'{n:02d}-{stem}.{ext}'
             out.write_text(code)
             files.append(out.relative_to(OUT / sec).as_posix())
+        # practice starters: task text as a comment + empty main, in the language of the solution
+        for k, part in enumerate(src.split('<div class="task">')[1:], 1):
+            body = part.split('</details>', 1)[0]
+            head = re.search(r'<h3>(.*?)</h3>', body, re.S)
+            before = body.split('<details', 1)[0]
+            text = re.sub(r'<h3>.*?</h3>', '', before, flags=re.S)
+            text = re.sub(r'<(?!/?(p|li|br)\b)[^>]+>', '', text)
+            text = re.sub(r'</?(p|li|br)[^>]*>', '\n', text)
+            text = html.unescape(text)
+            lines = [l.strip() for l in text.split('\n') if l.strip()]
+            sol = re.search(r'data-file="([^"]+\.(c|cpp))"', body)
+            ext = sol[2] if sol else 'c'
+            name = html.unescape(re.sub('<[^>]+>', '', head[1])).strip() if head else f'Task {k}'
+            slug = re.sub(r'[^a-z0-9]+', '-', re.sub(r'^\d+\.\s*', '', name).lower()).strip('-')[:40]
+            wrapped = []
+            for l in lines:
+                while len(l) > 100:
+                    cut = l.rfind(' ', 0, 100)
+                    cut = cut if cut > 0 else 100
+                    wrapped.append(l[:cut]); l = l[cut:].lstrip()
+                wrapped.append(l)
+            inc = '#include <iostream>\nusing namespace std;\n' if ext == 'cpp' else '#include <stdio.h>\n#include <stdlib.h>\n'
+            stub = ('/*\n * ' + name + f'  (Section {sec[1:]}: {title})\n *\n' +
+                    ''.join(f' * {l}\n' for l in wrapped) +
+                    ' *\n * Try it yourself first. The solution is on the page under "Show solution".\n */\n' +
+                    inc + '\nint main() {\n    // your code here\n    return 0;\n}\n')
+            d = OUT / sec / 'practice'
+            d.mkdir(parents=True, exist_ok=True)
+            out = d / f'{k:02d}-{slug}.{ext}'
+            out.write_text(stub)
         rows.append((sec, title, files))
     lines = ['# Code from the DSA notes', '',
              'Every program from the notes site, one folder per section. Open this folder in VS Code.', '',
              'Run a C file: `gcc -std=c17 -Wall file.c -o main -lm && ./main`  ',
              'Run a C++ file: `g++ -std=c++17 -Wall file.cpp -o main && ./main`', '',
              '`snippets/` holds pieces that are not complete programs (or need typed input/addresses).', '',
+             '`practice/` holds starter files for the 🏋️ practice tasks: the task as a comment and an empty `main`.', '',
              'Made by `python3 -I tools/export_code.py` from the pages — do not edit here, edit the page.', '',
              '| Section | Topic | Programs |', '|---|---|---|']
     for sec, title, files in rows:

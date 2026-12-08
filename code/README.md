@@ -7,6 +7,8 @@ Run a C++ file: `g++ -std=c++17 -Wall file.cpp -o main && ./main`
 
 `snippets/` holds pieces that are not complete programs (or need typed input/addresses).
 
+`practice/` holds starter files for the 🏋️ practice tasks: the task as a comment and an empty `main`.
+
 Made by `python3 -I tools/export_code.py` from the pages — do not edit here, edit the page.
 
 | Section | Topic | Programs |
