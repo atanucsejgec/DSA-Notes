@@ -299,7 +299,7 @@ with a thousand nodes.</p>
 rotation still counts as <b>one</b> rotation that has two steps ("the person is one, only his size is double"). The
 direct method for LR / RL: send the newly inserted (middle) node up to the imbalanced node's place, and the old root
 slides down to the right (LR) or left (RL).</p>
-<p><b>The idea behind AVL</b>: 3 keys can form 2n!/(n!(n+1)!) = <b>5</b> different BSTs (the Catalan number). Four of them
+<p><b>The idea behind AVL</b>: 3 keys can form (2n)!/(n!·(n+1)!) = 6!/(3!·4!) = <b>5</b> different BSTs (the Catalan number). Four of them
 have height 3 (a chain), only one has the minimum height 2. All 4 rotations simply turn one of the four tall shapes
 into that one short shape: every rotation ends with the same picture, middle key on top.</p>
 

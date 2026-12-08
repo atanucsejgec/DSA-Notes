@@ -1001,7 +1001,7 @@ int isLoop(struct Node *f) {
         q = q-&gt;next;
         q = q ? q-&gt;next : q;
     } while (p &amp;&amp; q &amp;&amp; p != q);
-    return p == q ? 1 : 0;     // met: loop; otherwise q reached NULL: linear
+    return (p &amp;&amp; p == q) ? 1 : 0;   // met on a real node: loop; reached NULL: linear
 }
 
 int main(void) {
@@ -1023,7 +1023,7 @@ loop never stops on a list with a loop. His demo makes the loop on <code>10 20 3
 
 <div class="box warn"><span class="box-title">⚠️ Careful</span>
 <p>In a list with no loop, <code>p</code> and <code>q</code> could both become NULL at the end, and <code>p == q</code> would then say "loop".
-With 2 or more nodes that cannot happen here, because <code>q</code> is always ahead of <code>p</code>, so q hits NULL first and the loop stops with p non-NULL. With a <b>single node</b> both become NULL in the first step and this code wrongly says "loop".
+With 2 or more nodes that cannot happen, because <code>q</code> is always ahead of <code>p</code>, so q hits NULL first and the loop stops with p non-NULL. But with a <b>single node</b> both become NULL in the first step, and the video's <code>return p == q</code> wrongly says "loop". That is why the code above returns <code>(p &amp;&amp; p == q)</code>: they must meet on a real node.
 Many people write the safer version: <code>while (q &amp;&amp; q-&gt;next) { p = p-&gt;next; q = q-&gt;next-&gt;next; if (p == q) return 1; } return 0;</code></p></div>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>

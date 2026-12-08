@@ -636,7 +636,7 @@ n comparisons, but still "about n".</p>
     <rect x="380" y="54" width="180" height="20" rx="4" class="svg-mark"/><text x="455" y="69" class="svg-ink mono">n−1</text>
     <rect x="400" y="80" width="160" height="20" rx="4" class="svg-mark"/><text x="465" y="95" class="svg-ink mono">n−2</text>
     <text x="470" y="118" class="svg-ink mono">⋮</text>
-    <text x="360" y="145" class="svg-muted">n levels: n+(n−1)+…+1 = n(n+1)/2</text>
+    <text x="360" y="145" class="svg-muted">n levels: n+(n−1)+…+2 ≈ n(n+1)/2</text>
   </svg>
   <figcaption>The shape of the recursion tree decides the time.</figcaption>
 </figure>
@@ -1618,7 +1618,7 @@ Mita 75
 <div class="quiz">
   <p class="q">Quick sort with the first element as pivot is slowest when the list is:</p>
   <ol class="opts"><li>Random</li><li data-correct>Already sorted</li><li>All different</li><li>Of even length</li></ol>
-  <p class="why">The pivot is always the minimum, so each partition only removes one element: n(n+1)/2 comparisons, O(n²).</p>
+  <p class="why">The pivot is always the minimum, so each partition only removes one element: about n(n+1)/2 comparisons (exactly n(n+1)/2 − 1), O(n²).</p>
 </div>
 <div class="quiz">
   <p class="q">Extra space used by recursive merge sort is:</p>
