@@ -270,3 +270,8 @@ pre.code, pre.code *, pre.output, code, kbd, svg .mono, svg text.mono {
 [data-theme="dark"] .diff-m { color: #f2c230; }
 .side-link { display: block; margin: .8rem 0 0; font-size: .9rem; font-weight: 700; text-decoration: none; }
 .side-link:hover { text-decoration: underline; }
+.solved-cell { width: 2.2rem; text-align: center; }
+.solved-cell input { width: 1.1rem; height: 1.1rem; accent-color: var(--green); cursor: pointer; }
+table.problems tr.solved td { background: color-mix(in srgb, var(--green) 10%, transparent); }
+table.problems tr.solved td a { text-decoration: line-through; text-decoration-color: var(--green); }
+.solved-count { font-size: .85rem; color: var(--muted); margin-top: -.5rem; }

@@ -228,6 +228,8 @@
       const read = readSet();
       grid.innerHTML = days.map((d) => `<a href="${dayUrl(d)}" class="${read.has(d.sec) ? 'read' : ''}" title="${esc(d.part)}"><b>${pad(d.sec)} · ${esc(d.part)}</b>${esc(d.title)}</a>`).join('');
     }
+    const sc = document.getElementById('solved-total');
+    if (sc) sc.textContent = solvedSet().size;
     const list = document.getElementById('home-list');
     if (list) {
       list.innerHTML = days.map((d) => `<li><a href="${dayUrl(d)}"><span>${pad(d.sec)}</span><b>${esc(d.title)}</b></a></li>`).join('') ||
@@ -247,9 +249,53 @@
     });
   }
 
+
+  // ---------- problem tables: a "solved" tick per problem (stored in the browser) ----------
+  const SOLVED_KEY = 'dsaSolved';
+  const solvedSet = () => { try { return new Set(JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]')); } catch { return new Set(); } };
+  function buildProblems() {
+    document.querySelectorAll('.content table.problems').forEach((t) => {
+      const rows = [...t.querySelectorAll('tr')];
+      rows.forEach((tr, i) => {
+        const link = tr.querySelector('a[href]');
+        const cell = document.createElement(i === 0 && !link ? 'th' : 'td');
+        cell.className = 'solved-cell';
+        if (i === 0 && !link) { cell.textContent = '✓'; cell.title = 'Solved'; tr.prepend(cell); return; }
+        if (link) {
+          const key = link.href.replace(/\/+$/, '');
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.setAttribute('aria-label', 'Solved: ' + link.textContent);
+          box.checked = solvedSet().has(key);
+          tr.classList.toggle('solved', box.checked);
+          box.addEventListener('change', () => {
+            const s = solvedSet();
+            box.checked ? s.add(key) : s.delete(key);
+            localStorage.setItem(SOLVED_KEY, JSON.stringify([...s]));
+            tr.classList.toggle('solved', box.checked);
+            updateCount(t);
+          });
+          cell.appendChild(box);
+        }
+        tr.prepend(cell);
+      });
+      const note = document.createElement('p');
+      note.className = 'solved-count';
+      t.after(note);
+      updateCount(t);
+    });
+  }
+  function updateCount(t) {
+    const boxes = [...t.querySelectorAll('input[type=checkbox]')];
+    const n = boxes.filter((b) => b.checked).length;
+    const note = t.nextElementSibling;
+    if (note && note.classList.contains('solved-count')) note.textContent = `Solved ${n} of ${boxes.length} · total solved on the site: ${solvedSet().size}`;
+  }
+
   // ---------- start ----------
   buildEditors();
   buildQuizzes();
+  buildProblems();
   buildMenu();
   fetch(`${ROOT}/sections.json`, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
