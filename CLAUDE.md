@@ -13,6 +13,7 @@ like the videos. Every page shows the VS Code way (`main.c` / `main.cpp`, termin
 | Path | Role |
 |------|------|
 | `index.html` | Home: section grid, study plan, VS Code setup |
+| `revise.html`, `search.html`, `cheatsheets.html` | Built in the browser from the section pages (`.quiz` cards, all text, `section.summary`). Keep those classes |
 | `sections.json` | Drives sidebar, grid, prev/next: `{sec, title, part, file, tags}` |
 | `sections/sNN.html` | One page per section. **Copy the structure of `sections/_template.html`** |
 | `assets/styles.css`, `assets/app.js` | Shared look + logic. Bump `?v=` in every page when they change |
@@ -58,5 +59,6 @@ Markup the app enhances:
 - 2026-12-01: site built and live (https://atanu.tech/DSA-Notes/). All 23 sections written from course PDFs/code/quizzes
   (transcripts did not exist yet), 250+ programs verified by the checker.
 - Checked against the video transcripts: all sections (s10 on 2026-12-08). All known doubts resolved.
-- 2026-12-08: added `code/` (every program as a file, `tools/export_code.py`) and `revise.html` (mixed revision quiz built
-  from every page's `.quiz` cards; stats in localStorage `dsaReviseStats`).
+- 2026-12-08: added `code/` (programs, practice starters, VS Code config), `revise.html` (mixed quiz, stats in localStorage
+  `dsaReviseStats`), `search.html` (full-text), `cheatsheets.html`, solved ticks on problem tables (`dsaSolved`),
+  correctness audit of all pages (~20 fixes).
