@@ -349,7 +349,7 @@ we count basic steps and keep only the biggest term, written with big-O. Mr. Bar
 does to the data</b>. His analogy: if a person makes bread in 20 minutes and a machine takes 4 to 5 hours, the
 machine is useless, so we want to know how long the machine's <b>procedure</b> takes. <code>n</code> means "some number
 of elements": 10, ten thousand or ten million, not a fixed value. He says "order of n" throughout; Big-O, Omega and
-Theta are explained at the end of the course (Section 23).</p>
+Theta are explained at the end of the course (Section 22, course folder 23).</p>
 
 <h3>Mr. Bari's examples on an array of n elements</h3>
 <ol>
@@ -528,7 +528,7 @@ n * log n      : 700</pre>
 <p>A <code>while</code> loop is analysed the same way: find how the variable changes and when it stops.
 <code>a = 1; while (a &lt; b) { a = a * 2; }</code> → <span class="cx good">O(log b)</span>.
 Mr. Bari's GCD-by-subtraction example <code>while (m != n) { if (m &gt; n) m = m - n; else n = n - m; }</code> takes at most
-about n steps (e.g. m = 16, n = 2 → 8 steps) → <span class="cx">O(n)</span>. If an <code>if</code> decides between
+about n steps (e.g. m = 16, n = 2 → 7 subtractions) → <span class="cx">O(n)</span>. If an <code>if</code> decides between
 "loop" and "no loop", there is a <b>best case</b> and a <b>worst case</b>; say both.</p>
 
 <pre class="code" data-file="whileloops.c">
@@ -561,8 +561,8 @@ gcd = 2 after 7 subtractions</pre>
 </div>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
-  <p>Big-O is an <b>upper bound</b>, Ω (omega) a lower bound, Θ (theta) a tight bound; Section 4 of the course
-  (asymptotic notations) covers them. Interview rule of thumb: a judge does about 10⁸ simple steps per second, so for
+  <p>Big-O is an <b>upper bound</b>, Ω (omega) a lower bound, Θ (theta) a tight bound; Section 22
+  (asymptotic notations, course folder 23) covers them. Interview rule of thumb: a judge does about 10⁸ simple steps per second, so for
   n = 10⁵ an O(n²) solution (10¹⁰) is too slow but O(n log n) (≈1.7×10⁶) is fine. Recursion also uses
   <b>stack space</b>: recursion depth n means O(n) space even without arrays.</p>
 </div>

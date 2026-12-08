@@ -704,8 +704,9 @@ int main(void) {
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
   <p>This is <b>binary exponentiation</b> (LeetCode 50). In real code: <code>pow()</code> from <code>&lt;math.h&gt;</code>
   works on <code>double</code>; for integers mod 10⁹+7 write the iterative version with <code>long long</code>. Note that
-  <code>m * m</code> can overflow <code>int</code> even when the final answer fits (as in the last call above, which is
-  harmless here only because its result is not used).</p>
+  <code>m * m</code> can overflow <code>int</code> even when the final answer fits: the call with n = 1 always squares <code>m</code>
+  once more for nothing (above 256 × 256 = 65536 is never used), and for <code>pow2(2, 17)</code> that unused square is
+  65536 × 65536, which overflows.</p>
 </div>
 
 <!-- ============================================================ -->

@@ -294,7 +294,7 @@ This formula <b>does</b> need n (the column lengths depend on n).</p>
 
 <div class="box warn"><span class="box-title">⚠️ Sign bug in the course PDF</span>
   <p>The "Lower-Triangular-C" PDF writes the index as <code>n*(j-1) + (j-2)*(j-1)/2 + i-j</code> (plus). The correct formula has a
-  <b>minus</b>: <code>n*(j-1) - (j-2)*(j-1)/2 + i-j</code>. With plus, j = 3 gives index 11 instead of 10, and the last cells run past
+  <b>minus</b>: <code>n*(j-1) - (j-2)*(j-1)/2 + i-j</code>. With plus, M[4][3] (n = 5) gives index 12 instead of 10, and the last cells run past
   the end of the array. The code below uses the correct version (the course's C++ text file also uses minus).
   In the C coding video he also <i>says</i> "plus (j−2)(j−1)/2"; in the C++ video he says "minus", which is right. His test matrix
   (1; 1 2; 1 2 3; …) still printed back correctly in the C video only because display used the same wrong formula as set, so
@@ -1286,7 +1286,7 @@ Column-major: 1 2 5 3 6 8 4 7 9 10
     <li>(i − 1) + j(j − 1)/2</li>
   </ol>
   <p class="why">Row-major: rows 1…i−1 hold 1 + 2 + … + (i−1) = i(i−1)/2 elements, then j−1 more in row i. Option 4 is the
-  upper triangular column-major formula with i and j swapped.</p>
+  upper triangular column-major formula (the right answer with i and j swapped).</p>
 </div>
 <div class="quiz">
   <p class="q">(Course quiz) An n × n array v is defined by v[i, j] = i − j for all 1 ≤ i, j ≤ n. The sum of all elements of v is:</p>
