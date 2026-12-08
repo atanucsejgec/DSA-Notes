@@ -212,6 +212,14 @@
       s.has(CURRENT) ? s.delete(CURRENT) : s.add(CURRENT);
       saveRead(s); label(); renderSidebar(days);
     });
+    const cur = days[i];
+    if (cur && /sections\/s\d\d\.html$/.test(cur.file)) {
+      const sec = cur.file.match(/s\d\d/)[0];
+      const code = document.createElement('p');
+      code.className = 'code-link';
+      code.innerHTML = `📁 All programs of this section as files for VS Code: <a href="https://github.com/atanucsejgec/DSA-Notes/tree/main/code/${sec}">code/${sec}</a>`;
+      main.appendChild(code);
+    }
     main.appendChild(btn);
     const prev = days[i - 1], next = days[i + 1];
     const nav = document.createElement('nav');
