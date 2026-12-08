@@ -275,7 +275,7 @@ so new people can line up there again.</p>
 <p><b>Mod gives circular values</b> (size 7): <code>(0+1)%7 = 1</code>, <code>(1+1)%7 = 2</code>, …,
 <code>(5+1)%7 = 6</code>, <code>(6+1)%7 = 7%7 = 0</code>, back to the start: 0,1,2,3,4,5,6,0,1,…</p>
 <p><b>Bari's trace (size 7)</b>: start <code>front = rear = 0</code>; insert 6 elements, rear reaches 6, front still 0: <b>full</b>
-(cell 0 stays empty). Delete two (front → 1 → 2). Insert one: rear wraps to 0. Try one more: rear would land on 2 = front,
+(cell 0 stays empty). Delete two (front → 1 → 2). Insert two: rear wraps to 0, then 1. Try one more: rear would land on 2 = front,
 and <code>front == rear</code> is the <b>empty</b> condition, so that insert must be refused. The cell where front points is
 always left empty, so 7 cells hold only 6 elements.</p>
 

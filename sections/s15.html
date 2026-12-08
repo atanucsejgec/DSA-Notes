@@ -70,7 +70,7 @@ smaller.</p>
 <h2 id="search">2. Searching in a BST</h2>
 <p>Start at the root. If the key equals the node, found. If smaller, go left; if bigger, go right. If you fall off the tree
 (NULL), it is not there. Each comparison throws away one whole subtree, just like binary search.</p>
-<p>Search 40 in the tree above: 30 → 40 &gt; 30, go right → 50 → 40 &lt; 50, go left → 40 found. <b>3 comparisons</b> = number
+<p>Search 40 in the first (valid) BST of section 1: 30 → 40 &gt; 30, go right → 50 → 40 &lt; 50, go left → 40 found. <b>3 comparisons</b> = number
 of levels on the path.</p>
 <pre data-lang="shell" class="code">
 Search(t, key):                 RSearch(t, key):

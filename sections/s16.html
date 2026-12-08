@@ -300,7 +300,7 @@ rotation still counts as <b>one</b> rotation that has two steps ("the person is 
 direct method for LR / RL: send the newly inserted (middle) node up to the imbalanced node's place, and the old root
 slides down to the right (LR) or left (RL).</p>
 <p><b>The idea behind AVL</b>: 3 keys can form 2n!/(n!(n+1)!) = <b>5</b> different BSTs (the Catalan number). Four of them
-have height 2 (a chain), only one has the minimum height 1. All 4 rotations simply turn one of the four tall shapes
+have height 3 (a chain), only one has the minimum height 2. All 4 rotations simply turn one of the four tall shapes
 into that one short shape: every rotation ends with the same picture, middle key on top.</p>
 
 <div class="box tip"><span class="box-title">💡 Only one rotation per insert</span>
@@ -501,9 +501,10 @@ into that one short shape: every rotation ends with the same picture, middle key
 <p><b>Only look 2 steps down.</b> From the imbalanced node, follow the insertion path just two steps: those 3 nodes decide
 the rotation. Whatever lies below the grandchild does not matter. Sir's examples:</p>
 <ul>
-  <li><b>LL on a bigger tree:</b> a balanced 9-node tree with root 20 (left child 10, whose left is 5; right child 30) gets
-  key 4 under 5. The root becomes imbalanced; from it the path goes left, left → LL. 10 moves up to the root, 20 goes
-  down to the right, and 10's old right subtree (25 with its right child) becomes 20's left subtree, untouched. Inserting
+  <li><b>LL on a bigger tree:</b> a balanced 9-node tree whose root has left child 20 (20's left child is 10, whose left is 5; 20's right
+  child is 25) gets key 4 under 5. The root becomes imbalanced; from it the path goes left, left → LL. 20 moves up to the
+  root, the old root goes down to the right, and 20's old right subtree (25 with its right child) becomes the old root's
+  left subtree, untouched. Inserting
   6 instead of 4 would also be LL: only the first two steps count.</li>
   <li><b>LR on a bigger tree:</b> insert 27 into a balanced tree with root 40; the path from 40 is left (20), right (30),
   then further down. 40 gets bf 2, 20 gets −1 → LR. 30 becomes the root, 40 goes right, 20 stays left with 10 and 5;
@@ -813,7 +814,7 @@ node with bf = ±2 and apply the right rotation.</p>
 
 <p>Notice in the RL step: the imbalanced node is <b>20</b>, not the root of the whole tree. And the root of the whole
 tree changed from 20 to 25. The final tree is a perfect tree of height 3 — the same keys in a plain BST would have
-height 5.</p>
+height 4 (40 → 20 → 25 → 22).</p>
 
 <div class="viz" id="viz-avl">
   <p class="viz-title">AVL insertion with balance factors and rotations</p>

@@ -973,8 +973,8 @@ A linear list is the straight track (q reaches NULL); a list with a loop is the 
 (or store the values, if they are unique). That needs O(n) extra memory; the two-pointer method needs none.</p>
 
 <figure class="diagram">
-  <svg viewBox="0 0 710 134" role="img" aria-label="A loop: the last node 12 points back to node 3."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">9</text></g><path d="M611.0 59.0 h18 V96 H228.0 V78" class="svg-line" marker-end="url(#ah)"/><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
-  <figcaption>A loop: the last node 12 points back to node 3.</figcaption>
+  <svg viewBox="0 0 710 134" role="img" aria-label="A loop: the last node 9 points back to node 3."><g><rect x="70" y="42" width="46" height="34" class="svg-box"/><rect x="116" y="42" width="30" height="34" class="svg-box"/><text x="93.0" y="64" text-anchor="middle" class="svg-ink mono">8</text></g><path d="M131.0 59.0 H188" class="svg-line" marker-end="url(#ah)"/><g><rect x="190" y="42" width="46" height="34" class="svg-box"/><rect x="236" y="42" width="30" height="34" class="svg-box"/><text x="213.0" y="64" text-anchor="middle" class="svg-ink mono">3</text></g><path d="M251.0 59.0 H308" class="svg-line" marker-end="url(#ah)"/><g><rect x="310" y="42" width="46" height="34" class="svg-box"/><rect x="356" y="42" width="30" height="34" class="svg-box"/><text x="333.0" y="64" text-anchor="middle" class="svg-ink mono">7</text></g><path d="M371.0 59.0 H428" class="svg-line" marker-end="url(#ah)"/><g><rect x="430" y="42" width="46" height="34" class="svg-box"/><rect x="476" y="42" width="30" height="34" class="svg-box"/><text x="453.0" y="64" text-anchor="middle" class="svg-ink mono">12</text></g><path d="M491.0 59.0 H548" class="svg-line" marker-end="url(#ah)"/><g><rect x="550" y="42" width="46" height="34" class="svg-box"/><rect x="596" y="42" width="30" height="34" class="svg-box"/><text x="573.0" y="64" text-anchor="middle" class="svg-ink mono">9</text></g><path d="M611.0 59.0 h18 V96 H228.0 V78" class="svg-line" marker-end="url(#ah)"/><text x="82" y="116" class="svg-ink mono" font-size="13">first</text><path d="M88 103 V80" class="svg-line" marker-end="url(#ah)"/></svg>
+  <figcaption>A loop: the last node 9 points back to node 3.</figcaption>
 </figure>
 
 <pre class="code" data-file="main.c">
@@ -1023,7 +1023,7 @@ loop never stops on a list with a loop. His demo makes the loop on <code>10 20 3
 
 <div class="box warn"><span class="box-title">⚠️ Careful</span>
 <p>In a list with no loop, <code>p</code> and <code>q</code> could both become NULL at the end, and <code>p == q</code> would then say "loop".
-That cannot happen here because <code>q</code> is always ahead of <code>p</code>, so q hits NULL first and the loop stops with p non-NULL.
+With 2 or more nodes that cannot happen here, because <code>q</code> is always ahead of <code>p</code>, so q hits NULL first and the loop stops with p non-NULL. With a <b>single node</b> both become NULL in the first step and this code wrongly says "loop".
 Many people write the safer version: <code>while (q &amp;&amp; q-&gt;next) { p = p-&gt;next; q = q-&gt;next-&gt;next; if (p == q) return 1; } return 0;</code></p></div>
 
 <div class="box info"><span class="box-title">🔍 Not in the video</span>
@@ -1380,7 +1380,7 @@ Now 7 → 10 → 2 forwards and 2 → 10 → 7 backwards. Step ③ must come bef
 </ul>
 <p>Deleting at a position involves 3 nodes (the one before, the node, the one after), but <b>one pointer is enough</b>:
 put p on the node itself (pos−1 moves) and reach both neighbours with <code>p-&gt;prev</code> and <code>p-&gt;next</code>.
-Time: first node <span class="cx good">O(1)</span>; other positions from O(1) (2nd node: the loop does not run) to <span class="cx bad">O(n)</span> (last node).
+Time: first node <span class="cx good">O(1)</span>; other positions from O(1) (2nd node: p moves only once) to <span class="cx bad">O(n)</span> (last node).
 "If you try to access null's next or null's previous, that's an error": that is why both <code>if</code> guards are there
 (the deleted first node may have been the only one; p may be the last node).
 When coding it he got an "unused variable q" warning: a hint that the doubly delete really needs only p.</p>
