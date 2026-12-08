@@ -41,6 +41,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
+html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -236,6 +237,9 @@ details.solution summary { cursor: pointer; color: var(--blue); font-weight: 700
   .menu-btn { display: inline-block; position: fixed; top: .7rem; right: .7rem; z-index: 30; background: var(--surface); }
   .content { padding-top: 3.5rem; }
   .compare { grid-template-columns: 1fr; }
+  .content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .content { overflow-wrap: anywhere; }
+  .viz-controls input { width: 5rem; }
   .grid100 { grid-template-columns: repeat(2, 1fr); }
 }
 @media print { .sidebar, .menu-btn, .pager, .read-btn { display: none; } .layout { display: block; } .terminal[hidden] { display: block; } }
