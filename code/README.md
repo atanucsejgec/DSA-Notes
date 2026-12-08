@@ -9,6 +9,8 @@ Run a C++ file: `g++ -std=c++17 -Wall file.cpp -o main && ./main`
 
 `practice/` holds starter files for the 🏋️ practice tasks: the task as a comment and an empty `main`.
 
+In VS Code (File → Open Folder → `code`): **Ctrl+Shift+B** compiles and runs the open file, **F5** debugs it with gdb.
+
 Made by `python3 -I tools/export_code.py` from the pages — do not edit here, edit the page.
 
 | Section | Topic | Programs |

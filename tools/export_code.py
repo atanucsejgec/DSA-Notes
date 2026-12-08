@@ -17,6 +17,53 @@ OUT = ROOT / 'code'
 CODE = re.compile(r'<pre ([^>]*class="code"[^>]*)>((?:(?!</pre>).)*)</pre>(\s*<pre ([^>]*class="output"[^>]*)>)?', re.S)
 TITLE = re.compile(r'<h1>(.*?)</h1>', re.S)
 
+TASKS = """{
+  // Ctrl+Shift+B: compile the open file (gcc for .c, g++ for .cpp) and run it in the terminal.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build current file",
+      "type": "shell",
+      "command": "mkdir -p '${workspaceFolder}/.build' && case '${fileExtname}' in .c) gcc -std=c17 -Wall -Wextra -g -O0 '${file}' -o '${workspaceFolder}/.build/${fileBasenameNoExtension}' -lm ;; *) g++ -std=c++17 -Wall -Wextra -g -O0 '${file}' -o '${workspaceFolder}/.build/${fileBasenameNoExtension}' ;; esac",
+      "problemMatcher": ["$gcc"],
+      "presentation": { "reveal": "always", "clear": true }
+    },
+    {
+      "label": "build and run current file",
+      "type": "shell",
+      "command": "'${workspaceFolder}/.build/${fileBasenameNoExtension}'",
+      "dependsOn": "build current file",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "focus": true }
+    }
+  ]
+}
+"""
+LAUNCH = """{
+  // F5: build the open file and debug it with gdb (breakpoints: click left of a line number).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug current file (gdb)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/.build/${fileBasenameNoExtension}",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${fileDirname}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "setupCommands": [
+        { "description": "Pretty printing for STL", "text": "-enable-pretty-printing", "ignoreFailures": true }
+      ],
+      "preLaunchTask": "build current file"
+    }
+  ]
+}
+"""
+
 
 def main():
     if OUT.exists():
@@ -82,12 +129,17 @@ def main():
              'Run a C++ file: `g++ -std=c++17 -Wall file.cpp -o main && ./main`', '',
              '`snippets/` holds pieces that are not complete programs (or need typed input/addresses).', '',
              '`practice/` holds starter files for the 🏋️ practice tasks: the task as a comment and an empty `main`.', '',
+             'In VS Code (File → Open Folder → `code`): **Ctrl+Shift+B** compiles and runs the open file, **F5** debugs it with gdb.', '',
              'Made by `python3 -I tools/export_code.py` from the pages — do not edit here, edit the page.', '',
              '| Section | Topic | Programs |', '|---|---|---|']
     for sec, title, files in rows:
         progs = sum(1 for f in files if not f.startswith('snippets/'))
         lines.append(f'| [{sec}]({sec}/) | {title} | {progs} (+{len(files) - progs} snippets) |')
     (OUT / 'README.md').write_text('\n'.join(lines) + '\n')
+    (OUT / '.vscode').mkdir()
+    (OUT / '.vscode' / 'tasks.json').write_text(TASKS)
+    (OUT / '.vscode' / 'launch.json').write_text(LAUNCH)
+    (OUT / '.gitignore').write_text('.build/\n')
     total = sum(len(f) for _, _, f in rows)
     print(f'{total} files written to code/')
 

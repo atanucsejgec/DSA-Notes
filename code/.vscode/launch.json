@@ -1,0 +1,23 @@
+{
+  // F5: build the open file and debug it with gdb (breakpoints: click left of a line number).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug current file (gdb)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/.build/${fileBasenameNoExtension}",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${fileDirname}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "setupCommands": [
+        { "description": "Pretty printing for STL", "text": "-enable-pretty-printing", "ignoreFailures": true }
+      ],
+      "preLaunchTask": "build current file"
+    }
+  ]
+}

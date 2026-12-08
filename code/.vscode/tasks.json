@@ -1,0 +1,21 @@
+{
+  // Ctrl+Shift+B: compile the open file (gcc for .c, g++ for .cpp) and run it in the terminal.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build current file",
+      "type": "shell",
+      "command": "mkdir -p '${workspaceFolder}/.build' && case '${fileExtname}' in .c) gcc -std=c17 -Wall -Wextra -g -O0 '${file}' -o '${workspaceFolder}/.build/${fileBasenameNoExtension}' -lm ;; *) g++ -std=c++17 -Wall -Wextra -g -O0 '${file}' -o '${workspaceFolder}/.build/${fileBasenameNoExtension}' ;; esac",
+      "problemMatcher": ["$gcc"],
+      "presentation": { "reveal": "always", "clear": true }
+    },
+    {
+      "label": "build and run current file",
+      "type": "shell",
+      "command": "'${workspaceFolder}/.build/${fileBasenameNoExtension}'",
+      "dependsOn": "build current file",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "focus": true }
+    }
+  ]
+}
