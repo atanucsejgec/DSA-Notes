@@ -540,7 +540,7 @@ count on every path after each step:</p>
   <tr><td>110</td><td>No predecessor below it, so successor 120 takes its place; the removed node is red → done.</td></tr>
   <tr><td>80</td><td>Black leaf → its NULL becomes <b>double black</b>. Sibling 120 is black with NULL (black) children → <b>recolour</b>: 120 red, and the parent, which was red, becomes black and absorbs the extra black.</td></tr>
   <tr><td>120</td><td>Red → just delete.</td></tr>
-  <tr><td>90</td><td>Black leaf → double black, sibling (40) is <b>red</b> → rotation at the parent: 40 moves up; the sibling's black child that crosses over becomes red. 40 has become the root, so it is coloured black. The crossing creates a new red-red pair, so a second (LR, zig-zag) rotation is needed.</td></tr>
+  <tr><td>90</td><td>Black leaf → its NULL becomes double black. The sibling (40) is <b>red</b> → rotation at the parent 70: 70 comes down, 40 moves up, and 40's right child 50 crosses over to 70's side. 50 was black and becomes <b>red</b>. 40 is now the root, so it is coloured black (a red root is not allowed). But 50 now sits on the same side as the red 60 → a new <b>red-red</b> conflict, so a second rotation is needed: a zig-zag (LR) rotation, 60 goes up and 70 comes down to its right. In his words: "with a red sibling you may have to perform rotations more than one time", just like AVL deletion.</td></tr>
 </table>
 <div class="box warn"><span class="box-title">⚠️ Warning from the lecture</span>
   <p>With a <b>red sibling</b> one rotation may not be the end: check again for a new red-red pair or a remaining double
