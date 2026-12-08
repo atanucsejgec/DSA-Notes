@@ -1029,7 +1029,7 @@ int main(void) {
 </pre>
 <pre class="output" data-open>(1,3) (1,2) (3,2) (1,3) (2,1) (2,3) (1,3)</pre>
 <p>Recurrence: <code>T(n) = 2T(n−1) + 1</code> → <code>2ⁿ − 1</code> moves → <span class="cx bad">O(2ⁿ)</span>.
-3 disks = 7 moves, 4 disks = 15, 64 disks (the usual telling of the legend) = 1.8 × 10¹⁹ moves.</p>
+3 disks = 7 moves, 4 disks = 15. In the video the temple legend has <b>16 golden discs</b>: 2¹⁶ − 1 = 65,535 moves. Most books tell the legend with 64 discs: 2⁶⁴ − 1 ≈ 1.8 × 10¹⁹ moves, which at one move per second takes about 585 billion years.</p>
 <ul>
   <li>Bari passes tower <b>numbers</b> 1, 2, 3 (ints) in variables A, B, C; inside a call, always read the variables'
   <i>current values</i> (in <code>TOH(2, 1, 3, 2)</code>, the variable C holds 2).</li>
