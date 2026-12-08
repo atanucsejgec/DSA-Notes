@@ -17,6 +17,7 @@ like the videos. Every page shows the VS Code way (`main.c` / `main.cpp`, termin
 | `sections/sNN.html` | One page per section. **Copy the structure of `sections/_template.html`** |
 | `assets/styles.css`, `assets/app.js` | Shared look + logic. Bump `?v=` in every page when they change |
 | `tools/check_pages.py sections/*.html` | Compiles every `.c`/`.cpp` code block that has an output block and compares stdout. Must pass before commit |
+| `tools/export_code.py` | Rebuilds `code/sNN/` (every program as a file for VS Code). Run after changing pages |
 | `tools/quiz.py <file.html>` | Print a course quiz: questions, options, `*` correct answer |
 | `transcripts/sNN/*.txt` | Whisper transcripts of the videos (gitignored). Made with `~/Desktop/Whisper GPU/transcribe -o transcripts/sNN "<course folder>"` |
 

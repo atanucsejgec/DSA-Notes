@@ -33,5 +33,7 @@ an interactive "Try it" visualiser, practice tasks with solutions, LeetCode prob
 | 22 | Asymptotic notations | [s22](sections/s22.html) |
 | 23 | Cheat sheet & interview roadmap | [s23](sections/s23.html) |
 
+All programs as files (open in VS Code): [`code/`](code/) — rebuilt with `python3 -I tools/export_code.py`.
+
 Run locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
 Check every code block: `python3 -I tools/check_pages.py sections/*.html`.
