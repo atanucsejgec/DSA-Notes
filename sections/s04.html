@@ -767,7 +767,8 @@ no extra <code>i</code>: the <code>for</code> has an empty init part). The recur
   <p>Bari's warning from the code video: <code>x</code> and <code>n</code> are both <code>int</code>, so <code>x / n * s</code>
   does an integer division first (1/2 = 0). Write <code>x * s / n</code> (s is double, so the product is double before
   dividing) or cast: <code>(double)x / n * s</code>. His run: <code>e(1, 10)</code> = 2.718282, <code>e(2, 10)</code> = 7.38871
-  (true 7.389, more terms fix it).</p>
+  (true value e² = 7.389056; more terms fix it). If you run the page's code you get 7.388995 for n = 10; 7.38871 is what
+  n = 9 gives, so his on-screen call probably used one term less.</p>
 </div>
 <pre class="code" data-file="horner.c">
 #include &lt;stdio.h&gt;
