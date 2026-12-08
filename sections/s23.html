@@ -84,7 +84,7 @@ Type in the box to filter the table.</p>
   <tr><td>Merge sort</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n)</td><td>stable · <a href="s19.html">s19</a></td></tr>
   <tr><td>Heap sort</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(1)</td><td>not stable · <a href="s18.html">s18</a></td></tr>
   <tr><td>Count sort</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)</td><td>O(k)</td><td>integer keys · <a href="s19.html">s19</a></td></tr>
-  <tr><td>Bin / bucket sort</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n²)</td><td>O(n + k)</td><td><a href="s19.html">s19</a></td></tr>
+  <tr><td>Bin / bucket sort</td><td>O(n + k)</td><td>O(n + k)</td><td>O(n + k)*</td><td>O(n + k)</td><td><a href="s19.html">s19</a> · *course bin sort (one bin per value). Bucket sort with value ranges (CLRS) can be O(n²) worst case</td></tr>
   <tr><td>Radix sort</td><td>O(d·(n + b))</td><td>O(d·(n + b))</td><td>O(d·(n + b))</td><td>O(n + b)</td><td>d digits, base b · <a href="s19.html">s19</a></td></tr>
   <tr><td>Shell sort</td><td>O(n log n)</td><td>≈ O(n^1.5)</td><td>depends on gaps</td><td>O(1)</td><td>not stable · <a href="s19.html">s19</a></td></tr>
   <tr><td>Tree traversals</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(h) stack</td><td><a href="s14.html">s14</a></td></tr>
