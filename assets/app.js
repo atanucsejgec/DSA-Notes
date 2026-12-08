@@ -161,7 +161,8 @@
       <div class="progress-line">${done} of ${days.length} sections read</div>
       <div class="progress-bar"><span style="width:${days.length ? (done / days.length) * 100 : 0}%"></span></div>
       <a class="side-link" href="${ROOT}/revise.html">🔁 Revision quiz (all sections)</a>
-      <a class="side-link" href="${ROOT}/search.html">🔎 Search all notes</a>`;
+      <a class="side-link" href="${ROOT}/search.html">🔎 Search all notes</a>
+      <a class="side-link" href="${ROOT}/cheatsheets.html">📄 All cheat sheets (printable)</a>`;
     for (const lvl of LEVELS) {
       const group = days.filter((d) => d.part === lvl);
       if (!group.length) continue;

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All cheat sheets · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=20261208f">
+<style>
+  .cs-sec { margin: 1.5rem 0; }
+  .cs-sec > h2 { font-size: 1.25rem; }
+  .cs-sec .summary h2 { display: none; }
+  .cs-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+  @media print {
+    .cs-tools, .box { display: none; }
+    body { font-size: 11px; }
+    .cs-sec { break-inside: avoid-page; margin: .6rem 0; }
+    .summary { background: none !important; color: #000 !important; padding: 0; }
+    .summary code { background: none !important; color: #000 !important; }
+    .summary th, .summary td { border-color: #999 !important; color: #000 !important; background: none !important; }
+    h2 { margin: .8rem 0 .3rem; padding: 0; border: 0; }
+  }
+</style>
+</head>
+<body data-root=".">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+<p class="day-meta">Revision · all sections</p>
+<h1>All cheat sheets</h1>
+<p class="lead">The cheat sheet from the end of every section, on one page. Read it the evening before an interview or
+exam, or print it (the print layout drops the colours and fits more on a page).</p>
+<div class="cs-tools">
+  <button class="btn" type="button" onclick="print()">🖨️ Print / save as PDF</button>
+</div>
+<div class="box tip"><span class="box-title">💡 Use it actively</span>
+  <p>Cover the right column with your hand and say the answer before you look. Anything you can't recall: open that
+  section (the heading is a link) and re-read it.</p>
+</div>
+<div id="cs-all"><p>Loading…</p></div>
+</main>
+</div>
+<script src="assets/app.js?v=20261208f"></script>
+<script>
+(function () {
+  const box = document.getElementById('cs-all');
+  fetch('sections.json', { cache: 'no-cache' }).then((r) => r.json()).then(async (secs) => {
+    const parser = new DOMParser();
+    const parts = await Promise.all(secs.map(async (s) => {
+      try {
+        const doc = parser.parseFromString(await (await fetch(s.file)).text(), 'text/html');
+        const sum = doc.querySelector('section.summary');
+        if (!sum) return null;
+        const wrap = document.createElement('section');
+        wrap.className = 'cs-sec';
+        const h = document.createElement('h2');
+        h.id = 's' + s.sec;
+        h.innerHTML = `<a href="${s.file}#summary">${s.sec}. ${s.title}</a>`;
+        sum.querySelectorAll('a[href]').forEach((a) => {          // links inside a page are relative to sections/
+          const href = a.getAttribute('href');
+          if (!/^(https?:|#|\/)/.test(href)) a.setAttribute('href', 'sections/' + href);
+          else if (href.startsWith('#')) a.setAttribute('href', s.file + href);
+        });
+        wrap.append(h, document.importNode(sum, true));
+        return wrap;
+      } catch (e) { return null; }
+    }));
+    box.innerHTML = '';
+    parts.filter(Boolean).forEach((p) => box.appendChild(p));
+    document.dispatchEvent(new Event('cheatsheets-ready'));
+  });
+})();
+</script>
+</body>
+</html>
