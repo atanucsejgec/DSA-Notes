@@ -159,7 +159,8 @@
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
       </div>
       <div class="progress-line">${done} of ${days.length} sections read</div>
-      <div class="progress-bar"><span style="width:${days.length ? (done / days.length) * 100 : 0}%"></span></div>`;
+      <div class="progress-bar"><span style="width:${days.length ? (done / days.length) * 100 : 0}%"></span></div>
+      <a class="side-link" href="${ROOT}/revise.html">🔁 Revision quiz (all sections)</a>`;
     for (const lvl of LEVELS) {
       const group = days.filter((d) => d.part === lvl);
       if (!group.length) continue;

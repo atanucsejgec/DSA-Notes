@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision quiz · DSA Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=20261208">
+<style>
+  .rv-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
+  .rv-secs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 1rem; }
+  .rv-secs label { font-size: .85rem; border: 1px solid var(--line); border-radius: 99px; padding: .15rem .6rem; cursor: pointer; background: var(--surface); }
+  .rv-secs input { margin-right: .3rem; }
+  .rv-src { font-size: .8rem; color: var(--muted); margin: 0 0 .3rem; }
+  .rv-score { font: 700 1rem var(--mono); }
+  .rv-stats { color: var(--muted); font-size: .9rem; }
+  .quiz.rv-done-right { border-color: var(--green); }
+  .quiz.rv-done-wrong { border-color: var(--red); }
+</style>
+</head>
+<body data-root=".">
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="content">
+<p class="day-meta">Practice · all sections</p>
+<h1>Revision quiz</h1>
+<p class="lead">Mixed questions from every section's quiz. Pick the sections you have studied, answer a round of 10,
+then go again. Questions you got wrong come back more often.</p>
+
+<div class="box tip"><span class="box-title">💡 How to use it</span>
+  <p>Do one round a day for the sections you finished last week. Getting a question wrong is useful: read the "why",
+  then open the section (link above each card) and re-read that part.</p>
+</div>
+
+<h2 id="pick">Sections</h2>
+<div class="rv-bar">
+  <button class="btn" type="button" id="rv-read">Only sections I marked as read</button>
+  <button class="btn" type="button" id="rv-all">All</button>
+  <button class="btn" type="button" id="rv-none">None</button>
+</div>
+<div class="rv-secs" id="rv-secs">Loading sections…</div>
+
+<h2 id="round">Round</h2>
+<div class="rv-bar">
+  <button class="btn" type="button" id="rv-go">▶ New round of 10</button>
+  <button class="btn" type="button" id="rv-wrong">Only my wrong ones</button>
+  <span class="rv-score" id="rv-score"></span>
+</div>
+<p class="rv-stats" id="rv-stats"></p>
+<div id="rv-cards"></div>
+</main>
+</div>
+<script src="assets/app.js?v=20261208"></script>
+<script>
+(function () {
+  const STATS = 'dsaReviseStats', READ = 'dsaNotesRead';
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  let stats = load(STATS, {});            // id -> {r: right count, w: wrong count}
+  const save = () => localStorage.setItem(STATS, JSON.stringify(stats));
+  const secsBox = document.getElementById('rv-secs'), cardsBox = document.getElementById('rv-cards');
+  const scoreEl = document.getElementById('rv-score'), statsEl = document.getElementById('rv-stats');
+  let pool = [];                           // {id, sec, title, file, node}
+
+  const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'q' + (h >>> 0).toString(36); };
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const chosen = () => new Set([...secsBox.querySelectorAll('input:checked')].map((i) => Number(i.value)));
+
+  function showStats() {
+    const ids = Object.keys(stats), right = ids.filter((k) => stats[k].r && !stats[k].w).length;
+    const wrong = ids.filter((k) => stats[k].w > stats[k].r).length;
+    statsEl.textContent = `${pool.length} questions in total · answered ${ids.length} · solid ${right} · still wrong ${wrong}`;
+  }
+
+  function weight(q) {                     // wrong ones more often, solid ones less
+    const s = stats[q.id]; if (!s) return 2;
+    return Math.max(0.3, 1 + 2 * s.w - s.r);
+  }
+  function pickRound(onlyWrong) {
+    const secs = chosen();
+    let cand = pool.filter((q) => secs.has(q.sec));
+    if (onlyWrong) cand = cand.filter((q) => stats[q.id] && stats[q.id].w > stats[q.id].r);
+    const out = [];
+    cand = cand.slice();
+    while (out.length < 10 && cand.length) {
+      const total = cand.reduce((a, q) => a + weight(q), 0);
+      let r = Math.random() * total, i = 0;
+      while ((r -= weight(cand[i])) > 0) i++;
+      out.push(cand.splice(i, 1)[0]);
+    }
+    return out;
+  }
+
+  function render(round) {
+    cardsBox.innerHTML = '';
+    let done = 0, right = 0;
+    scoreEl.textContent = round.length ? `0 / ${round.length}` : '';
+    if (!round.length) { cardsBox.innerHTML = '<p>No questions here. Choose more sections (or answer some first for "wrong ones").</p>'; return; }
+    round.forEach((q) => {
+      const src = document.createElement('p');
+      src.className = 'rv-src';
+      src.innerHTML = `Section ${q.sec}: <a href="${q.file}#quiz">${q.title}</a>`;
+      const card = q.node.cloneNode(true);
+      card.classList.remove('answered');
+      const opts = [...card.querySelectorAll('ol.opts li')];
+      opts.forEach((li) => {
+        li.classList.remove('right', 'wrong'); li.tabIndex = 0;
+        const pick = () => {
+          if (card.classList.contains('answered')) return;
+          card.classList.add('answered');
+          const ok = li.hasAttribute('data-correct');
+          opts.forEach((o) => { if (o.hasAttribute('data-correct')) o.classList.add('right'); });
+          if (!ok) li.classList.add('wrong');
+          card.classList.add(ok ? 'rv-done-right' : 'rv-done-wrong');
+          const s = stats[q.id] || (stats[q.id] = { r: 0, w: 0 });
+          ok ? s.r++ : s.w++; save();
+          done++; if (ok) right++;
+          scoreEl.textContent = `${right} / ${round.length}` + (done === round.length ? (right === round.length ? ' 🎉' : ' · round done') : '');
+          showStats();
+        };
+        li.addEventListener('click', pick);
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      });
+      cardsBox.append(src, card);
+    });
+  }
+
+  fetch('sections.json', { cache: 'no-cache' }).then((r) => r.json()).then(async (secs) => {
+    const read = new Set(load(READ, []));
+    secsBox.innerHTML = secs.map((s) => `<label><input type="checkbox" value="${s.sec}" ${read.size ? (read.has(s.sec) ? 'checked' : '') : 'checked'}>${s.sec}. ${s.title}</label>`).join('');
+    const parser = new DOMParser();
+    await Promise.all(secs.map(async (s) => {
+      try {
+        const doc = parser.parseFromString(await (await fetch(s.file)).text(), 'text/html');
+        doc.querySelectorAll('.quiz').forEach((node) => {
+          const q = node.querySelector('.q');
+          if (!q || !node.querySelector('li[data-correct]')) return;
+          pool.push({ id: hash(s.sec + q.textContent), sec: s.sec, title: s.title, file: s.file, node });
+        });
+      } catch (e) { /* a page failed to load: skip it */ }
+    }));
+    showStats();
+    render(pickRound(false));
+    document.getElementById('rv-go').onclick = () => render(pickRound(false));
+    document.getElementById('rv-wrong').onclick = () => render(pickRound(true));
+    const setAll = (fn) => secsBox.querySelectorAll('input').forEach((i) => { i.checked = fn(Number(i.value)); });
+    document.getElementById('rv-all').onclick = () => setAll(() => true);
+    document.getElementById('rv-none').onclick = () => setAll(() => false);
+    document.getElementById('rv-read').onclick = () => { const r = new Set(load(READ, [])); setAll((n) => r.has(n)); };
+  });
+})();
+</script>
+</body>
+</html>

@@ -268,3 +268,5 @@ pre.code, pre.code *, pre.output, code, kbd, svg .mono, svg text.mono {
 .problems td:first-child { white-space: nowrap; }
 .diff-e { color: var(--green); font-weight: 700; } .diff-m { color: #c28a00; font-weight: 700; } .diff-h { color: var(--red); font-weight: 700; }
 [data-theme="dark"] .diff-m { color: #f2c230; }
+.side-link { display: block; margin: .8rem 0 0; font-size: .9rem; font-weight: 700; text-decoration: none; }
+.side-link:hover { text-decoration: underline; }
