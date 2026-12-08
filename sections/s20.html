@@ -59,30 +59,18 @@ effort to keep the keys sorted</b>. Can we search in less than log n, ideally co
 so search, insert and delete are all constant time.</p>
 
 <h3>Ideal hashing</h3>
-<p>Keys: 8, 3, 6, 10, 15, 9, 4. Take an array as big as the largest key and store each key <em>at its own index</em>:
-<code>H[8] = 8</code>, <code>H[3] = 3</code> … To search 10, just look at <code>H[10]</code>. One step:
+<p>Keys (his board example): 8, 3, 6, 10, 15, 18, 4. Take an array as big as the largest key and store each key <em>at its own index</em>:
+<code>H[8] = 8</code>, <code>H[3] = 3</code> … To search 10, just look at <code>H[10]</code>; to search 18, look at <code>H[18]</code>; to search 7, <code>H[7]</code> is empty, so 7 is not there. One step:
 <span class="cx good">O(1)</span>. The mapping here is <code>h(x) = x</code>. This is called <mark>ideal hashing</mark>.</p>
 
 <figure class="diagram">
-  <svg viewBox="0 0 640 130" role="img" aria-label="Ideal hashing: each key stored at its own index in an array of size 16">
-    <text x="10" y="20" class="svg-muted">keys 8 3 6 10 15 9 4 → H[x] = x</text>
+  <svg viewBox="0 0 640 130" role="img" aria-label="Ideal hashing: each key stored at its own index in an array of size 19">
+    <text x="10" y="20" class="svg-muted">keys 8 3 6 10 15 18 4 → H[x] = x</text>
     <g class="mono">
-      <rect x="10" y="40" width="36" height="36" class="svg-box"/><rect x="48" y="40" width="36" height="36" class="svg-box"/>
-      <rect x="86" y="40" width="36" height="36" class="svg-box"/><rect x="124" y="40" width="36" height="36" class="svg-mark"/>
-      <rect x="162" y="40" width="36" height="36" class="svg-mark"/><rect x="200" y="40" width="36" height="36" class="svg-box"/>
-      <rect x="238" y="40" width="36" height="36" class="svg-mark"/><rect x="276" y="40" width="36" height="36" class="svg-box"/>
-      <rect x="314" y="40" width="36" height="36" class="svg-mark"/><rect x="352" y="40" width="36" height="36" class="svg-mark"/>
-      <rect x="390" y="40" width="36" height="36" class="svg-mark"/><rect x="428" y="40" width="36" height="36" class="svg-box"/>
-      <rect x="466" y="40" width="36" height="36" class="svg-box"/><rect x="504" y="40" width="36" height="36" class="svg-box"/>
-      <rect x="542" y="40" width="36" height="36" class="svg-box"/><rect x="580" y="40" width="36" height="36" class="svg-mark"/>
-      <text x="136" y="63" class="svg-ink">3</text><text x="174" y="63" class="svg-ink">4</text>
-      <text x="250" y="63" class="svg-ink">6</text><text x="326" y="63" class="svg-ink">8</text>
-      <text x="364" y="63" class="svg-ink">9</text><text x="396" y="63" class="svg-ink">10</text>
-      <text x="586" y="63" class="svg-ink">15</text>
-      <text x="22" y="95" class="svg-muted">0</text><text x="136" y="95" class="svg-muted">3</text>
-      <text x="326" y="95" class="svg-muted">8</text><text x="586" y="95" class="svg-muted">15</text>
+      <rect x="10" y="40" width="30" height="34" class="svg-box"/><rect x="42" y="40" width="30" height="34" class="svg-box"/><rect x="74" y="40" width="30" height="34" class="svg-box"/><rect x="106" y="40" width="30" height="34" class="svg-mark"/><rect x="138" y="40" width="30" height="34" class="svg-mark"/><rect x="170" y="40" width="30" height="34" class="svg-box"/><rect x="202" y="40" width="30" height="34" class="svg-mark"/><rect x="234" y="40" width="30" height="34" class="svg-box"/><rect x="266" y="40" width="30" height="34" class="svg-mark"/><rect x="298" y="40" width="30" height="34" class="svg-box"/><rect x="330" y="40" width="30" height="34" class="svg-mark"/><rect x="362" y="40" width="30" height="34" class="svg-box"/><rect x="394" y="40" width="30" height="34" class="svg-box"/><rect x="426" y="40" width="30" height="34" class="svg-box"/><rect x="458" y="40" width="30" height="34" class="svg-box"/><rect x="490" y="40" width="30" height="34" class="svg-mark"/><rect x="522" y="40" width="30" height="34" class="svg-box"/><rect x="554" y="40" width="30" height="34" class="svg-box"/><rect x="586" y="40" width="30" height="34" class="svg-mark"/>
+      <text x="25" y="92" text-anchor="middle" class="svg-muted" font-size="11">0</text><text x="57" y="92" text-anchor="middle" class="svg-muted" font-size="11">1</text><text x="89" y="92" text-anchor="middle" class="svg-muted" font-size="11">2</text><text x="121" y="62" text-anchor="middle" class="svg-ink">3</text><text x="121" y="92" text-anchor="middle" class="svg-muted" font-size="11">3</text><text x="153" y="62" text-anchor="middle" class="svg-ink">4</text><text x="153" y="92" text-anchor="middle" class="svg-muted" font-size="11">4</text><text x="185" y="92" text-anchor="middle" class="svg-muted" font-size="11">5</text><text x="217" y="62" text-anchor="middle" class="svg-ink">6</text><text x="217" y="92" text-anchor="middle" class="svg-muted" font-size="11">6</text><text x="249" y="92" text-anchor="middle" class="svg-muted" font-size="11">7</text><text x="281" y="62" text-anchor="middle" class="svg-ink">8</text><text x="281" y="92" text-anchor="middle" class="svg-muted" font-size="11">8</text><text x="313" y="92" text-anchor="middle" class="svg-muted" font-size="11">9</text><text x="345" y="62" text-anchor="middle" class="svg-ink">10</text><text x="345" y="92" text-anchor="middle" class="svg-muted" font-size="11">10</text><text x="377" y="92" text-anchor="middle" class="svg-muted" font-size="11">11</text><text x="409" y="92" text-anchor="middle" class="svg-muted" font-size="11">12</text><text x="441" y="92" text-anchor="middle" class="svg-muted" font-size="11">13</text><text x="473" y="92" text-anchor="middle" class="svg-muted" font-size="11">14</text><text x="505" y="62" text-anchor="middle" class="svg-ink">15</text><text x="505" y="92" text-anchor="middle" class="svg-muted" font-size="11">15</text><text x="537" y="92" text-anchor="middle" class="svg-muted" font-size="11">16</text><text x="569" y="92" text-anchor="middle" class="svg-muted" font-size="11">17</text><text x="601" y="62" text-anchor="middle" class="svg-ink">18</text><text x="601" y="92" text-anchor="middle" class="svg-muted" font-size="11">18</text>
     </g>
-    <text x="10" y="120" class="svg-muted">7 keys, 16 cells: 9 cells wasted. With a key like 50 we would need 51 cells.</text>
+    <text x="10" y="120" class="svg-muted">7 keys, 19 cells (0–18): 12 cells wasted. Add the key 100 and we need 101 cells.</text>
   </svg>
   <figcaption>Ideal hashing is O(1) but the table size depends on the largest key, not on how many keys we have.</figcaption>
 </figure>

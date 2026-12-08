@@ -60,5 +60,5 @@ Markup the app enhances:
 - **Still to check against transcripts**: s10 (course 11, Linked list, 57 videos).
   Transcribe first if `transcripts/sNN` is incomplete (compare with the number of .mp4 files), then for each page: read every
   transcript, add the instructor's examples/traces/warnings, fix what disagrees, keep the checker passing.
-- Known small doubts: s04 Hanoi legend (he says 16 golden discs, page says 64); s17 last red-black deletion row
-  reconstructed from an unclear transcript; s20 ideal-hashing key 9 vs 18 unclear in transcript.
+- Known small doubts: s17 last red-black deletion row
+  reconstructed from an unclear transcript.
