@@ -153,9 +153,9 @@
     if (!side) return;
     const read = readSet();
     const done = days.filter((d) => read.has(d.sec)).length;
-    let html = `<a class="brand" href="${ROOT}/index.html">
+    let html = `<div class="side-head"><a class="brand" href="${ROOT}/index.html">
         <svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#2f6db5"/><circle cx="16" cy="9" r="3.2" fill="#f2c230"/><circle cx="9" cy="22" r="3.2" fill="#fff"/><circle cx="23" cy="22" r="3.2" fill="#fff"/><path d="M14.5 11.5 10.5 19.5M17.5 11.5l4 8" stroke="#f2c230" stroke-width="2"/></svg>
-        DSA Notes</a>
+        DSA Notes</a>${CLOSE_BTN}</div>
       <div class="side-tools">
         <input id="day-search" type="search" placeholder="Search topics (Enter = all notes)" aria-label="Search topics; press Enter to search all notes">
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
@@ -253,17 +253,33 @@
     }
   }
 
-  // ---------- mobile menu ----------
+  // ---------- sidebar show / hide (wide: collapse beside the page, remembered; phone: slide-in menu) ----------
+  const CLOSE_BTN = '<button class="icon-btn side-close" type="button" aria-label="Hide the sidebar" title="Hide the sidebar (Esc on phones)">✕</button>';
+  const SIDE_KEY = 'dsaNotesSideClosed';
+  const sideGet = () => { try { return localStorage.getItem(SIDE_KEY); } catch { return null; } };
+  const sideSet = (v) => { try { localStorage.setItem(SIDE_KEY, v); } catch { /* private mode */ } };
   function buildMenu() {
     const b = document.createElement('button');
     b.className = 'icon-btn menu-btn'; b.type = 'button'; b.textContent = '☰ Topics';
-    b.setAttribute('aria-controls', 'sidebar');
-    b.addEventListener('click', () => body.classList.toggle('menu-open'));
+    b.setAttribute('aria-controls', 'sidebar'); b.setAttribute('aria-label', 'Show the sidebar');
+    const small = matchMedia('(max-width: 900px)');
+    const setHidden = (hide) => { body.classList.toggle('side-closed', hide); sideSet(hide ? '1' : '0'); };
+    if (sideGet() === '1') {
+      body.classList.add('side-closed', 'no-anim');                 // restore without animating on page load
+      requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('no-anim')));
+    }
+    const close = () => (small.matches ? body.classList.remove('menu-open') : setHidden(true));
+    b.addEventListener('click', () => (small.matches ? body.classList.toggle('menu-open') : setHidden(false)));
     body.appendChild(b);
     document.addEventListener('click', (e) => {
-      if (body.classList.contains('menu-open') && !e.target.closest('.sidebar, .menu-btn')) body.classList.remove('menu-open');
+      if (e.target.closest('.side-close')) { close(); return; }
+      if (body.classList.contains('menu-open') && (!e.target.closest('.sidebar, .menu-btn'))) body.classList.remove('menu-open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && body.classList.contains('menu-open')) { body.classList.remove('menu-open'); b.focus(); }
     });
   }
+
 
 
   // ---------- problem tables: a "solved" tick per problem (stored in the browser) ----------
@@ -337,7 +353,7 @@
     })
     .catch(() => {
       const side = document.getElementById('sidebar');
-      if (side) side.innerHTML = `<a class="brand" href="${ROOT}/index.html">DSA Notes</a>
+      if (side) side.innerHTML = `<div class="side-head"><a class="brand" href="${ROOT}/index.html">DSA Notes</a>${CLOSE_BTN}</div>
         <p class="progress-line">The topic list could not load. Open the site through a web server (for example the live site or <code>python3 -m http.server</code> in the repo folder), not as a file.</p>`;
       buildToc();
     });
